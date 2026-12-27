@@ -91,3 +91,37 @@ export function toHalfFloat(floats) {
   }
   return half;
 }
+
+// The scale that stands in for a calibration pass. Solid-angle weighting is the
+// whole of it: an equirectangular map devotes as many rows to the two poles as
+// to the horizon while they cover almost none of the sphere, so an unweighted
+// mean is mostly a reading of the ceiling and the floor.
+export function measureEnvironmentScale({ width, height, data }, { luminance, cap, floor }) {
+  let sum = 0, weightSum = 0;
+  for (let y = 0; y < height; y++) {
+    const weight = Math.sin(((y + .5) / height) * Math.PI);
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 4;
+      row += .2126 * data[o] + .7152 * data[o + 1] + .0722 * data[o + 2];
+    }
+    sum += row * weight;
+    weightSum += weight * width;
+  }
+  const mean = sum / weightSum;
+  if (!(mean > 0)) return 1;
+  return Math.min(cap, Math.max(floor, Math.sqrt(luminance / mean)));
+}
+
+// Everything a photograph needs before it can be uploaded, in one pass. Only the
+// half floats are kept: they are what the renderer uploads, at half the memory.
+export function prepareEnvironment(bytes, envScale, reference) {
+  const parsed = parseRGBE(bytes);
+  if (!parsed) throw new Error("Unrecognized HDR file");
+  return {
+    width: parsed.width,
+    height: parsed.height,
+    half: toHalfFloat(parsed.data),
+    scale: envScale ?? measureEnvironmentScale(parsed, reference),
+  };
+}

@@ -1,18 +1,22 @@
 import http from "node:http";
-import { readFile, writeFile, rename, mkdir, copyFile, open, stat, unlink } from "node:fs/promises";
+import { readFile, rename, mkdir, copyFile, open, stat, unlink } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
+import { atomic, conflict, createStore, dataFolder } from "./data-store.mjs";
 const require = createRequire(import.meta.url),
   CT = require("./assets/core.js"),
-  V = require("./assets/virtual.js");
+  V = require("./assets/virtual.js"),
+  BLIND = require("./assets/blind-core.js"),
+  MARKS = require("./assets/marks.js");
 const root = path.dirname(fileURLToPath(import.meta.url)),
   port = Number(process.env.CT_PORT || 4173),
-  manifest = path.join(root, ".cubetracker.json"),
+  // Solves, CSVs, backups and videos. The app's own files stay in `root`.
+  data = await dataFolder(root),
   environmentSource = path.join(root, "assets", "environments.js"),
-  videoRoot = path.join(root, "videos"),
+  videoRoot = path.join(data, "videos"),
   MAX_VIDEO_BYTES = 512 * 1024 * 1024,
   // `capabilities` is also the version handshake the launcher uses: start.ps1
   // asks a running server for these and replaces the process when one it
@@ -24,8 +28,14 @@ const root = path.dirname(fileURLToPath(import.meta.url)),
   // rank-cards.css/js and reward-fx.js; 5 added /assets/scrollbars.css;
   // 6 adds the keyboard playground and reusable floating popover;
   // 7 adds the shared virtual category/timing schema used by page and saver;
-  // 8 adds the optional reconstruction `orientation` the saver must validate).
-  capabilities = { video: 1, environments: 8, surfaces: 2, environmentTuning: 2 };
+  // 8 adds the optional reconstruction `orientation` the saver must validate;
+  // 9 adds the Blind screen's files and its saved lettering schemes;
+  // 10 adds the emblem manifest and the lighting-file worker).
+  // `patch` is PATCH /api/library, which saves a change without the whole library.
+  capabilities = { video: 1, environments: 10, surfaces: 2, environmentTuning: 2, patch: 1 },
+  // OneDrive re-uploads the library after every save, so the page suggests moving it.
+  location = { path: data, synced: /[\\/]OneDrive/i.test(data) },
+  store = createStore(data, { exportCSV: CT.exportCSV });
 let queue = Promise.resolve();
 const TUNING_LIMITS = {
   exposure: [.3, 1.6],
@@ -37,20 +47,6 @@ const TUNING_LIMITS = {
   gloss: [0, 1],
   glossRough: [.03, .5],
 };
-async function load() {
-  try {
-    return JSON.parse(await readFile(manifest, "utf8"));
-  } catch (e) {
-    if (e.code === "ENOENT")
-      return { version: 1, revision: 0, categories: [], algSets: null };
-    throw e;
-  }
-}
-async function atomic(file, data) {
-  const tmp = file + "." + randomUUID() + ".tmp";
-  await writeFile(tmp, data, "utf8");
-  await rename(tmp, file);
-}
 async function readJsonBody(req, maximum = 16384) {
   let bytes = 0;
   const chunks = [];
@@ -290,18 +286,84 @@ function readAlgSets(value, fallback) {
     };
   });
 }
-async function save(body) {
-  const previous = await load();
-  if (body.revision !== previous.revision)
-    throw Object.assign(
-      new Error(
-        "Another window saved changes. Reload before saving to protect both copies.",
-      ),
-      { status: 409 },
-    );
+// Lettering schemes from the Blind screen: a name, a method and one character per
+// lettered sticker. Anything malformed rejects the save rather than being dropped.
+function readBlindSchemes(value, previous) {
+  if (value === undefined) return previous ?? null;
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length > 50) throw new Error("Invalid lettering schemes.");
+  const text = (v, max) => typeof v === "string" && v.trim() && v.length <= max;
+  return value.map((scheme) => {
+    if (!text(scheme?.id, 80) || !text(scheme.name, 60) || !BLIND.METHODS[scheme.method] || typeof scheme.letters !== "object" || !scheme.letters)
+      throw new Error("Invalid lettering scheme.");
+    const letters = {};
+    for (const id of BLIND.LETTERED) {
+      const letter = scheme.letters[id];
+      if (typeof letter !== "string" || letter.length > 1) throw new Error("Invalid lettering scheme.");
+      letters[id] = letter;
+    }
+    return { id: scheme.id, name: scheme.name.trim(), method: scheme.method, letters, ...(text(scheme.builtin, 40) ? { builtin: scheme.builtin } : {}) };
+  });
+}
+/* Throws unless `s` can be stored in a category of this type. `saved` is its stored version, if any. */
+function validateSolve(s, type, saved) {
+  if (
+    typeof s.id !== "string" ||
+    !Number.isFinite(s.rawMs) ||
+    s.rawMs < 0 ||
+    s.rawMs > 86400000 ||
+    !["", "+2", "DNF"].includes(s.penalty) ||
+    typeof s.scramble !== "string" ||
+    s.scramble.length > 10000 ||
+    (s.date !== null &&
+      (typeof s.date !== "string" || !Number.isFinite(Date.parse(s.date))))
+  )
+    throw new Error("Invalid solve.");
+  if (
+    s.video != null &&
+    (typeof s.video !== "object" ||
+      !["video/webm", "video/mp4"].includes(s.video.mimeType) ||
+      !Number.isFinite(s.video.size) ||
+      s.video.size <= 0 ||
+      s.video.size > MAX_VIDEO_BYTES ||
+      !Number.isFinite(s.video.width) ||
+      s.video.width < 1 ||
+      s.video.width > 7680 ||
+      !Number.isFinite(s.video.height) ||
+      s.video.height < 1 ||
+      s.video.height > 4320 ||
+      !Number.isFinite(s.video.fps) ||
+      s.video.fps < 1 ||
+      s.video.fps > 240)
+  )
+    throw new Error("Invalid solve video.");
+  if (s.source != null && !["physical", "virtual"].includes(s.source)) throw new Error("Invalid solve source.");
+  if (s.source && s.source !== type) throw new Error("Solve source does not match its category.");
+  if (type === "virtual" && !saved && s.source !== "virtual") throw new Error("Virtual solves require an explicit source.");
+  if (s.reconstruction != null && type !== "virtual") throw new Error("Reconstruction requires a virtual category.");
+  if (!saved || saved.scramble !== s.scramble || saved.rawMs !== s.rawMs || JSON.stringify(saved.reconstruction) !== JSON.stringify(s.reconstruction)) V.validateReconstruction(s);
+}
+/* PATCH operations, checked against the stored library (see applyOps in data-store.mjs). */
+function checkOps(library, ops) {
+  if (!Array.isArray(ops) || !ops.length || ops.length > 500) throw new Error("Invalid changes.");
+  return ops.map((change) => {
+    if (change?.op === "algSets") return { op: "algSets", value: readAlgSets(change.value, library.algSets) };
+    if (change?.op === "blindSchemes") return { op: "blindSchemes", value: readBlindSchemes(change.value, library.blindSchemes) };
+    const category = [...library.categories, ...(library.archivedCategories || [])].find((c) => c.id === change?.category);
+    if (!category) throw conflict();
+    if (change.op === "remove" && typeof change.id === "string") return { op: "remove", category: category.id, id: change.id };
+    if (change.op !== "put" || !change.solve || typeof change.solve !== "object") throw new Error("Invalid changes.");
+    validateSolve(change.solve, V.typeOf(category), category.solves.findLast((s) => s.id === change.solve.id));
+    return { op: "put", category: category.id, solve: change.solve, ...(Number.isInteger(change.index) ? { index: change.index } : {}) };
+  });
+}
+/* The next library after a full save, or an error if anything in it is not valid. */
+function nextLibrary(previous, body) {
+  if (body.revision !== previous.revision) throw conflict();
   if (!Array.isArray(body.categories) || body.categories.length > 200)
     throw new Error("Invalid categories.");
   const algSets = readAlgSets(body.algSets, previous.algSets);
+  const blindSchemes = readBlindSchemes(body.blindSchemes, previous.blindSchemes);
   const archives = body.archivedCategories ?? previous.archivedCategories ?? [];
   if (!Array.isArray(archives) || archives.length > 200) throw new Error("Invalid category archive.");
   const ids = new Set(), categories = [], oldCategories = [...previous.categories, ...(previous.archivedCategories || [])];
@@ -323,44 +385,7 @@ async function save(body) {
     const oldSolves = new Map(oldCategory?.solves.map(s => [s.id, s]));
     if (!Object.hasOwn(V.TYPES, type) || (type === "virtual" && c.puzzle !== "3x3")) throw new Error("Invalid category type.");
     if (oldCategory && V.typeOf(oldCategory) !== type) throw new Error("A category type cannot be changed.");
-    for (const s of c.solves) {
-      if (
-        typeof s.id !== "string" ||
-        !Number.isFinite(s.rawMs) ||
-        s.rawMs < 0 ||
-        s.rawMs > 86400000 ||
-        !["", "+2", "DNF"].includes(s.penalty) ||
-        typeof s.scramble !== "string" ||
-        s.scramble.length > 10000 ||
-        (s.date !== null &&
-          (typeof s.date !== "string" || !Number.isFinite(Date.parse(s.date))))
-      )
-        throw new Error("Invalid solve.");
-      if (
-        s.video != null &&
-        (typeof s.video !== "object" ||
-          !["video/webm", "video/mp4"].includes(s.video.mimeType) ||
-          !Number.isFinite(s.video.size) ||
-          s.video.size <= 0 ||
-          s.video.size > MAX_VIDEO_BYTES ||
-          !Number.isFinite(s.video.width) ||
-          s.video.width < 1 ||
-          s.video.width > 7680 ||
-          !Number.isFinite(s.video.height) ||
-          s.video.height < 1 ||
-          s.video.height > 4320 ||
-          !Number.isFinite(s.video.fps) ||
-          s.video.fps < 1 ||
-          s.video.fps > 240)
-      )
-        throw new Error("Invalid solve video.");
-      if (s.source != null && !["physical", "virtual"].includes(s.source)) throw new Error("Invalid solve source.");
-      if (s.source && s.source !== type) throw new Error("Solve source does not match its category.");
-      if (type === "virtual" && !oldSolves.has(s.id) && s.source !== "virtual") throw new Error("Virtual solves require an explicit source.");
-      if (s.reconstruction != null && type !== "virtual") throw new Error("Reconstruction requires a virtual category.");
-      const saved = oldSolves.get(s.id);
-      if (!saved || saved.scramble !== s.scramble || saved.rawMs !== s.rawMs || JSON.stringify(saved.reconstruction) !== JSON.stringify(s.reconstruction)) V.validateReconstruction(s);
-    }
+    for (const s of c.solves) validateSolve(s, type, oldSolves.get(s.id));
     const old = oldCategories.find((x) => x.id === c.id);
     const slug =
       c.name
@@ -375,32 +400,15 @@ async function save(body) {
   }
   const archivedCategories = categories.splice(body.categories.length);
   if (archivedCategories.some(c => !V.isVirtual(c))) throw new Error("Only virtual histories use the category archive.");
-  await mkdir(path.join(root, "backups"), { recursive: true });
-  for (const c of categories) {
-    const file = path.join(root, c.file),
-      csv = CT.exportCSV(c.solves);
-    let old;
-    try {
-      old = await readFile(file, "utf8");
-    } catch (e) {
-      if (e.code !== "ENOENT") throw e;
-    }
-    if (old !== csv) {
-      if (old != null)
-        await copyFile(file, path.join(root, "backups", c.file + ".bak"));
-      await atomic(file, csv);
-    }
-  }
-  const result = {
+  return {
     version: 1,
     revision: previous.revision + 1,
     categories,
     algSets,
+    blindSchemes,
     categoryTypesVersion: body.categoryTypesVersion || previous.categoryTypesVersion || 0,
     archivedCategories,
   };
-  await atomic(manifest, JSON.stringify(result));
-  return result;
 }
 const server = http.createServer(async (req, res) => {
   try {
@@ -437,7 +445,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/api/library") {
       if (req.method === "GET") {
-        send(res, 200, { ...(await load()), capabilities });
+        send(res, 200, { ...(await store.read()), capabilities, location });
         return;
       }
       if (req.method === "PUT") {
@@ -460,12 +468,42 @@ const server = http.createServer(async (req, res) => {
           chunks.push(chunk);
         }
         const body = JSON.parse(Buffer.concat(chunks).toString());
-        const job = queue.then(() => save(body));
-        queue = job.catch(() => {});
-        send(res, 200, { ...(await job), capabilities });
+        const saved = await store.replace((previous) => nextLibrary(previous, body));
+        // The page already has what it just sent; it only needs the revision and the file names.
+        const minimal = /return=minimal/.test(req.headers.prefer || "");
+        send(res, 200, minimal
+          ? { revision: saved.revision, categories: saved.categories.map(({ id, file }) => ({ id, file })) }
+          : { ...saved, capabilities });
+        return;
+      }
+      if (req.method === "PATCH") {
+        if (!trustedOrigin(req)) {
+          send(res, 403, { error: "Untrusted origin." });
+          return;
+        }
+        if (!req.headers["content-type"]?.startsWith("application/json")) {
+          send(res, 415, { error: "JSON required." });
+          return;
+        }
+        const body = await readJsonBody(req, 16 * 1024 * 1024);
+        send(res, 200, { revision: await store.append(body.revision, body.ops, checkOps) });
         return;
       }
       send(res, 405, { error: "Method not allowed." });
+      return;
+    }
+    // The launcher's handshake: which version is running, without sending the library.
+    if (url.pathname === "/api/status" && req.method === "GET") {
+      send(res, 200, { version: 1, capabilities });
+      return;
+    }
+    // Folds recent changes into the CSVs. The launcher asks for it before stopping the server.
+    if (url.pathname === "/api/flush" && req.method === "POST") {
+      if (!trustedOrigin(req)) {
+        send(res, 403, { error: "Untrusted origin." });
+        return;
+      }
+      send(res, 200, { revision: await store.compact() });
       return;
     }
     if (url.pathname === "/api/environment-tuning") {
@@ -526,13 +564,16 @@ const server = http.createServer(async (req, res) => {
         "/assets/insights.css",
         "/assets/scrollbars.css",
         "/assets/trainer.js",
+        "/assets/blind-core.js",
+        "/assets/blind.js",
+        "/assets/blind.css",
         "/assets/app.js",
         "/assets/dropdown.js",
         "/assets/slider.js",
         "/assets/cube-realistic.js",
         "/assets/environments.js",
-        "/assets/gan-logo.png",
-        "/assets/rubiks-logo.png",
+        "/assets/marks.js",
+        "/assets/hdr-worker.js",
         "/assets/plastic_0010_2k_9akcRm/plastic_0010_normal_opengl_2k.png",
         "/assets/plastic_0010_2k_9akcRm/plastic_0010_roughness_2k.jpg",
         "/assets/plastic_0010_2k_9akcRm/plastic_0010_color_2k.jpg",
@@ -547,12 +588,25 @@ const server = http.createServer(async (req, res) => {
          "/assets/vendor/rgbe-loader.js",
          "/assets/vendor/inter.woff2",
          "/assets/vendor/jetbrains-mono.woff2",
-      ].includes(requested) && !isInspectionCue && !isEnvironmentMap && !isWearMap
+      ].includes(requested) && !isInspectionCue && !isEnvironmentMap && !isWearMap && !MARKS.files().includes(requested.replace("/assets/", ""))
     ) {
       send(res, 404, { error: "Not found." });
       return;
     }
-    const data = await readFile(path.join(root, requested));
+    const file = path.join(root, requested), info = await stat(file);
+    // Unchanged files answer 304, so a launch only transfers what is new.
+    const etag = `"${info.size.toString(36)}-${Math.round(info.mtimeMs).toString(36)}"`;
+    const headers = {
+      "Cache-Control": "no-cache",
+      ETag: etag,
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    };
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
     const extension = path.extname(requested), contentType = {
       ".html": "text/html; charset=utf-8",
       ".js": "text/javascript; charset=utf-8",
@@ -560,24 +614,25 @@ const server = http.createServer(async (req, res) => {
       ".woff2": "font/woff2",
        ".mp3": "audio/mpeg",
        ".png": "image/png",
+       ".jpg": "image/jpeg",
        ".hdr": "application/octet-stream",
     }[extension];
-    res.writeHead(200, {
-      "Content-Type": contentType,
-      "Cache-Control": "no-cache",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
-    });
-    res.end(req.method === "HEAD" ? undefined : data);
+    res.writeHead(200, { ...headers, "Content-Type": contentType });
+    res.end(req.method === "HEAD" ? undefined : await readFile(file));
   } catch (e) {
-    send(res, e.status || 400, { error: e.message });
+    if (res.headersSent) res.destroy();
+    else send(res, e.status || (e.code === "ENOENT" ? 404 : 400), { error: e.code === "ENOENT" ? "Not found." : e.message });
   }
 });
 server.listen(port, "127.0.0.1", () =>
   console.log(
-    `CubeTracker is ready at http://127.0.0.1:${port}\nCSV files are saved in ${root}\nClose this process to stop the server.`,
+    `CubeTracker is ready at http://127.0.0.1:${port}\nCSV files are saved in ${data}\nClose this process to stop the server.`,
   ),
 );
+// Changes left over from the last run go into the CSVs once the page has loaded.
+setTimeout(() => store.compact().catch((e) => console.error("Could not update the CSV files:", e.message)), 15000).unref();
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.on(signal, () => store.compact().catch(() => {}).finally(() => process.exit(0)));
 server.on("error", (e) => {
   console.error(
     e.code === "EADDRINUSE"

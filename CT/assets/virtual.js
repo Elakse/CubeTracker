@@ -22,11 +22,12 @@
     return true;
   }
   class Attempt {
-    constructor(scramble='', orientation='') {this.prepare(scramble, orientation);}
+    // holdFirst puts the cube in its hold before the scramble, so a Trainer case stays on the upper layer.
+    constructor(scramble='', orientation='', holdFirst=false) {this.holdFirst=holdFirst;this.prepare(scramble, orientation);}
     prepare(scramble, orientation='') {
       this.scramble=C.tokens(scramble).join(' ');
       this.orientation=orientationOf(orientation);
-      this.cube=new C.Cube().apply(this.scramble).apply(this.orientation);
+      this.cube=this.holdFirst?new C.Cube().apply(this.orientation).apply(this.scramble):new C.Cube().apply(this.scramble).apply(this.orientation);
       this.phase=solved(this.cube)?'idle':'inspection';
       this.started=null;this.elapsed=0;this.moves=[];this.inspectionCount=0;
       this.result=null;

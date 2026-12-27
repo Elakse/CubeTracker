@@ -12,7 +12,7 @@ The screen is one component, `assets/library.js` (`window.CTLibrary`), styled by
 
 ## Behaviour worth knowing
 
-- **State** (`CTLibrary.defaultState()`) lives in `libraryUI` in `app.js`, so it survives leaving and returning. Filters reset when you change category. `group` and `T` are saved in preferences (`libraryGroup`, `libraryT`); T starts at your Sub target.
+- **State** (`CTLibrary.defaultState()`) lives in `libraryUI` in `app.js`, so it survives leaving and returning. Filters reset when you change category. `group` and `T` are saved in preferences (`libraryGroup`, and `targets` per category, shared with Insights).
 - **Search** repaints once, 140 ms after the last key, in place. The input is never re-created, so focus and caret never move. Matching runs on a cached lowercase string per solve.
 - **Filters:** All / Sub T (strictly under T seconds, +2 counted, DNF never) / +2 / DNF. Every toolbar item has a fixed size, so nothing shifts when one is chosen; the highlight is a sliding thumb.
 - **Dates:** presets, or click a first and a last day. Days with solves carry a dot. The footer shows how many solves the range holds.
@@ -20,7 +20,10 @@ The screen is one component, `assets/library.js` (`window.CTLibrary`), styled by
 - **Rows** are exactly one height. The scramble and at most one line of note (cut with an ellipsis) share the row. The full note is in the solve dialog, which also refreshes the list when it closes.
 - **Animation:** the list is repainted by key with FLIP: rows that stay slide, new ones fade up, removed ones fade out, only near the viewport. Reduced motion turns it all off.
 - **After a change** to the solves (penalty, delete, undo), the app calls `refreshView()`, which repaints the library in place instead of rebuilding the page.
-- **Export** uses `libraryItems()`, the same list the screen shows, in chronological order.
+- **Export** (in Manage) uses `libraryItems()`, the same list the screen shows, in chronological order.
+
+- **Saving status** (`storageBadge()` in `app.js`) sits in this screen's heading and opens Storage. A failed save also puts a dot on Solve library in the sidebar.
+- **Row tools** show on hover and keyboard focus only; opening a solve leaves nothing highlighted.
 
 ## Changing it
 

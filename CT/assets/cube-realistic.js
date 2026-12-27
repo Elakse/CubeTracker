@@ -1,10 +1,12 @@
 /* Optional, on-demand renderer. All geometry, textures and studio light are local. */
 import * as T from "./vendor/three.module.js";
 import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
-import { parseRGBE, toHalfFloat } from "./vendor/rgbe-loader.js";
+import { prepareEnvironment } from "./vendor/rgbe-loader.js";
 // The manifest ships as a classic script (app.js cannot import), so it is read
 // from the CT namespace the same way `window.CT.rotate` is.
 const { ENVIRONMENTS, TUNING, REFERENCE_LUMINANCE, SCALE_CAP, SCALE_FLOOR } = window.CT_ENVIRONMENTS;
+// Which emblem each model wears, if any (assets/marks.js).
+const MARKS = window.CT_MARKS;
 
 const vector = a => new T.Vector3(...a);
 const rotate = (v, spec, fraction) => window.CT.rotate(v, spec.axis, spec.angle * fraction);
@@ -236,30 +238,6 @@ export function cubeTuning(model, environment, defaults = false) {
   return values ? { ...values } : null;
 }
 
-// The scale that stands in for a calibration pass. Solid-angle weighting is the
-// whole of it: an equirectangular map devotes as many rows to the two poles as
-// to the horizon while they cover almost none of the sphere, so an unweighted
-// mean is mostly a reading of the ceiling and the floor.
-//
-// Cost is one pass over the float data, tens of milliseconds even for a 4k map,
-// paid once per file because the result is cached with it.
-function measureEnvironmentScale({ width, height, data }) {
-  let sum = 0, weightSum = 0;
-  for (let y = 0; y < height; y++) {
-    const weight = Math.sin(((y + .5) / height) * Math.PI);
-    let row = 0;
-    for (let x = 0; x < width; x++) {
-      const o = (y * width + x) * 4;
-      row += .2126 * data[o] + .7152 * data[o + 1] + .0722 * data[o + 2];
-    }
-    sum += row * weight;
-    weightSum += weight * width;
-  }
-  const mean = sum / weightSum;
-  if (!(mean > 0)) return 1;
-  return Math.min(SCALE_CAP, Math.max(SCALE_FLOOR, Math.sqrt(REFERENCE_LUMINANCE / mean)));
-}
-
 const KEY_AT = [-3.5, 6, 7], RIM_AT = [4, 3, -4], FILL_AT = [5.5, -1.5, 3.5];
 
 // The lens Cinematic puts in front of that studio, in one table for the same
@@ -348,24 +326,47 @@ const STICKER_HANDLING_MAP_KEY = "wear-sticker-handling-v1";
 const STICKER_HANDLING_NORMAL_MAP_KEY = "wear-sticker-handling-normal-v1";
 const STICKER_EDGE_MAP_KEY = "wear-sticker-edge-v1";
 
-// Photographic environments ship as Radiance RGBE files. Fetched once and held
-// as raw floats; the PMREM step needs a renderer and so happens per cube.
-const ENV_CACHE = new Map();
+// Photographic environments ship as Radiance RGBE files. Each is fetched once and
+// held as half floats; the PMREM step needs a renderer and so happens per cube.
+// A worker does the reading. Without workers (a test, an old browser) the same
+// code runs here instead.
+const ENV_REFERENCE = { luminance: REFERENCE_LUMINANCE, cap: SCALE_CAP, floor: SCALE_FLOOR };
+const ENV_CACHE = new Map(), ENV_JOBS = new Map();
+let envWorker = null;
+function readInWorker(job) {
+  if (typeof Worker === "undefined") return Promise.reject(new Error("no worker"));
+  if (!envWorker) {
+    envWorker = new Worker(new URL("./hdr-worker.js", import.meta.url), { type: "module" });
+    envWorker.onmessage = ({ data }) => {
+      const waiting = ENV_JOBS.get(data.id);
+      ENV_JOBS.delete(data.id);
+      if (data.error) waiting?.reject(new Error(data.error));
+      else waiting?.resolve(data);
+    };
+    envWorker.onerror = event => {
+      for (const waiting of ENV_JOBS.values()) waiting.reject(new Error(event.message || "worker failed"));
+      ENV_JOBS.clear();
+    };
+  }
+  return new Promise((resolve, reject) => {
+    ENV_JOBS.set(job.id, { resolve, reject });
+    envWorker.postMessage(job);
+  });
+}
+async function readHere({ url, envScale, reference }) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return prepareEnvironment(new Uint8Array(await response.arrayBuffer()), envScale, reference);
+}
 function loadEnvironment(name) {
   if (!ENV_CACHE.has(name)) {
     const entry = ENVIRONMENTS[name];
-    ENV_CACHE.set(name, entry?.file
-      ? fetch(new URL(`./${entry.file}`, import.meta.url).href)
-          .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
-          .then(buffer => {
-            const parsed = parseRGBE(new Uint8Array(buffer));
-            if (!parsed) throw new Error(`Unrecognized HDR file: ${name}`);
-            // Measured here rather than at use, so the cost is paid once per
-            // file and every cube built from it inherits the same reading.
-            parsed.scale = entry.envScale ?? measureEnvironmentScale(parsed);
-            return parsed;
-          })
-      : Promise.reject(new Error(`Unknown environment: ${name}`)));
+    if (!entry?.file) return Promise.reject(new Error(`Unknown environment: ${name}`));
+    const job = { id: name, url: new URL(`./${entry.file}`, import.meta.url).href, envScale: entry.envScale, reference: ENV_REFERENCE };
+    const loading = readInWorker(job).catch(() => readHere(job));
+    ENV_CACHE.set(name, loading);
+    // A failed load is forgotten, so the next cube tries again.
+    loading.catch(() => ENV_CACHE.delete(name));
   }
   return ENV_CACHE.get(name);
 }
@@ -384,6 +385,12 @@ let FLOOR_SHADOW = true;
 export function setFloorShadow(on) {
   FLOOR_SHADOW = Boolean(on);
   for (const cube of LIVE) cube.setFloorShadow(FLOOR_SHADOW);
+}
+// The emblem on the white centre, on or off for every cube at once.
+let LOGOS = true;
+export function setLogos(on) {
+  LOGOS = Boolean(on);
+  for (const cube of LIVE) cube.setLogo(LOGOS);
 }
 // Appearance keeps at most the five realistic models for one configuration.
 // Parked canvases retain compiled shaders; all are freed with the dialog.
@@ -441,26 +448,25 @@ export async function warmGeometry(model, quality = "balanced", wear = false, st
   if (SEPARATE_HOLDERS(model)) for (let cell = 0; cell < 9; cell++) if (!await build(() => faceGeometry("speedcube", cell))) return;
   for (let i = 0; i < spread; i++) if (!await build(() => faceGeometry(model, variants[i].cell ?? i % cells, variants[i]))) return;
 }
-let warmedAll = "";
-export async function warmAll(quality = "balanced", environment = "studio", wear = false, current = null) {
-  const key = [quality, environment, wear].join("|");
-  if (warmedAll === key) return;
-  warmedAll = key;
-  const order = Object.keys(MODELS).filter(model => model !== current);
-  if (current && Object.hasOwn(MODELS, current)) order.unshift(current);
-  for (const model of order) {
-    await idle();
-    if (warmedAll !== key) return;
-    try {
-      warmCube(model, quality, environment, wear);
-      await warmGeometry(model, quality, wear, () => warmedAll === key);
-    } catch { /* a model that cannot be pre-built is simply built on demand */ }
-  }
+// Gets the selected model ready while the browser is idle. The others are built
+// when Appearance opens, so launching never pays for cubes nobody asked for.
+let warmed = "";
+export async function warmModel(model, quality = "balanced", environment = "studio", wear = false) {
+  const key = [model, quality, environment, wear].join("|");
+  if (warmed === key || !Object.hasOwn(MODELS, model)) return;
+  warmed = key;
+  await idle();
+  if (warmed !== key) return;
+  try {
+    warmCube(model, quality, environment, wear);
+    await warmGeometry(model, quality, wear, () => warmed === key);
+  } catch { /* a model that cannot be pre-built is simply built on demand */ }
 }
 
 // Appearance parks one live cube per model so the carousel only has to swap
 // canvases. This builds the ones that are missing, in the background, once the
-// dialog's own cube is up. A cube that was built here is indistinguishable from
+// dialog's own cube is up: the caller passes the neighbours the arrows lead to,
+// nearest first. A cube that was built here is indistinguishable from
 // one the carousel would have built on demand, just earlier.
 const warmingModels = new Set();
 export async function prewarmAppearance(models, quality, environment, wear = false, core = "black") {
@@ -488,8 +494,9 @@ export async function prewarmAppearance(models, quality, environment, wear = fal
         APPEARANCE_MODELS.set(model, cube);
         // The first render compiles this model's shaders now rather than when
         // it slides into view.
-        cube.resize();
-        cube.park();
+        await (cube.whenReady ?? new Promise(resolve => { cube.onReady = resolve; setTimeout(resolve, 20000); }));
+        cube.onReady = null;
+        if (cube.stage === host) cube.park();
       } finally {
         warmingModels.delete(model);
       }
@@ -1379,6 +1386,7 @@ export class RealisticCube {
       // A photographic environment has to arrive before the PBR materials
       // compile, or they would build for no environment and rebuild the moment
       // it landed. The materials hold off until the promise settles.
+      this.ready = false;     // no frame is drawn until the shaders are built (see prepare)
       this.envReady = this.environment === "studio"
         ? Promise.resolve()
         : loadEnvironment(this.environment).then(parsed => {
@@ -1762,16 +1770,38 @@ export class RealisticCube {
         this.root.add(seam);
         return seam;
       });
-      if (speedcube || stickers) this.setupCenterMark();
+      this.setupCenterMark();
       if (speedcube) this.setupJitter();
       if (settings.post) this.setupPost();
       this.observer = new ResizeObserver(() => this.resize());
       this.observer.observe(stage);
       this.resize();
+      if (this.environment === "studio") this.whenReady = this.prepare();
     } catch (error) {
       this.destroy();
       throw error;
     }
+  }
+  /* Building the shaders takes the graphics driver anything from a moment to several seconds,
+     and asking for a frame before it is done freezes the whole browser. So they are started
+     here, watched, and only then drawn with. Drivers without the parallel-compile extension
+     report ready at once and behave as they always did. */
+  async prepare() {
+    if (this.ready || this.disposed) return;
+    this.renderer.setRenderTarget(this.target ?? null);   // programs depend on where they draw
+    const pending = [...this.renderer.compile(this.scene, this.camera)];
+    this.renderer.setRenderTarget(null);
+    if (this.target) pending.push(...this.renderer.compile(this.postScene, this.postCamera));
+    const building = () => pending.some(material => {
+      const program = this.renderer.properties.get(material).currentProgram;
+      return program && !program.isReady();
+    });
+    for (const deadline = performance.now() + 20000; !this.disposed && building() && performance.now() < deadline;)
+      await new Promise(resolve => setTimeout(resolve, 16));
+    if (this.disposed) return;
+    this.ready = true;
+    this.render();
+    this.onReady?.();
   }
   geometry(value) { this.geometries.push(value); return value; }
   material(value) { this.materials.push(value); return value; }
@@ -1834,31 +1864,37 @@ export class RealisticCube {
     };
     material.customProgramCacheKey = () => 'uv-coating-lighting-v4';
   }
+  // The printed centre emblem, in the surface plane rather than raised geometry.
+  // Its artwork comes from assets/marks.js. Nothing is built or fetched for a
+  // cube whose emblem is off; switching it on later builds it then.
   setupCenterMark() {
-    // Printed center emblem, in the surface plane rather than raised geometry.
-    // The Stickers cube wears the retail Rubik's mark; the sculpted models wear
-    // the blue GAN emblem. Both are full-colour decals on the white center.
-    const rubiks = this.model === "stickers";
-    const emblem = rubiks ? "./rubiks-logo.png" : "./gan-logo.png";
-    this.markTexture = new T.TextureLoader().load(new URL(emblem, import.meta.url).href, texture => {
+    const spec = LOGOS ? MARKS?.forModel(this.model) : null;
+    if (!spec || this.mark) return;
+    this.markSpec = spec;
+    this.markTexture = new T.TextureLoader().load(new URL(`./${spec.file}`, import.meta.url).href, texture => {
       if (this.disposed) { texture.dispose(); return; }
       this.canvas.dataset.logo = "loaded";
       this.render();
-    }, undefined, () => { if (this.mark) this.mark.visible = false; });
+    }, undefined, () => { this.mark?.removeFromParent(); this.mark = null; this.render(); });
     this.markTexture.colorSpace = T.SRGBColorSpace;
     this.markTexture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     // The emblem is printed on the plastic and the coat goes over it, so it
-    // must not read as a matte decal on a glossy face. The Rubik's mark keeps
-    // its own ink — the palette must never tint it — and sits on satin vinyl.
-    const coated = COATED(this.model);
-    this.markMaterial = this.material(new T.MeshPhysicalMaterial({ color: rubiks ? 0xffffff : this.model === "og" ? 0x0d73b8 : 0x2474ef, map: this.markTexture, transparent: true, alphaTest: .15, roughness: coated ? .22 : rubiks ? .34 : .48, ...(coated ? { clearcoat: 1, clearcoatRoughness: .04, clearcoatNormalMap: this.coating, clearcoatNormalScale: new T.Vector2(.5, .5) } : {}), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    // must not read as a matte decal on a glossy face. One that keeps its own
+    // ink is never tinted by the palette, and sits on satin vinyl.
+    const coated = COATED(this.model), ownInk = spec.ink === "own";
+    const ink = ownInk ? 0xffffff : spec.ink === "palette" ? this.paletteBlue ?? 0x2474ef : spec.ink;
+    this.markMaterial = this.material(new T.MeshPhysicalMaterial({ color: ink, map: this.markTexture, transparent: true, alphaTest: .15, roughness: coated ? .22 : ownInk ? .34 : .48, ...(coated ? { clearcoat: 1, clearcoatRoughness: .04, clearcoatNormalMap: this.coating, clearcoatNormalScale: new T.Vector2(.5, .5) } : {}), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     if (coated) { this.markMaterial.envMapIntensity = this.light.env; this.coatingLighting(this.markMaterial); }
-    // The retail mark runs across the cap diagonally, wordmark and all.
-    this.markRoll = rubiks ? new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), T.MathUtils.degToRad(-45)) : null;
-    // The Rubik's decal canvas is 1024x540, so its plane keeps that aspect.
-    const markWidth = rubiks ? .88 : .78, markHeight = rubiks ? .464 : .78;
-    this.mark = new T.Mesh(this.geometry(new T.PlaneGeometry(markWidth, markHeight)), this.markMaterial);
+    this.markRoll = spec.roll ? new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), T.MathUtils.degToRad(spec.roll)) : null;
+    this.mark = new T.Mesh(this.geometry(new T.PlaneGeometry(spec.width, spec.height)), this.markMaterial);
+    this.mark.visible = false;   // draw() shows it once it knows where the white centre is
     this.root.add(this.mark);
+  }
+  setLogo(on) {
+    if (this.disposed) return;
+    this.logo = on;
+    if (on && !this.mark) this.setupCenterMark();
+    if (this.lastDraw) this.draw(...this.lastDraw);
   }
   setupJitter(offset = .009, tilt = .6) {
     // No physical cube sits on a perfect lattice: pieces rest fractions of a
@@ -2497,7 +2533,7 @@ export class RealisticCube {
       this.envReady.then(() => {
         if (this.disposed) return;
         if (!this.envMap) throw new Error(`Environment data unavailable: ${this.environment}`);
-        const tex = new T.DataTexture(toHalfFloat(this.envMap.data), this.envMap.width, this.envMap.height, T.RGBAFormat, T.HalfFloatType);
+        const tex = new T.DataTexture(this.envMap.half, this.envMap.width, this.envMap.height, T.RGBAFormat, T.HalfFloatType);
         tex.mapping = T.EquirectangularReflectionMapping;
         tex.minFilter = T.LinearMipmapLinearFilter;
         tex.magFilter = T.LinearFilter;
@@ -2515,11 +2551,9 @@ export class RealisticCube {
         this.environmentMap = pmrem.fromScene(room, coated ? .006 : .035, .1, 40);
         this.scene.environment = this.environmentMap.texture;
       }).then(() => {
-        if (this.disposed || !this.scene.environment) return;
-        this.render();
         // The stage was mounted while the photograph was in flight; only now
         // is there a frame worth materializing.
-        this.onReady?.();
+        if (!this.disposed && this.scene.environment) return this.prepare();
       }).catch(error => {
         console.warn("CubeTracker environment fallback failed:", error);
         if (!this.disposed) this.onUnavailable?.();
@@ -2564,7 +2598,8 @@ export class RealisticCube {
   }
   setPalette(colors) {
     for (const [f, color] of Object.entries(colors)) this.faceMaterials[f].color.set(color);
-    if (this.markMaterial && this.model !== "og" && this.model !== "stickers" && colors.B) this.markMaterial.color.set(colors.B);
+    this.paletteBlue = colors.B ?? this.paletteBlue;
+    if (this.markMaterial && this.markSpec.ink === "palette" && colors.B) this.markMaterial.color.set(colors.B);
     this.render();
   }
   setTuning(values) {
@@ -2598,6 +2633,7 @@ export class RealisticCube {
   }
   draw(stickers, spec, fraction, separation = null) {
     if (this.disposed) return;
+    this.lastDraw = [stickers, spec, fraction, separation];
     const exploded = separation !== null;
     if (this.surfaceExplosion !== exploded) {
       this.surfaceExplosion = exploded;
@@ -2629,6 +2665,7 @@ export class RealisticCube {
       }
     }
     let center = 0;
+    if (this.mark) this.mark.visible = false;
     stickers.forEach((st, i) => {
       const moving = spec && spec.select(st.p);
       const transform = v => moving ? rotate(v, spec, fraction) : v;
@@ -2659,7 +2696,10 @@ export class RealisticCube {
         seam.position.copy(mesh.position).addScaledVector(vector(n), .079);
         seam.quaternion.copy(mesh.quaternion);
       }
-      if (st.id === "U4" && this.mark) {
+      // The emblem follows the white centre by its colour. A sticker's id is only where it
+      // started: a scene that paints a held cube (Blind) can have any colour at U4.
+      if (this.mark && LOGOS && st.face === "U" && st.p.filter(v => v !== 0).length === 1) {
+        this.mark.visible = true;
         // Use the cap's actual normal, including piece tilt, so the printed mark
         // remains attached to the film throughout a turn.
         const markNormal = SEPARATE_HOLDERS(this.model) ? new T.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion) : vector(n);
@@ -2801,6 +2841,10 @@ export class RealisticCube {
       samples = bufferPixels <= CINEMATIC_BUDGET.maxEightSamplePixels ? 8 : 4;
       shadowSize = bufferEdge <= CINEMATIC_BUDGET.compactShadowEdge ? 1024 : 2048;
       shadowSamples = shadowSize === 2048 ? 20 : 12;
+    } else {
+      // Every other quality: a very large canvas (the lighting studio, the playground on a big or
+      // high-density screen) stays within the same still budget instead of drawing every device pixel.
+      ratio = fitPixels(ratio, CINEMATIC_BUDGET.maxStillPixels);
     }
     return { ratio, samples, shadowSize, shadowSamples };
   }
@@ -2873,10 +2917,7 @@ export class RealisticCube {
   }
   render() {
     // Render only after an interaction, move or resize; never an idle frame loop.
-    if (this.disposed || !this.stage || this.stage.dataset.mode === "net") return;
-    // A photographic environment compiles the materials once, when its PMREM
-    // lands; drawing before that frame would show a cube with no reflections.
-    if (this.environment !== "studio" && !this.scene.environment) return;
+    if (!this.ready || this.disposed || !this.stage || this.stage.dataset.mode === "net") return;
     if (!this.target) { this.renderer.render(this.scene, this.camera); return; }
     // Off-screen first, in linear HDR. Three skips tone mapping whenever a
     // render target is bound, so the composite owns exposure, the tone curve

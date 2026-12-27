@@ -52,9 +52,9 @@ test('regression finds the line through defined points only', () => {
 
 test('bestAverage is the lowest rolling window and null when there are too few solves', () => {
   const list = Array.from({ length: 20 }, (_, i) => ({ id: 'a' + i, rawMs: i === 10 ? 5000 : 10000 + i * 10, penalty: '' }));
-  const best5 = I.bestAverage(list, 5, C.average), cur5 = C.average(list.slice(-5), 5);
+  const best5 = C.bestAverage(list, 5), cur5 = C.average(list.slice(-5), 5);
   assert.ok(best5 <= cur5);
-  assert.equal(I.bestAverage(list.slice(0, 3), 5, C.average), null);
+  assert.equal(C.bestAverage(list.slice(0, 3), 5), null);
 });
 
 test('sample keeps the first and last defined index and caps the length', () => {

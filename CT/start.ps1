@@ -1,12 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $cubeRoot = $PSScriptRoot
-$cubeReady = $false
-$cubeResponse = $null
-try {
-    $cubeResponse = Invoke-RestMethod -Uri 'http://127.0.0.1:4173/api/library' -TimeoutSec 2
-    $cubeReady = $cubeResponse.version -eq 1 -and $cubeResponse.capabilities.video -eq 1 -and $cubeResponse.capabilities.environments -eq 8 -and $cubeResponse.capabilities.surfaces -eq 2 -and $cubeResponse.capabilities.environmentTuning -eq 2
-} catch {}
-if (-not $cubeReady -and $cubeResponse.version -eq 1) {
+$cubeUrl = 'http://127.0.0.1:4173'
+# What the page needs from the server. A process that lacks one of these is an old version still in memory.
+$cubeNeeds = @{ video = 1; environments = 10; surfaces = 2; environmentTuning = 2; patch = 1 }
+function Test-CubeServer {
+    # /api/status is a few bytes; the library itself is many megabytes, too slow to parse here.
+    try { $cubeStatus = Invoke-RestMethod -Uri "$cubeUrl/api/status" -TimeoutSec 2 } catch { return $false }
+    foreach ($cubeName in $cubeNeeds.Keys) { if ($cubeStatus.capabilities.$cubeName -ne $cubeNeeds[$cubeName]) { return $false } }
+    return $cubeStatus.version -eq 1
+}
+$cubeReady = Test-CubeServer
+if (-not $cubeReady) {
     # The page can update while a previous Node process keeps the old server
     # code in memory. Replace only the local CubeTracker listener.
     $cubePage = $null
@@ -14,22 +18,23 @@ if (-not $cubeReady -and $cubeResponse.version -eq 1) {
     # engine, and on a machine where IE first-run was never completed that stops
     # the script on a "Script Execution Risk" prompt waiting for a keypress. The
     # window is hidden behind the browser it never opened, so the launcher looks
-    # like it did nothing at all — and this is the one branch that retires a
+    # like it did nothing at all, and this is the one branch that retires a
     # stale server, so it is the branch nobody exercises until it matters.
-    try { $cubePage = Invoke-WebRequest -Uri 'http://127.0.0.1:4173/' -TimeoutSec 2 -UseBasicParsing } catch {}
+    try { $cubePage = Invoke-WebRequest -Uri "$cubeUrl/" -TimeoutSec 2 -UseBasicParsing } catch {}
     if ($cubePage.Content -match '<title>CubeTracker</title>') {
+        # Let it finish filing recent solves; an older version has nothing to file and answers 404.
+        try { Invoke-RestMethod -Method Post -Uri "$cubeUrl/api/flush" -TimeoutSec 30 | Out-Null } catch {}
         $cubeListeners = Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue
         foreach ($cubeListener in $cubeListeners) {
             $cubeProcess = Get-CimInstance Win32_Process -Filter "ProcessId = $($cubeListener.OwningProcess)"
             if ($cubeProcess.Name -eq 'node.exe') { Stop-Process -Id $cubeProcess.ProcessId }
         }
+        Start-Sleep -Milliseconds 300
     }
-}
-if (-not $cubeReady) {
     Start-Process -FilePath 'node' -ArgumentList ('"' + (Join-Path $cubeRoot 'server.mjs') + '"') -WorkingDirectory $cubeRoot -WindowStyle Hidden
-    for ($cubeAttempt = 0; $cubeAttempt -lt 30; $cubeAttempt++) {
-        Start-Sleep -Milliseconds 200
-        try { $cubeResponse = Invoke-RestMethod -Uri 'http://127.0.0.1:4173/api/library' -TimeoutSec 1; $cubeReady = $cubeResponse.version -eq 1 -and $cubeResponse.capabilities.video -eq 1 -and $cubeResponse.capabilities.environments -eq 8 -and $cubeResponse.capabilities.surfaces -eq 2 -and $cubeResponse.capabilities.environmentTuning -eq 2; if ($cubeReady) { break } } catch {}
+    for ($cubeAttempt = 0; $cubeAttempt -lt 60 -and -not $cubeReady; $cubeAttempt++) {
+        Start-Sleep -Milliseconds 100
+        $cubeReady = Test-CubeServer
     }
 }
-if ($cubeReady) { Start-Process 'http://127.0.0.1:4173' } else { Write-Error 'CubeTracker could not start. Run node server.mjs in this folder to see details.' }
+if ($cubeReady) { Start-Process $cubeUrl } else { Write-Error 'CubeTracker could not start. Run node server.mjs in this folder to see details.' }

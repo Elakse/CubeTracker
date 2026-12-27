@@ -20,7 +20,7 @@ const server = http.createServer(async (req, res) => {
 });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CT_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -32,18 +32,20 @@ const server = http.createServer(async (req, res) => {
       const layout = await page.evaluate(() => ({width: innerWidth, height: innerHeight, scrollHeight: document.documentElement.scrollHeight, scrollWidth: document.documentElement.scrollWidth, panels:[...document.querySelectorAll('.main-grid>.panel,.activity-panel')].map(e => {const r=e.getBoundingClientRect();return {bottom:r.bottom,height:r.height,scroll:e.scrollHeight,client:e.clientHeight};})}));
       console.log('overview', JSON.stringify(layout));
       await page.screenshot({path:path.join(output,`overview-${width}.png`)});
-      assert.ok(layout.scrollHeight <= height + 1, `Overview scroll at ${width}x${height}`);
+      if (width > 620) assert.ok(layout.scrollHeight <= height + 1, `Overview scroll at ${width}x${height}`);   // a phone scrolls
+      assert.ok(layout.panels.every(p => p.scroll <= p.client + 1), `Overview panel clipped at ${width}x${height}`);
       assert.ok(layout.scrollWidth <= width, `Overview horizontal overflow at ${width}`);
     }
     await page.setViewportSize({width:1440,height:900});
-    const initialPB = await page.locator('.metric-value').allTextContents();
+    const numbers = () => page.locator('.metric-value, .ov-stat b').allTextContents();
+    const everything = await numbers();
     await page.locator('[data-control="range"]').selectOption('50');
-    const rangedPB = await page.locator('.metric-value').allTextContents();
-    assert.deepEqual(rangedPB.slice(0,2),initialPB.slice(0,2)); assert.equal(rangedPB[3],'50');
+    const ranged = await numbers();
+    assert.deepEqual(ranged.slice(0,2),everything.slice(0,2),'records ignore the range'); assert.equal(ranged.at(-1),'50');
     await page.locator('[data-action="practice"]').click();
     assert.doesNotMatch(await page.locator('[data-stat="ao5"]').innerText(), /Latest 5 solves/);
-    assert.match(await page.locator('[data-stat="ao5"]').innerText(), /PB ·/);
-    assert.match(await page.locator('[data-stat="ao12"]').innerText(), /PB ·/);
+    assert.match(await page.locator('[data-stat="ao5"]').innerText(), /PB/);
+    assert.match(await page.locator('[data-stat="ao12"]').innerText(), /PB/);
     await page.locator('[data-stat="ao12"]').click();
     assert.equal(await page.locator('.average-solve').count(),12);
     assert.equal(await page.locator('.average-solve.excluded').count(),2);
@@ -66,7 +68,7 @@ const server = http.createServer(async (req, res) => {
     await page.locator('[data-action="close-dialog"]').first().click(); await page.waitForTimeout(230);
     await page.locator('[data-stat="mean"]').click(); await page.locator('[data-control="timer-mean"]').selectOption('100');
     await page.locator('[data-action="close-dialog"]').first().click(); await page.waitForTimeout(230);
-    assert.match(await page.locator('[data-stat="mean"]').innerText(),/Last 100/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cubetracker.preferences.v2')).timerMeanRange), '100');
     await page.locator('[data-stat="best"]').click(); assert.equal(await page.locator('#dialog .detail-grid').count(),1);
     await page.locator('[data-action="close-dialog"]').first().click(); await page.waitForTimeout(230);
     await page.screenshot({path:path.join(output,'timer.png')});
@@ -93,7 +95,7 @@ const server = http.createServer(async (req, res) => {
     await page.locator('.solve-entry-del').first().evaluate(e => e.click()); await page.locator('[data-action="confirm-delete-solve"]').click();
     assert.equal(await page.locator('.toast').count(),1);
     await page.clock.install();
-    await page.locator('#timer-surface').click(); await page.clock.runFor(1300);
+    await page.locator('#timer-surface').click(); await page.clock.runFor(6000);
     assert.equal(await page.locator('.toast').count(),0);
     await page.locator('#timer-surface').click(); await page.clock.runFor(800);
     assert.match(await page.locator('.timer-achievement').innerText(), /Single PB/);

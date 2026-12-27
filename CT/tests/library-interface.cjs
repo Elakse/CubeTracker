@@ -34,7 +34,7 @@ const LONG = 'Great F2L, but I paused way too long on the last pair and the whol
     assert.equal(await page.inputValue('[data-ref="subT"]'), '9.5');
     assert.equal(await box(), home, 'the toolbar did not move');
     await page.reload(); await page.locator('.lib-row').first().waitFor();
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cubetracker.preferences.v2')).libraryT), 9.5, 'the last T is remembered');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cubetracker.preferences.v2')).targets.a), 9.5, 'the last T is remembered');
     assert.equal(await page.inputValue('[data-ref="subT"]'), '9.5', 'and is back in the box after a reload');
 
     // 3. rows are all one height, long notes end in an ellipsis
@@ -71,8 +71,8 @@ const LONG = 'Great F2L, but I paused way too long on the last pair and the whol
     assert.ok(await ref('groupSwitch').evaluate((e) => e.classList.contains('off')));
     await page.locator('[data-ref="cols"] [data-sort="date"]').click(); await page.waitForTimeout(500);
     const first = page.locator('.lib-row').first();
-    await first.hover(); await first.locator('[data-pen="+2"]').click(); await page.waitForTimeout(500);
-    assert.ok((await page.locator('.lib-row').first().locator('[data-pen="+2"]').getAttribute('class')).includes('on'));
+    await first.hover(); await first.locator('[data-penalty="+2"]').click(); await page.waitForTimeout(500);
+    assert.ok((await page.locator('.lib-row').first().locator('[data-penalty="+2"]').getAttribute('class')).includes('active'));
     assert.ok(app.library().categories[0].solves.some((s) => s.id === 't-999' && s.penalty === '+2'), 'the penalty was saved');
     await page.locator('.lib-row').first().click(); await page.waitForTimeout(700);
     assert.equal(await page.evaluate(() => document.querySelector('#dialog').open), true, 'a row opens the solve dialog');
@@ -90,7 +90,8 @@ const LONG = 'Great F2L, but I paused way too long on the last pair and the whol
     await page.evaluate(() => { const s = document.querySelector('select[data-control="category"]'); s.value = 'b'; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.waitForTimeout(800);
     assert.equal(await page.inputValue('[data-ref="q"]'), '');
-    assert.equal(await count(), '30 solves');
+    assert.equal(await count(), '', 'the count only shows while something is filtered out');
+    assert.equal(await page.locator('.lib-stat b').first().innerText(), '30');
 
     // 9. a phone: no sideways scroll, toolbar inside the screen
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500);

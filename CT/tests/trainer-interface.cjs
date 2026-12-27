@@ -99,15 +99,14 @@ const server = http.createServer((req, res) => {
     const headingActions = page.locator('.page-heading .heading-actions');
     assert.ok((await headingActions.locator('[data-control="alg-set"]').count()) === 1, 'set selector stays in the heading');
     assert.ok((await headingActions.locator('[data-action="manage-set"]').count()) === 1, 'the set menu is a visible button beside it');
-    assert.equal(await page.locator('.case-group .case-add').count(), 14, 'every group ends with an Add case tile');
+    assert.equal(await page.locator('.case-group .case-add').count(), 14, 'every group can take a new case');
     assert.equal(await page.locator('.group-add').count(), 1, 'one New group button closes the page');
     assert.equal(await page.locator('.trainer-summary .lib-stat b').first().textContent(), '57', 'the summary counts the cases');
     await page.locator('#trainer-select').click();
     assert.equal(await page.locator('.case-card.picked').count(), 57, 'Select all picks the current set');
     assert.equal(await page.locator('.train-bar-count strong').textContent(), '57');
-    assert.equal(await page.locator('#trainer-picked b').textContent(), '57', 'the summary follows the selection');
-    assert.match(await page.locator('#trainer-select').textContent(), /Clear selection/, 'the same button now clears');
-    await page.locator('#trainer-select').click();
+    assert.ok(await page.locator('#trainer-select').isDisabled(), 'nothing is left to select');
+    await page.locator('.train-bar [data-action="clear-selection"]').click();
     assert.equal(await page.locator('.case-card.picked').count(), 0, 'Clear selection empties it');
     await page.locator('[data-control="alg-set"]').selectOption({ label: 'PLL' });
     await page.waitForFunction(() => document.querySelectorAll('.case-card').length === 21);
@@ -135,6 +134,7 @@ const server = http.createServer((req, res) => {
     // That the last move leaves it solved is the unit tests' job; here it is
     // enough that the scene moves and the strip tracks it.
     const layout = () => page.evaluate(() => [...document.querySelectorAll('#case-cube .sticker')].map(s => s.style.transform).join('|'));
+    await page.locator('.scramble-tokens button').first().waitFor();
     const moves = await page.locator('.scramble-tokens button').count();
     assert.ok(moves > 0, 'the algorithm is listed move by move');
     assert.equal(await page.locator('.scramble-tokens button.done').count(), 0, 'the case is shown before the first move');

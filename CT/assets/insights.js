@@ -9,7 +9,6 @@
      bestAt(records, i)                the record standing after solve i
      weekdayCounts(solves, dateOf)     Monday-first counts, 7 numbers
      regression(ys)                    least-squares line over the defined points, or null
-     bestAverage(solves, n, average)   best rolling average of n, or null
      sample(ys, max)                   indices to draw: stride plus first and last
      autoWindow(n)                     how many solves each point of the consistency line covers
 
@@ -20,6 +19,8 @@
               target()              the sub-T goal, in seconds
               value(s), format(v, digits)   seconds (Infinity for DNF) and its text
               average(list, n)      trimmed average of a list
+              bestAverage(list, n)  the best rolling average of n, or null
+              ranged()              true when only part of the history is shown
               subSeries(list, n, T) rolling % under T, null until the window is full
               stats(list)           { valid, median, sd, ... }
               dateOf(s), dayLabel(s)   Date or null, and a short label such as "Jul 3"
@@ -103,15 +104,6 @@
     return { i0: first, v0: icpt + slope * first, i1: last, v1: icpt + slope * last };
   }
 
-  function bestAverage(solves, n, average) {
-    let best = null;
-    for (let i = n - 1; i < solves.length; i++) {
-      const v = average(solves.slice(i - n + 1, i + 1), n);
-      if (v != null && Number.isFinite(v) && (best == null || v < best)) best = v;
-    }
-    return best;
-  }
-
   /* Indices worth drawing for a long series: a stride, always including the first and last defined point. */
   function sample(ys, max = 600) {
     const idx = [], stride = Math.max(1, Math.ceil(ys.length / max));
@@ -178,7 +170,7 @@
 
     const hero = card("hero", "Consistency", `
       <div class="ins-hero-top">
-        <div class="ins-big" aria-label="${pct.toFixed(1)} percent"><span data-ref="pct">${data.length ? pct.toFixed(1) : "—"}</span><i>%</i></div>
+        <div class="ins-big${data.length ? "" : " none"}" aria-label="${pct.toFixed(1)} percent"><span data-ref="pct">${data.length ? pct.toFixed(1) : "—"}</span><i>%</i></div>
         <div class="ins-hero-text">
           <p class="ins-lead"><b>${hits.toLocaleString()}</b> of ${data.length.toLocaleString()} solves were under <b>${esc(targetText)}</b></p>
           ${deltaHTML}
@@ -212,7 +204,7 @@
         <p class="ins-lead"><b>Best single</b><br>solve #${ctx.number(s).toLocaleString()}${when && when !== "Unknown date" ? ` · ${esc(when)}` : ""}</p></div>
         <div class="ins-chart" data-ref="pbChart"></div>`;
     }
-    const pb = card("pb", "Personal best over time", pbBody);
+    const pb = card("pb", ctx.ranged?.() ? "Best in this range" : "Personal best over time", pbBody);
 
     /* ---- weekday ---- */
     const days = weekdayCounts(data, ctx.dateOf), dayTop = Math.max(1, ...days);
@@ -223,9 +215,9 @@
       <p class="ins-note">Local dates. Solves without a date are left out.</p>` : empty("No dated solves", "Solves need a date to be counted by weekday."));
 
     /* ---- best averages ---- */
-    const AVG = [5, 12, 100];
+    const AVG = [5, 12, 50, 100, 1000];
     const avgRows = AVG.map((n) => {
-      const cur = ctx.average(data, n), best = bestAverage(data, n, ctx.average);
+      const cur = ctx.average(data, n), best = ctx.bestAverage(data, n);
       const ok = cur != null && Number.isFinite(cur) && best != null;
       const gap = ok ? cur - best : null;
       return `<div class="ins-avg-row"><span class="w">ao${n}</span><span class="v">${fmt(cur)}</span><span class="v best">${fmt(best)}</span><span class="g${gap != null && gap <= 0.0049 ? " at" : ""}">${gap == null ? "" : gap <= 0.0049 ? "at best" : "+" + fmt(gap)}</span></div>`;
@@ -351,9 +343,9 @@
     const drawIn = (path, on) => { if (on) { path.setAttribute("pathLength", "1"); path.classList.add("ins-draw"); } return path; };
 
     const xLabelFor = () => {
-      const labels = data.map((s) => ctx.dayLabel(s));
-      const same = labels.length > 0 && labels[0] === labels.at(-1);
-      return (i) => { const l = labels[clamp(i, 0, labels.length - 1)]; return same || !l || l === "Unknown date" ? "#" + ctx.number(data[clamp(i, 0, data.length - 1)]) : l; };
+      // Only the handful of labels an axis shows are ever formatted.
+      const same = ctx.dayLabel(data[0]) === ctx.dayLabel(data.at(-1));
+      return (i) => { const l = ctx.dayLabel(data[clamp(i, 0, data.length - 1)]); return same || !l || l === "Unknown date" ? "#" + ctx.number(data[clamp(i, 0, data.length - 1)]) : l; };
     };
     const xLabel = data.length ? xLabelFor() : () => "";
 
@@ -466,7 +458,7 @@
     return { destroy() { cleanups.forEach((f) => f()); cleanups.length = 0; host.innerHTML = ""; } };
   }
 
-  const api = { create, niceTicks, histogram, records, bestAt, weekdayCounts, regression, bestAverage, sample, autoWindow };
+  const api = { create, niceTicks, histogram, records, bestAt, weekdayCounts, regression, sample, autoWindow };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CTInsights = api;
 })(typeof window !== "undefined" ? window : globalThis);

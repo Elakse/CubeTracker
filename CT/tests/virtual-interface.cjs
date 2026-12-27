@@ -40,7 +40,7 @@ const path=require('node:path');
     await page.reload();await page.locator('.lib-row').waitFor();assert.deepEqual(category().solves[0],first);
     await nav('overview');assert.equal(await page.locator('.page-heading h1').textContent(),'Overview');
     assert.equal(await page.locator('.ov-stat').filter({hasText:'Total solves'}).locator('b').textContent(),'1');
-    assert.match(await page.locator('.ov-stat').filter({hasText:'Session mean'}).locator('b').textContent(),/1\.23/);
+    assert.match(await page.locator('.ov-stat').filter({hasText:'Mean'}).locator('b').textContent(),/1\.23/);
     await nav('insights');assert.equal(await page.locator('.page-heading h1').textContent(),'Insights');
     await nav('timer');await prepare('R U');
     await page.locator('[data-play="settings"]').click();await page.locator('[data-control="play-animations"]').evaluate(e=>e.click());await close();

@@ -50,11 +50,24 @@ Ordinary CSVs retain exactly `Index,Time,Scramble,Date`. CSVs containing virtual
 
 The server asset/launcher handshake is `capabilities.environments: 8` because both client and saver load `assets/virtual.js` (8 added the reconstruction `orientation`; a server still running version 7 would reject solves started with a non-yellow cross). No new dependency or build step is required.
 
+## Solve dialog
+
+A virtual solve that has a reconstruction opens a dedicated dialog (`virtualSolveBody()` in `assets/app.js`, class `solve-detail virtual-solve`; CSS at the end of `style.css`). Solves without a reconstruction (manual or imported times) still use the ordinary detail dialog.
+
+- Left: the 3D cube replaying the reconstruction (`drawerScene`, setup = scramble plus `orientation`), the shared playback buttons, an `n / total` counter (`[data-replay-count]`, filled by `updateNotation()`), and the Trainer's Speed slider (`data-control="trainer-speed"`, so it edits `pref.trainerSpeed`).
+- Right: time, date, result controls, scramble, the reconstruction and the note.
+- The reconstruction is `#scramble-notation` inside `.replay-scroll`: fixed height (`clamp(140px, 27dvh, 230px)`), `scrollbar-width: none` plus `::-webkit-scrollbar{width:0}`, fade at both ends. `updateNotation()` scrolls the current move into view; clicking a move seeks. Inspection rotations carry the `insp` class (dimmer, with a gap before the first timed move).
+- The cube box uses the shared dialog size (400 x 330, see "Standard cube sizes" in `dialogs-and-controls.md`); there is no virtual-only zoom or cube CSS. Under 760px wide it stacks and the moves/tps figure is hidden.
+
 ## Verification
 
 - `node --test tests/virtual.test.cjs`: additive/idempotent migration, inspection and timing rules, solved holds, reset/duplicate protection, validation and CSV round trips.
 - `node tests/play-shortcuts.cjs`: 1/2 shortcuts, locked keys in the key map, cross-colour start position stored as `orientation`, and Hide time while solving on the physical and virtual timers.
+- `node tests/virtual-solve-dialog.cjs`: the solve dialog with a 136-move reconstruction: fixed-height box with no visible scrollbar, seeking and auto-scroll, the Speed slider writing `trainerSpeed`, no overflow at phone width.
 - `node tests/virtual-interface.cjs`: isolated physical and virtual categories, exact timing in instant/queued modes, save/reload/playback, analysis navigation, leaving with pending animation, deletion/reload/restore and phone category selection.
 - `node --test tests/server.test.mjs`: real temporary-folder save/restart, legacy solve preservation, virtual CSVs, archive restoration and rejection of invalid reconstruction/source.
 - `node tests/virtual-folder.cjs`: standalone saves to a mock in-memory folder, including full metadata and preservation of external changes/different existing workspaces.
 - Existing timer, core, library and playground tests continue covering their shared behavior. The old `#play` URL redirects to Timer with the virtual category selected; there is no separate Playground navigation tab.
+
+## Trainer rounds
+A virtual category drills on its cube too: see "Virtual categories and manual input" in `docs/trainer.md`. `virtualTimer()` is true on the Timer screen and in a Trainer round when the active category is virtual; `V.Attempt` takes a third `holdFirst` argument for that case.

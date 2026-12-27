@@ -21,7 +21,7 @@
               stats()              { count, best, mean, dnf } for the summary line
               esc(text), icon(name), badges(s)
               open(id)             show the solve dialog
-              setPenalty(id, p)    "", "+2" or "DNF"
+              penalty(s)           the app's OK / +2 / DNF control, which acts by itself
               remove(id)           ask to delete (the app confirms and offers undo)
               copy(text)           copy the scramble
               persist()            called when a setting worth remembering changed (T, grouping)
@@ -111,7 +111,6 @@
   }
 
   /* ------------------------------------------------------------------- view */
-  const PEN = [["", "OK"], ["+2", "+2"], ["DNF", "DNF"]];
   const FILTERS = [["all", "All"], ["sub", "Sub"], ["plus", "+2"], ["dnf", "DNF"]];
 
   function create(host, ctx) {
@@ -120,7 +119,7 @@
     const reduced = () => (typeof ctx.reduced === "function" ? ctx.reduced() : matchMedia("(prefers-reduced-motion: reduce)").matches);
     const ref = (name) => host.querySelector(`[data-ref="${name}"]`);
     const mk = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-    let current = [], index = new Map(), daysWithSolves = new Set(), bestId = null, disposed = false, selectedId = null;
+    let current = [], index = new Map(), daysWithSolves = new Set(), bestId = null, disposed = false;
     const cleanups = [];
     const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); cleanups.push(() => target.removeEventListener(type, fn, opts)); };
 
@@ -203,7 +202,7 @@
     }
     function paintMeta() {
       const total = ctx.solves().length, n = current.length, active = isFiltered(st);
-      ref("count").innerHTML = active ? `<b>${n.toLocaleString()}</b> of ${total.toLocaleString()} solves` : `<b>${total.toLocaleString()}</b> solves`;
+      ref("count").innerHTML = active ? `<b>${n.toLocaleString()}</b> of ${total.toLocaleString()} solves` : "";
       ref("reset").classList.toggle("show", active);
       ref("searchBox").classList.toggle("has", Boolean(st.q));
       ref("dateLabel").textContent = dateText();
@@ -249,13 +248,13 @@
       const i = index.get(s.id), v = ctx.value(s), dnf = s.penalty === "DNF";
       const ao = i >= 4 ? ctx.format(ctx.average(ctx.solves().slice(i - 4, i + 1), 5)) : "–";
       const note = s.note ? `<span class="n" title="${esc(s.note)}">${ctx.icon("note")}<em>${hl(s.note, q)}</em></span>` : "";
-      return `<div class="lib-row${dnf ? " dnf" : ""}${s.id === bestId ? " best" : ""}${s.id === selectedId ? " sel" : ""}" data-key="r:${esc(s.id)}" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open solve ${i + 1}">
+      return `<div class="lib-row${dnf ? " dnf" : ""}${s.id === bestId ? " best" : ""}" data-key="r:${esc(s.id)}" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open solve ${i + 1}">
         <span class="no">#${i + 1}</span>
         <span class="time">${timeHTML(s, v, dnf, q)}${ctx.badges(s)}</span>
         <span class="ao">${ao}</span>
         <span class="scr" title="${esc(s.scramble || "")}"><span class="s">${hl(s.scramble || "No scramble recorded", q)}</span>${note}</span>
         <span class="when">${whenCell(s, grouped)}</span>
-        <span class="tools-r"><span class="pen">${PEN.map(([p, label]) => `<button data-pen="${p}" class="${s.penalty === p ? "on" : ""}" tabindex="-1">${label}</button>`).join("")}</span><button class="mini" data-act="copy" aria-label="Copy scramble" title="Copy scramble" tabindex="-1">${ctx.icon("copy")}</button><button class="mini del" data-act="del" aria-label="Delete solve" title="Delete" tabindex="-1">${ctx.icon("trash")}</button></span>
+        <span class="tools-r">${ctx.penalty(s)}<button class="mini" data-act="copy" aria-label="Copy scramble" title="Copy scramble" tabindex="-1">${ctx.icon("copy")}</button><button class="mini del" data-act="del" aria-label="Delete solve" title="Delete" tabindex="-1">${ctx.icon("trash")}</button></span>
       </div>`;
     }
     function listItems() {
@@ -473,14 +472,12 @@
       if (e.target.closest("[data-ref=emptyReset]")) { resetAll(); return; }
       const row = e.target.closest(".lib-row");
       if (!row) return;
-      const id = row.dataset.id, pen = e.target.closest("[data-pen]"), act = e.target.closest("[data-act]");
-      if (pen) { ctx.setPenalty(id, pen.dataset.pen); return; }
+      const id = row.dataset.id, act = e.target.closest("[data-act]");
+      if (e.target.closest("[data-penalty]")) return;   // the app handles its own penalty control
       if (act?.dataset.act === "copy") { const s = ctx.solves()[index.get(id)]; if (s) ctx.copy(s.scramble || ""); return; }
       if (act?.dataset.act === "del") { ctx.remove(id); return; }
       if (window.getSelection?.().toString()) return;   // selecting scramble text must not open the dialog
-      selectedId = id;
-      host.querySelectorAll(".lib-row.sel").forEach((r) => r.classList.remove("sel"));
-      row.classList.add("sel");
+      if (e.detail) document.activeElement?.blur();   // opened with the pointer: nothing should stay highlighted afterwards
       ctx.open(id);
     });
 

@@ -76,7 +76,7 @@ const server = http.createServer(async (req, res) => {
 (async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const browser = await chromium.launch({
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CT_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe",
     headless: true,
   });
   try {
@@ -157,6 +157,9 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator(".timer-card").getAttribute("data-state"), "running");
     await page.waitForTimeout(500);
     await page.keyboard.press("KeyA");
+    // A solve this short is held until it is confirmed; its clip waits with it.
+    assert.equal(videos.size, 0);
+    await page.locator('[data-action="keep-short"]').click();
     await page.locator(".solve-video-badge").waitFor({ timeout: 5000 }).catch(async (error) => {
       console.error("video debug", {
         videos: videos.size,

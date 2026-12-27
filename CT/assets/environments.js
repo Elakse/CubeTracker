@@ -190,6 +190,9 @@
   // fireplace 1.80 at the cap (1.80), sunset .71 (.75). Sunset is the one whose
   // light arrives from a single direction, and the formula handles it — what
   // makes a warm cap bright there is the rig's own key, not the photograph.
+  //
+  // Files are 1024x512. The cube only ever shows them prefiltered, and a 4K file looked the same
+  // while costing about 16 times the download, the parsing and the graphics memory.
   const ENVIRONMENTS = {
   studio: {
     label: "Studio",
@@ -234,27 +237,27 @@
     detail: "Open sky · low sun, long shadows",
   },
   ferndale04: {
-    file: "ferndale_studio_04_4k.hdr",
+    file: "ferndale_studio_04_1k.hdr",
     label: "Ferndale studio 04",
     detail: "Soft neutral light · broad softboxes",
   },
   ferndale12: {
-    file: "ferndale_studio_12_4k.hdr",
+    file: "ferndale_studio_12_1k.hdr",
     label: "Ferndale studio 12",
     detail: "Broad neutral light · cool cast",
   },
   heritage: {
-    file: "ladybrand_heritage_house_4k.hdr",
+    file: "ladybrand_heritage_house_1k.hdr",
     label: "Heritage house",
     detail: "Historic interior · warm windows",
   },
   nqweba: {
-    file: "nqweba_dawn_4k.hdr",
+    file: "nqweba_dawn_1k.hdr",
     label: "Nqweba dawn",
     detail: "Cool early light · open and even",
   },
   studioSmall08: {
-    file: "studio_small_08_4k.hdr",
+    file: "studio_small_08_1k.hdr",
     label: "Studio small 08",
     detail: "Compact softboxes · near neutral",
   },

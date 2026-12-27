@@ -3,3 +3,5 @@ backups/
 node_modules/
 tools/__pycache__/
 .cubetracker.json.*.tmp
+.cubetracker.journal
+data-location.json

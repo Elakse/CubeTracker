@@ -9,7 +9,7 @@ const V=require('../assets/virtual.js');
   const app=await open({categories:[{id:'physical',name:'Physical',solves:makeSolves(2)},{id:'virtual',name:'3x3 Virtual',type:'virtual',puzzle:'3x3',solves:[solve]}]}),{page}=app;
   try{
     await page.evaluate(data=>localStorage.setItem('cubetracker.workspace.v2',JSON.stringify({...data,dirty:false})),app.library());
-    await page.route('**/api/library',route=>route.fulfill({status:503,body:'Unavailable'}));
+    await page.route('**/api/library',route=>route.fulfill({status:404,body:'No saver here'}));
     await page.reload();await page.waitForTimeout(1200);
     await page.evaluate(()=>{
       window.__folderFiles={};window.__folderWrites=[];
@@ -20,8 +20,8 @@ const V=require('../assets/virtual.js');
         }};
       }});
     });
-    const storage=()=>page.locator('[data-action="storage"]').first().evaluate(e=>e.click());
-    await storage();await page.locator('[data-action="connect-folder"]').click();
+    const storage=async()=>{await page.locator('.main-nav [data-view="solves"]').evaluate(e=>e.click());await page.locator('.storage-state').waitFor();};const openStorage=()=>page.locator('[data-action="storage"]').first().evaluate(e=>e.click());
+    await storage();await openStorage();await page.locator('[data-action="connect-folder"]').click();
     await page.waitForFunction(()=>Boolean(window.__folderFiles['.cubetracker.json']));
     const files=await page.evaluate(()=>window.__folderFiles),metadata=JSON.parse(files['.cubetracker.json']);
     const virtual=metadata.categories.find(c=>c.id==='virtual');
@@ -39,7 +39,7 @@ const V=require('../assets/virtual.js');
     await page.keyboard.press('Escape');await page.waitForTimeout(250);
     const other=JSON.stringify({categories:[{id:'other',type:'physical',solves:[{id:'private'}]}]});
     await page.evaluate(text=>{window.__folderFiles['.cubetracker.json']=text;},other);
-    await storage();await page.locator('[data-action="connect-folder"]').click();
+    await storage();await openStorage();await page.locator('[data-action="connect-folder"]').click();
     await page.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(e=>e.textContent.includes('different workspace')));
     assert.equal(await page.evaluate(()=>window.__folderFiles['.cubetracker.json']),other);
     assert.equal(await page.evaluate(()=>window.__folderWrites.length),before);

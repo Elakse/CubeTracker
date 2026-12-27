@@ -62,6 +62,16 @@ const geometry = (page) => page.evaluate(() => {
     await page.screenshot({ path: path.join(output, 'reward-big-under-buttons.png') });
     await page.locator('[data-penalty="DNF"]').click(); await page.clock.runFor(800);
     assert.equal(await page.locator('.timer-achievement.visible').count(), 0, 'changing the solve closes its card');
+    // too short to be real: held, not saved, until you say so
+    const count = () => page.locator('.solve-entry-num').first().textContent();
+    const before = await count();
+    await solveFor(page, 1500);
+    assert.equal(await count(), before, 'nothing is saved yet');
+    await page.locator('[data-action="drop-short"]').click(); await page.clock.runFor(800);
+    assert.equal(await count(), before, 'Discard leaves no trace');
+    await solveFor(page, 1500);
+    await page.locator('[data-action="keep-short"]').click(); await page.clock.runFor(1500);
+    assert.notEqual(await count(), before, 'Keep saves it');
     assert.equal(await page.locator('.timer-achievement-shade.visible').count(), 0);
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
@@ -87,7 +97,7 @@ const geometry = (page) => page.evaluate(() => {
     await solveFor(page, 1500);
     const g = await geometry(page);
     assert.ok(g.cardLeft >= 58, 'right of the navigation');
-    assert.ok(g.cardBottom <= g.panelTop + 1, 'above the solve list');
+    assert.ok(g.cardBottom <= g.panelTop + 1, `above the solve list ${JSON.stringify(g)}`);
     assert.ok(g.cardRight <= g.vw);
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }

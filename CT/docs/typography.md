@@ -8,7 +8,8 @@ One place decides how text looks: the block at the top of `assets/style.css`.
 | --- | --- | --- |
 | `--font-ui` | Inter (variable, bundled) | All interface text. |
 | `--font-head` | same as `--font-ui` | Headings and big stat numbers. Point it at another family to give headings their own face. |
-| `--mono` | JetBrains Mono (variable, bundled) | Times, scrambles, averages, any number you compare down a column. |
+| `--font-num` | same as `--font-ui` | Big figures you read at a glance, always with `tabular-nums`. |
+| `--mono` | JetBrains Mono (variable, bundled) | Scrambles, and times you compare down a column. |
 
 Both fonts are files in `assets/vendor/` (`inter.woff2`, `jetbrains-mono.woff2`, licences beside them) and are listed in the `server.mjs` allowlist. Nothing loads from the internet. Variable fonts mean every weight from thin to extra bold comes from one file.
 

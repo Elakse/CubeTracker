@@ -25,7 +25,7 @@
   }
   function page(icon, options = {}) {
     const name = String(options.name || 'Cube playground').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    return `<section class="cube-play"><header class="cube-play-head"><h1>${name}</h1>${options.categorySelect || ''}${options.virtual ? '<output class="virtual-time" data-virtual-time role="timer" aria-label="Virtual solve time">0.00</output>' : ''}<div><button class="btn btn-quiet" data-play="scramble" title="Scramble (1)" aria-keyshortcuts="1">${icon('shuffle')}Scramble</button><button class="btn btn-quiet" data-play="reset" title="Reset (2)" aria-keyshortcuts="2">${icon('reset')}Reset</button><button class="icon-btn tool-btn" data-play="settings" aria-label="Cube playground settings" title="Settings">${icon('settings')}</button></div></header>${options.virtual ? '<p class="virtual-scramble" data-play-scramble data-copyable></p>' : ''}<div class="cube-play-mount" id="cube-play-mount"></div><span class="sr-only" data-play-status role="status" aria-live="polite">Solved</span></section>`;
+    return `<section class="cube-play"><header class="cube-play-head"><div class="page-title">${options.categorySelect ? `<h1 class="sr-only">${name}</h1>${options.categorySelect}` : `<h1>${name}</h1>`}</div>${options.virtual ? '<output class="virtual-time" data-virtual-time role="timer" aria-label="Virtual solve time">0.00</output>' : ''}<div class="cube-play-actions">${options.actions ?? `<button class="btn btn-quiet" data-play="scramble" title="Scramble (1)" aria-keyshortcuts="1">${icon('shuffle')}Scramble</button><button class="btn btn-quiet" data-play="reset" title="Reset (2)" aria-keyshortcuts="2">${icon('reset')}Reset</button>`}<button class="icon-btn tool-btn" data-play="settings" aria-label="Cube playground settings" title="Settings">${icon('settings')}</button></div></header>${options.virtual ? '<p class="virtual-scramble" data-play-scramble data-copyable></p>' : ''}<div class="cube-play-mount" id="cube-play-mount"></div><span class="sr-only" data-play-status role="status" aria-live="polite">Solved</span></section>`;
   }
   function create(host, ctx) {
     let scene, preview, previewResize, clockFrame = 0, settings = defaults(ctx.settings()), disposed = false, queue = [], generation = 0, settingsAbort, picker;
@@ -156,7 +156,7 @@
       // Cancel a partial visual turn before changing the authoritative state.
       // The cube is always set down the way the chosen cross colour is held: scramble first, then turn it.
       const orientation = ctx.orientation?.() || '';
-      if (ctx.session) ctx.session.prepare(scramble ? C.scramble() : '', orientation);
+      if (ctx.session) ctx.session.prepare(scramble ? (ctx.scramble?.() ?? C.scramble()) : '', orientation);
       else {
         cube.stickers = new C.Cube().stickers;
         if (scramble) cube.apply(C.scramble());
@@ -206,7 +206,7 @@
         `<fieldset class="play-css-settings"${settings.useAppCube ? ' disabled' : ''}>${ctx.toggle('play-outlines',settings.outlines,'Sticker outlines')}${slider('outlineThickness','Outline thickness',.5,10,settings.outlineThickness,'px',!settings.outlines,.5)}${slider('radius','Sticker corners',0,22,settings.radius)}</fieldset>`);
       const view = ctx.group('View angle',slider('pitch','Pitch',-85,85,settings.pitch,'°')+slider('yaw','Yaw',-180,180,settings.yaw,'°')+slider('perspective','Perspective strength',0,100,settings.perspective));
       const animation = ctx.group('Motion',ctx.toggle('play-animations',settings.animations,'Show animations')+`<div data-play-speed${settings.animations ? '' : ' hidden'}><label class="case-speed"><span>Speed</span><input type="range" min="20" max="240" step="10" value="${300-ctx.speed()}" data-play-setting="speed" aria-label="Move speed"></label></div>`);
-      ctx.dialog('Cube playground',`<div class="play-settings-layout"><div class="settings-scroll scroll-fade">${appearance}${view}${animation}${ctx.group('Keyboard',keyboard()+'<button class="btn-link play-default-keys" data-play-defaults>Restore default keys</button>')}</div><section class="play-preview-pane" aria-label="Live preview"><div id="cube-play-preview"></div><span>Scroll over the cube to zoom</span></section></div><div class="dialog-actions"><button class="btn btn-dark" data-action="close-dialog">Done</button></div>`,'settings-dialog play-settings');
+      ctx.dialog('Cube playground',`<div class="play-settings-layout"><div class="settings-scroll scroll-fade">${appearance}${view}${animation}${ctx.group('Keyboard',keyboard()+'<button class="btn-link play-default-keys" data-play-defaults>Restore default keys</button>')}</div><section class="play-preview-pane" aria-label="Live preview"><div id="cube-play-preview"></div><span>Scroll over the cube to zoom</span></section></div>`,'settings-dialog play-settings');
       const dialog = document.querySelector('#dialog');
       settingsAbort = new AbortController();
       const options = {signal:settingsAbort.signal};

@@ -194,6 +194,18 @@
       throw new Error(`Time is out of range: ${value}`);
     return { rawMs, penalty };
   }
+  // Stackmat-style digit entry: "1234" reads as 12.34 and "10234" as 1:02.34.
+  // Text that already holds a "." or ":" is taken as typed.
+  function typedTime(text) {
+    text = String(text);
+    if (/[.:]/.test(text)) return text;
+    const n = text.padStart(2, "0"),
+      cs = n.slice(-2),
+      rest = n.slice(0, -2) || "0",
+      sec = rest.slice(-2),
+      min = Number(rest.slice(0, -2) || 0);
+    return min ? `${min}:${sec.padStart(2, "0")}.${cs}` : `${Number(sec)}.${cs}`;
+  }
   function parseCSV(text) {
     const rows = csvRows(text);
     if (rows.length < 2)
@@ -274,7 +286,7 @@
     const ticks = Math.round(seconds * Math.pow(10, digits)),
       unit = Math.pow(10, digits);
     if (ticks >= 60 * unit)
-      return `${Math.floor(ticks / (60 * unit))}:${((ticks % (60 * unit)) / unit).toFixed(digits).padStart(3 + digits, "0")}`;
+      return `${Math.floor(ticks / (60 * unit))}:${((ticks % (60 * unit)) / unit).toFixed(digits).padStart(digits ? 3 + digits : 2, "0")}`;
     return (ticks / unit).toFixed(digits);
   }
   const csvEscape = (s) => '"' + String(s ?? "").replace(/"/g, '""') + '"';
@@ -309,10 +321,30 @@
       middle = sorted.slice(trim, n - trim);
     return middle.reduce((a, b) => a + b, 0) / middle.length;
   }
-  function rolling(solves, n, fn = average) {
-    return solves.map((_, i) =>
-      i + 1 < n ? null : fn(solves.slice(Math.max(0, i + 1 - n), i + 1), n),
-    );
+  // The trimmed average ending at every solve (null until the window is full). The window
+  // stays sorted as it slides, so a long history does not re-sort at each step.
+  function rolling(solves, n) {
+    const values = solves.map(value), sorted = [], trim = Math.ceil(n * 0.05);
+    const place = (v) => {
+      let lo = 0, hi = sorted.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < v) lo = mid + 1; else hi = mid; }
+      return lo;
+    };
+    return values.map((v, i) => {
+      if (i >= n) sorted.splice(place(values[i - n]), 1);
+      sorted.splice(place(v), 0, v);
+      if (i + 1 < n) return null;
+      if (!Number.isFinite(sorted[n - trim - 1])) return Infinity;
+      let sum = 0;
+      for (let k = trim; k < n - trim; k++) sum += sorted[k];
+      return sum / (n - 2 * trim);
+    });
+  }
+  // The best of those averages, or null when there is none.
+  function bestAverage(solves, n) {
+    let best = Infinity;
+    for (const v of rolling(solves, n)) if (v != null && v < best) best = v;
+    return Number.isFinite(best) ? best : null;
   }
   function subSeries(solves, n, target) {
     let hits = 0;
@@ -551,6 +583,7 @@
     trainingScramble,
     scramble,
     parseTime,
+    typedTime,
     parseCSV,
     exportCSV,
     csvRows,
@@ -558,6 +591,7 @@
     format,
     average,
     rolling,
+    bestAverage,
     subSeries,
     stats,
   };

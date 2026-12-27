@@ -22,9 +22,13 @@ Focus: showing a dialog hands focus to the dialog itself (not the close button),
 Group headings use `.group-label` (optionally with a `.group-value` span on the right). Round swatch choices (core, cross colour, colour theme) share the `.cube-cross-options` / `.cube-core-options` rules.
 
 Layout notes for the two big dialogs:
-- **Settings**: one scrollable list of groups (Timer, Cube, Video, Workspace) with a fade at the bottom and a pinned Done. Rows are whole-row targets with a hover tint and no rules between them; the Video options open under their switch, and the three Workspace links sit side by side. To add a setting, append a `toggleRow` to the right group's list in `settings()`. Timer group: **Hide time while solving** (`pref.hideTimeWhileSolving`, default on) replaces the running time with `···` on the Timer, in Trainer rounds and on the virtual timer (`HIDDEN_TIME` in `tick()`, `ctx.hideTime()` in the playground); inspection counts and the final result are never hidden.
-- **Appearance**: a fixed-height grid (rail | divider | cube pane). The Core row also holds the **Floor shadow** switch on its right (`cube-floor-shadow`, a shared `toggleRow`). It is saved in `pref.cubeFloorShadow` (default on) and is *live*: it is not part of a cube's identity, so it never rebuilds a cube or shows the loading shell. `setFloorShadow()` in `cube-realistic.js` hides the floor plane on every live cube, and `loadCubeStudio()` in `app.js` applies the saved value the first time the renderer module loads, from any screen. Not in the Lighting studio yet. The Display mode tiles stretch to fill the rail; the cube pane aligns its first row with the rail's. Below 1050px wide or 720px tall everything stacks and the dialog scrolls as one.
-- **Cube playground**: the shared settings shell holds a 460px scrolling control column and a dedicated live cube preview on the right. The preview uses the same surface as the dialog, with a divider matching Appearance. Below 900px wide or 650px tall it stacks above the scrolling controls. Controls and both cube stages share saved view/zoom settings; see `cube-playground.md`.
+- **Settings**: one scrollable list of groups (Timer, Cube, Video, Workspace) with a fade at the bottom. Everything saves as you change it, so there is no Done button; keep one only where nothing is saved until you press it. Rows are whole-row targets with a hover tint and no rules between them; the Video options open under their switch, and the three Workspace links sit side by side. To add a setting, append a `toggleRow` to the right group's list in `settings()`. Timer group: **Hide time while solving** (`pref.hideTimeWhileSolving`, default on) replaces the running time with `···` on the Timer, in Trainer rounds and on the virtual timer (`HIDDEN_TIME` in `tick()`, `ctx.hideTime()` in the playground); inspection counts and the final result are never hidden.
+- **Appearance**: a fixed-height grid (rail | divider | cube pane). The Core row also holds the **Floor shadow** switch on its right (`cube-floor-shadow`, a shared `toggleRow`). It is saved in `pref.cubeFloorShadow` (default on) and is *live*: it is not part of a cube's identity, so it never rebuilds a cube or shows the loading shell. `setFloorShadow()` in `cube-realistic.js` hides the floor plane on every live cube, and `loadCubeStudio()` in `app.js` applies the saved value the first time the renderer module loads, from any screen. Not in the Lighting studio yet. The Display mode tiles stretch to fill the rail; the cube pane aligns its first row with the rail's. Below 1050px wide or 520px tall everything stacks and the dialog scrolls as one.
+- **Cube playground**: the shared settings shell holds a 460px scrolling control column and a dedicated live cube preview on the right. The preview uses the same surface as the dialog, with a divider matching Appearance. Below 900px wide or 520px tall it stacks above the scrolling controls. Controls and both cube stages share saved view/zoom settings; see `cube-playground.md`.
+
+**Penalties** use one control everywhere: `penaltyControl(solve)` in `app.js` (`.penalty-group`). **A solve's dialog** has one layout for every kind of solve: `solveDetailBody()`. **The category** sits at the top left of every screen that has one: `categorySelect()`.
+
+Spacing uses `--sp-1` to `--sp-5` in `style.css`; `--rail` is the width of the icon rail on narrow windows.
 
 ## Shared controls and sizes
 
@@ -90,10 +94,31 @@ Full-screen view (`lightingStudioPage()` in `app.js`, styles under "cube lightin
 
 Nothing about a cube should be built while you are swiping, so it is built earlier, in layers (all in `cube-realistic.js`, driven from `app.js`):
 
-1. **Page load, when idle** (`warmCubeStudio` → `warmAll`): the renderer module, shared textures, the chosen environment photograph and the procedural geometry of every model, one small slice at a time. It waits out a timer attempt. Geometry is cached once per shape (`cachedGeometry`); each cube gets a cheap copy it may dispose on its own.
-2. **Appearance opens** (`prewarmAppearance`): once the dialog's own cube is up, the other models are built in the background, rendered once to compile their shaders, and parked. Switching models then only swaps canvases, with no loading shell (`isAppearanceWarm`). Changing quality, environment, wear or core rebuilds them for the new settings.
+1. **Page load, when idle** (`warmCubeStudio` → `warmModel`): the renderer module, shared textures, the chosen environment photograph and the procedural geometry of the selected model, one small slice at a time. It waits out a timer attempt. Geometry is cached once per shape (`cachedGeometry`); each cube gets a cheap copy it may dispose on its own.
+2. **Appearance opens** (`prewarmAppearance`): once the dialog's own cube is up, the two neighbouring models are built in the background, rendered once to compile their shaders, and parked. Switching models then only swaps canvases, with no loading shell (`isAppearanceWarm`). Changing quality, environment, wear or core rebuilds them for the new settings.
+
+**No screen ever waits for a shader.** `RealisticCube.prepare()` starts the compile, watches it with the parallel-compile extension and draws the first frame only when it is done (`cube.ready`, `cube.whenReady`, `onReady`); until then the loader shows. The metal rank cards do the same through one shared context (`pbrLook()` in `rank-cards.js`, warmed by `warmOverview()`). Asking a WebGL program for anything but `COMPLETION_STATUS_KHR` before that blocks the whole browser, for seconds on some drivers: never do it in new code.
+
+**Arriving at a screen** sets `body.arriving` for a second; entrance animations hang off that class in `style.css`, so a repaint of the same screen stays still.
 
 If a new model needs extra shapes, add them to `warmGeometry` (it mirrors what the constructor builds through `capPlan`).
+
+## Standard cube sizes
+
+Every 3D cube box takes its size from tokens at the top of `style.css`, so a new screen never invents its own:
+
+| Token | Size | Used by |
+| --- | --- | --- |
+| `--timer-cube-w` / `--timer-cube-h`, `--timer-digits`, `--timer-scramble` | shares of the window | the timer's cube, time and scramble. No pixel limits in the usual range, so the layout looks the same at every browser zoom. The cube is centred in the left quarter of the window; only narrow windows stack it. |
+| `--cube-dialog-w` / `--cube-dialog-h` | 400 x 330 | cubes inside dialogs (solve, virtual solve, Trainer case) |
+| studios (Appearance, Lighting) | their own | larger on purpose |
+
+- Boxes are capped by the viewport (`min(token, 33dvh / 23vw)`), so a short window shrinks the box instead of clipping it.
+- **Fit**: the flat (CSS) cube has a fixed pixel size. `CubeScene.refit()` (a `ResizeObserver`) shrinks it with `fit` when the box is smaller than `CUBE_FIT_SIZE`. It only shrinks, never grows. The realistic cube frames itself.
+- **Pixel cap**: `frameBudget()` in `cube-realistic.js` caps the canvas area for every quality (`maxStillPixels`), so a huge box can never become a laggy canvas.
+- A dialog that shows a cube needs no cube-specific CSS: wrap it in `.detail-cube > #drawer-cube` and it gets the dialog size.
+
+`tests/cube-sizes.cjs` opens the timer, overview, solve dialog, virtual solve dialog and Trainer algorithm dialog at 1920x1080, 1366x768, 883x671 and 390x844 and fails on clipping, a cube larger than the dialog size, or page overflow. `CT_REPORT=1` prints the measured sizes. Run it after touching any cube box.
 
 ## Adding a script or asset
 

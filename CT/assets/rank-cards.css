@@ -17,11 +17,11 @@
 .rank-card{--rk-ink:var(--ink);--rk-sub:var(--muted);--rk-acc:var(--green);position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;min-height:146px;padding:18px 20px 15px;border-radius:14px;border:1px solid var(--rk-edge,var(--line));background:var(--rk-bg,var(--paper));color:var(--rk-ink);box-shadow:var(--rk-shadow,none)}
 .rank-card>:not(.rk){position:relative;z-index:3}
 .rk{position:absolute;pointer-events:none;z-index:1;display:block}
-.rank-card .metric-label{display:flex;justify-content:space-between;align-items:center;font:600 11px/1 "DM Sans",sans-serif;color:var(--rk-sub)}
+.rank-card .metric-label{display:flex;justify-content:space-between;align-items:center;font:600 12px/1 var(--font-ui);color:var(--rk-sub)}
 .rank-card .metric-label svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:var(--rk-acc)}
-.rank-card .rank-title{margin-top:9px;font:800 15px/1.1 Manrope,sans-serif;letter-spacing:-.3px;color:var(--rk-acc)}
-.rank-card .metric-value{margin-top:8px;font:700 33px/1.1 Manrope,sans-serif;letter-spacing:-1.5px;font-variant-numeric:tabular-nums;color:var(--rk-ink)}
-.rank-card .unit{margin-left:5px;font:500 13px "DM Sans",sans-serif;letter-spacing:0;color:var(--rk-sub)}
+.rank-card .rank-title{margin-top:9px;font:800 15px/1.1 var(--font-ui);letter-spacing:-.3px;color:var(--rk-acc)}
+.rank-card .metric-value{margin-top:8px;font:700 33px/1.1 var(--font-ui);letter-spacing:-1.5px;font-variant-numeric:tabular-nums;color:var(--rk-ink)}
+.rank-card .unit{margin-left:5px;font:500 13px var(--font-ui);letter-spacing:0;color:var(--rk-sub)}
 .rank-card .metric-foot{margin-top:auto;padding-top:9px;font-size:10px;color:var(--rk-sub)}
 /* ═══ 1 · Sub 60 · HORIZON: the first sunrise ═══ */
 
@@ -285,7 +285,8 @@
 /* ═══ 7 · Sub 12 · OBSIDIAN: struck volcanic glass. Broad conchoidal scars blended without seams, and light that only catches the facets ═══ */
 .rank-card[data-tier="7"]{--rk-ink:#f3f5fa;--rk-sub:#aab2c1;--rk-acc:#cbd5e8;--rk-bg:linear-gradient(160deg,#0a0c11,#0e1117 55%,#07080c);--rk-edge:rgba(170,185,215,.24);--rk-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(0,0,0,.6),inset 0 0 36px rgba(0,0,0,.55)}
 .rank-card[data-tier="7"] .rank-title,.rank-card[data-tier="7"] :is(.metric-value,.reward-hero),.rank-card[data-tier="7"] :is(.metric-label,.reward-eyebrow),.rank-card[data-tier="7"] :is(.metric-foot,.reward-line){text-shadow:0 1px 10px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.6)}
-.rk.pbr{inset:0;width:100%;height:100%;z-index:0}
+.rk.pbr{inset:0;width:100%;height:100%;z-index:0;opacity:0;transition:opacity .6s ease}
+.rk.pbr.lit{opacity:1}
 .rank-card:is([data-tier="3"],[data-tier="4"],[data-tier="7"]) .rk:not(.pbr):not(.b){display:none}
 .rank-card:is([data-tier="3"],[data-tier="4"]) .rk.b{inset:0}
 .rank-card[data-tier="4"] .rk.b{background:linear-gradient(90deg,rgba(8,12,18,.5),rgba(8,12,18,.14) 62%,transparent)}
@@ -345,3 +346,5 @@ body.overview-view .rank-card .rank-title{margin-top:clamp(4px,.9vh,9px)}
 /* ───────── motion switch ───────── */
 html[data-reward-motion=off] .rank-card *,html[data-reward-motion=off] .rank-card *::before,html[data-reward-motion=off] .rank-card *::after,html[data-reward-motion=off] .rank-card::before,html[data-reward-motion=off] .rank-card::after{animation:none!important}
 @media (prefers-reduced-motion:reduce){.rank-card *,.rank-card *::before,.rank-card *::after,.rank-card::before,.rank-card::after{animation:none!important}}
+/* Behind a dialog or the open sidebar the cards hold still (the canvases do the same in rank-cards.js). */
+body:is(.sidebar-open,:has(dialog[open])) .main-shell .rank-card,body:is(.sidebar-open,:has(dialog[open])) .main-shell .rank-card :is(*,*::before,*::after),body:is(.sidebar-open,:has(dialog[open])) .main-shell .rank-card:is(::before,::after){animation-play-state:paused!important}

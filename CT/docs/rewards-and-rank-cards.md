@@ -70,3 +70,7 @@ A new level: extend `SPECIAL`, `TITLES`, `TITLE_EFFECT` and `FRAME`, and update 
 ## Performance
 
 Only the cards on screen run: one WebGL card in Overview, at most two in the Animation studio. Contexts are released when a card leaves the page. If a machine struggles, **Reward animations** off removes every moving part.
+
+## The metal tiers
+
+Bronze, Steel and Obsidian are drawn by one WebGL context that lives as long as the page and is copied into each card's canvas. Every look (material, clean or rusty) is its own small program built in the background; the card shows its CSS gradient until then and the metal fades in.

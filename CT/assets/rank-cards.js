@@ -1,6 +1,7 @@
 /* Rank-card materials: textures, a real-time PBR shader for the three "hard" tiers, and a living fire.
    Public API (window.CTRank):
      layers(tier)      markup for the decoration layers of a .rank-card (call before inserting it)
+     warm(tier,rusty)  build that card's shader ahead of time, in the background
      mount(scope)      start the canvases (WebGL / fire) inside scope; safe to call repeatedly
      unmount(scope)    stop them and give the WebGL contexts back
      motionOff()       true when Settings → Reward animations is off or the OS asks for reduced motion
@@ -18,7 +19,6 @@
   /* canvases that belong to a removed card are released the next time their loop runs */
   function release(group, st) {
     group.list.delete(st); st.ro?.disconnect(); st.io?.disconnect();
-    st.gl?.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
   /* ── textures: generated once, handed to CSS as custom properties (--t-*, --facets, --crackle …) ── */
@@ -283,27 +283,81 @@
     }
     gl_FragColor=vec4(clamp(col,0.,1.),1.);
   }`;
+  /* One WebGL context draws every metal card and lives as long as the page, so a look is compiled once,
+     not on every visit. Each look (material, clean or rusty) is its own small program: the compiler drops
+     the other materials' code. Compiling runs in the background; until it is done the card shows its CSS
+     gradient, and the metal fades in over it. */
+  const LOOKS = new Map();
+  let pbrGL = null;
+  function pbrContext() {
+    if (pbrGL && !pbrGL.isContextLost()) return pbrGL;
+    LOOKS.clear();
+    const gl = doc.createElement("canvas").getContext("webgl", { antialias: false, alpha: false });
+    if (!gl) return null;   /* no WebGL: the gradient stays */
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    return pbrGL = gl;
+  }
+  function pbrLook(tier, rusty) {
+    const mat = PBR_MAT[tier], key = `${mat}${rusty ? "r" : ""}`, gl = mat == null ? null : pbrContext();
+    if (!gl) return null;
+    if (LOOKS.has(key)) return LOOKS.get(key);
+    const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }, pr = gl.createProgram();
+    const fragment = shader(gl.FRAGMENT_SHADER, PBR_FS.replace("uniform float uT,uMat,uRust;", `uniform float uT;const float uMat=${mat}.;const float uRust=${rusty ? 1 : 0}.;`));
+    gl.attachShader(pr, shader(gl.VERTEX_SHADER, PBR_VS)); gl.attachShader(pr, fragment);
+    gl.bindAttribLocation(pr, 0, "a"); gl.linkProgram(pr);
+    const look = { gl, pr, fragment, parallel: gl.getExtension("KHR_parallel_shader_compile"), ready: false, failed: false };
+    LOOKS.set(key, look);
+    return look;
+  }
+  /* Asking a program anything but "are you done" would wait for the compiler and freeze the page. */
+  function lookReady(look) {
+    if (look.ready || look.failed) return look.ready;
+    const { gl, pr } = look;
+    if (look.parallel && !gl.getProgramParameter(pr, look.parallel.COMPLETION_STATUS_KHR)) return false;
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { look.failed = true; if (!gl.isContextLost()) console.error(gl.getShaderInfoLog(look.fragment) || gl.getProgramInfoLog(pr)); return false; }
+    look.uT = gl.getUniformLocation(pr, "uT"); look.uRes = gl.getUniformLocation(pr, "uRes"); look.uCss = gl.getUniformLocation(pr, "uCss");
+    return look.ready = true;
+  }
   function pbrSetup(cv) {
-    const card = cv.closest(".rank-card"), mat = PBR_MAT[card.dataset.tier], rusty = card.classList.contains("is-rusty");
-    const gl = cv.getContext("webgl", { antialias: false, alpha: false }); if (!gl) return;  /* no WebGL: the CSS gradient on the card is the fallback */
-    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; }, pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, PBR_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, PBR_FS)); gl.linkProgram(pr); gl.useProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const u = n => gl.getUniformLocation(pr, n), st = { cv, gl, uT: u("uT"), uRes: u("uRes"), uCss: u("uCss"), t0: rand(0, 6), vis: true, still: false };
-    gl.uniform1f(u("uMat"), mat); gl.uniform1f(u("uRust"), rusty ? 1 : 0);
-    st.draw = t => { gl.uniform1f(st.uT, (PBR.at ?? (fireOff() ? PBR.STILL : st.t0 + t)) % 6.4); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-    /* supersampled: the canvas is rendered at 2–3× and the browser filters it down, which is what keeps facet edges and grain smooth */
-    const fit = () => { const b = cv.getBoundingClientRect(); if (!b.width) return; const d = Math.max(1, Math.min(3, Math.max(2, (devicePixelRatio || 1) * 1.5), Math.sqrt(1.7e6 / (b.width * b.height))));
-      cv.width = Math.round(b.width * d); cv.height = Math.round(b.height * d); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(st.uRes, cv.width, cv.height); gl.uniform2f(st.uCss, b.width, b.height); st.draw(0); };
+    const card = cv.closest(".rank-card"), tier = card.dataset.tier, rusty = card.classList.contains("is-rusty"), ctx = cv.getContext("2d");
+    if (!pbrLook(tier, rusty)) return;
+    const st = { cv, t0: rand(0, 6), vis: true, still: false, w: 0, h: 0, k: 2 };
+    st.draw = t => {
+      const look = pbrLook(tier, rusty);
+      if (!look || !lookReady(look) || !st.w) return false;
+      const { gl } = look, board = gl.canvas, W = Math.round(st.w * st.k), H = Math.round(st.h * st.k);
+      if (board.width < W || board.height < H) { board.width = Math.max(board.width, W); board.height = Math.max(board.height, H); }
+      gl.viewport(0, 0, W, H); gl.useProgram(look.pr);
+      gl.uniform2f(look.uRes, W, H); gl.uniform2f(look.uCss, st.w, st.h);
+      gl.uniform1f(look.uT, (PBR.at ?? (fireOff() ? PBR.STILL : st.t0 + t)) % 6.4);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      ctx.drawImage(board, 0, board.height - H, W, H, 0, 0, cv.width, cv.height);
+      cv.classList.add("lit");
+      return true;
+    };
+    /* supersampled: rendered at 2–3× and filtered down, which is what keeps facet edges and grain smooth */
+    const fit = () => {
+      const b = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); if (!b.width) return;
+      st.w = b.width; st.h = b.height; st.k = Math.max(1, Math.min(3, Math.max(2, dpr * 1.5), Math.sqrt(1.7e6 / (b.width * b.height))));
+      cv.width = Math.round(b.width * dpr); cv.height = Math.round(b.height * dpr); ctx.imageSmoothingQuality = "high";
+      st.still = st.draw(performance.now() / 1000) && fireOff();
+    };
     st.ro = new ResizeObserver(fit); st.ro.observe(cv); st.io = new IntersectionObserver(e => { st.vis = e[0].isIntersecting; }); st.io.observe(cv); fit(); PBR.list.add(st); if (!PBR.raf) PBR.raf = requestAnimationFrame(pbrLoop);
   }
+  /* A card behind a dialog or the open sidebar holds its frame; the ones inside the dialog keep going. */
+  function covering() {
+    const dialog = doc.querySelector("dialog[open]"), sidebar = doc.body.classList.contains("sidebar-open");
+    return cv => dialog ? !dialog.contains(cv) : sidebar;
+  }
   function pbrLoop(now) {
-    const off = fireOff();
+    const off = fireOff(), covered = covering();
     if (now - PBR.last > 32 && !document.hidden) { PBR.last = now; PBR.list.forEach(st => {
       if (!st.cv.isConnected) release(PBR, st);
-      else if (st.vis && (!off || !st.still || PBR.at != null)) { st.draw(now / 1000); st.still = off; } else if (!off) st.still = false; }); }
+      else if (covered(st.cv) && PBR.at == null && st.cv.classList.contains("lit")) return;
+      else if (st.vis && (!off || !st.still || PBR.at != null)) st.still = st.draw(now / 1000) && off;
+      else if (!off) st.still = false; }); }
     PBR.raf = PBR.list.size ? requestAnimationFrame(pbrLoop) : 0;   /* idle when no card is on screen */
   }
 
@@ -355,8 +409,8 @@
   }
   function fireLoop(now) {
     const dt = Math.min(.05, (now - FIRE.last) / 1000 || .016); FIRE.last = now;
-    const live = !document.hidden && !fireOff();
-    FIRE.list.forEach(st => { if (!st.cv.isConnected) release(FIRE, st); else if (live) { fireStep(st, dt); fireDraw(st); } });
+    const live = !document.hidden && !fireOff(), covered = covering();
+    FIRE.list.forEach(st => { if (!st.cv.isConnected) release(FIRE, st); else if (live && !covered(st.cv)) { fireStep(st, dt); fireDraw(st); } });
     FIRE.raf = FIRE.list.size ? requestAnimationFrame(fireLoop) : 0;
   }
 
@@ -378,5 +432,7 @@
   function unmount(scope = doc) {
     for (const group of [PBR, FIRE]) for (const st of [...group.list]) if (scope.contains(st.cv)) release(group, st);
   }
-  root.CTRank = { layers, frame, FRAME, mount, unmount, motionOff, PBR };
+  /* Build the metal for a card before it is needed. */
+  function warm(tier, rusty = false) { textures(); pbrLook(tier, rusty); }
+  root.CTRank = { warm, layers, frame, FRAME, mount, unmount, motionOff, PBR };
 })(globalThis);

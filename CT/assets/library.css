@@ -12,14 +12,14 @@
 /* ---------- summary ---------- */
 .lib-summary { display: flex; flex-wrap: wrap; gap: clamp(24px, 4vw, 64px); margin: 4px 0 24px; }
 .lib-stat { display: flex; flex-direction: column; gap: 2px; }
-.lib-stat b { font: 500 30px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.lib-stat b { font: 500 30px/1.1 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .lib-stat span { color: var(--muted); font-size: var(--fs-small); }
 .lib-stat.best b { color: var(--green); }
 
 /* ---------- toolbar: every item has a fixed footprint, so nothing moves when a filter changes ---------- */
 .lib-sticky { position: sticky; top: 0; z-index: 20; background: var(--bg); margin: 0 -2px; padding: 8px 2px 0; }
-.lib-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; }
-.lib-search { position: relative; flex: 0 0 clamp(240px, 26vw, 380px); }
+.lib-tools { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding-bottom: 14px; }
+.lib-search { position: relative; flex: 0 1 clamp(260px, 38vw, 900px); }
 .lib-search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .lib-search input { width: 100%; height: var(--lib-tool); padding: 0 44px 0 42px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); font: 400 var(--fs-lead) var(--font-ui); transition: border-color .15s, box-shadow .15s; }
 .lib-search input::placeholder { color: var(--muted-2); }
@@ -95,7 +95,8 @@
 .lib-right { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px; margin-left: auto; min-width: 0; max-width: 100%; }
 .lib-right .lib-linkbtn { opacity: 0; pointer-events: none; transition: opacity .2s; }
 .lib-right .lib-linkbtn.show { opacity: 1; pointer-events: auto; }
-.lib-count { color: var(--muted); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 9.5em; }
+.lib-right .lib-switch { order: 1; }
+.lib-count { color: var(--muted); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 11.5em; }
 .lib-count b { color: var(--ink); font-weight: 600; }
 .lib-switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--muted); font-size: var(--fs-ui); user-select: none; transition: opacity .2s; }
 .lib-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
@@ -108,7 +109,7 @@
 .lib-switch:hover:not(.off) { color: var(--ink); }
 
 /* ---------- table ---------- */
-.lib-cols, .lib-row { display: grid; grid-template-columns: 76px minmax(120px, 170px) minmax(90px, 130px) minmax(160px, 1fr) 160px 176px; align-items: center; column-gap: 18px; padding: 0 14px; }
+.lib-cols, .lib-row { display: grid; grid-template-columns: 84px 150px 96px minmax(200px, 1fr) 170px 250px; align-items: center; column-gap: clamp(18px, 1.8vw, 40px); padding: 0 14px; }
 .lib-cols { height: 36px; border-bottom: 1px solid var(--line-strong); color: var(--muted); font-size: var(--fs-micro); font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
 .lib-cols button { display: inline-flex; align-items: center; gap: 6px; text-transform: inherit; letter-spacing: inherit; font-weight: inherit; font-size: inherit; color: inherit; height: 100%; border-radius: 6px; justify-self: start; }
 .lib-cols button:hover, .lib-cols button.on { color: var(--ink); }
@@ -119,8 +120,7 @@
 .lib-day { display: flex; align-items: baseline; gap: 14px; padding: 26px 14px 8px; font-size: var(--fs-small); color: var(--muted); }
 .lib-day b { font: 600 var(--fs-lead) var(--font-head); color: var(--ink); letter-spacing: -.01em; }
 .lib-row { position: relative; height: var(--lib-row); border-bottom: 1px solid var(--line); cursor: pointer; transition: background .12s; }
-.lib-row:hover, .lib-row.sel { background: var(--hover); }
-.lib-row.sel::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--green); }
+.lib-row:hover { background: var(--hover); }
 .lib-row .no { color: var(--muted); font: 400 var(--fs-body) var(--mono); font-variant-numeric: tabular-nums; }
 .lib-row .time { font: 500 19px var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 6px; }
 .lib-row .time small { font-size: var(--fs-small); color: var(--warn); font-weight: 600; }
@@ -141,15 +141,16 @@
 .lib-row .when { color: var(--muted); font-size: var(--fs-ui); white-space: nowrap; }
 .lib-row .when b { color: var(--ink); font-weight: 500; }
 .lib mark { background: color-mix(in srgb, var(--warn) 40%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
-.lib-row .tools-r { display: flex; align-items: center; justify-content: flex-end; gap: 6px; opacity: 0; transition: opacity .12s; }
-.lib-row:hover .tools-r, .lib-row.sel .tools-r, .lib-row:focus-within .tools-r { opacity: 1; }
+.lib-row .tools-r { display: flex; align-items: center; justify-content: flex-end; gap: 4px; opacity: 0; transition: opacity .12s; }
+.lib-row:hover .tools-r, .lib-row:focus-visible .tools-r, .lib-row:has(:focus-visible) .tools-r { opacity: 1; }
 @media (hover: none) { .lib-row .tools-r { opacity: 1; } }
-.lib .pen { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; background: var(--paper); }
-.lib .pen button { padding: 5px 8px; font-size: var(--fs-small); font-weight: 600; color: var(--muted); transition: background .12s, color .12s; }
-.lib .pen button:hover { color: var(--ink); background: var(--hover); }
-.lib .pen button.on { background: var(--solid); color: var(--solid-fg); }
-.lib .mini { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--muted); transition: background .12s, color .12s; }
-.lib .mini:hover { background: var(--surface-2); color: var(--ink); }
+/* In a row the choices stand on their own: no box around the box. */
+.lib .penalty-group { border: 0; padding: 0; gap: 2px; background: none; margin-right: 8px; }
+.lib .penalty-btn { height: 34px; min-width: 44px; padding: 0 11px; border-radius: 9px; font-size: var(--fs-ui); }
+.lib .penalty-btn:not(.active):hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.lib .mini { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--muted); transition: background .12s, color .12s; }
+.lib .mini svg { width: 17px; height: 17px; }
+.lib .mini:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
 .lib .mini.del:hover { color: var(--danger); }
 .lib-more { height: 90px; display: grid; place-items: center; color: var(--muted); font-size: var(--fs-small); }
 .lib-empty { display: grid; place-items: center; gap: 6px; padding: 90px 0; text-align: center; }
@@ -157,7 +158,7 @@
 .lib-empty p { margin: 0 0 10px; color: var(--muted); font-size: var(--fs-lead); }
 .lib-sentinel { height: 1px; }
 
-@media (max-width: 1180px) {
+@media (max-width: 1240px) {
   .lib-cols, .lib-row { grid-template-columns: 64px 130px 100px minmax(120px, 1fr) 130px; }
   .lib-cols > :last-child, .lib-row .tools-r { display: none; }
 }
@@ -166,6 +167,8 @@
   .lib-row { grid-template-columns: 56px 110px 1fr; height: auto; min-height: var(--lib-row); padding: 10px 12px; }
   .lib-row .ao, .lib-row .scr, .lib-row .when { display: none; }
   .lib-search { flex: 1 1 100%; }
+  .lib-summary { gap: 14px 22px; }
+  .lib-stat b { font-size: 24px; }
   .lib-seg { max-width: 100%; }
   .lib-seg .it { padding: 0 9px; }
   .lib-seg .it.sub { padding: 0 5px 0 9px; gap: 2px; }

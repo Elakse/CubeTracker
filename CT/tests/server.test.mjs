@@ -13,10 +13,8 @@ test("server serves the app, preserves saves, rejects stale writes and reloads s
     port = 14173;
   await mkdir(path.join(dir, "assets"));
   await mkdir(path.join(dir, "assets", "audio"));
-  await copyFile(
-    new URL("../server.mjs", import.meta.url),
-    path.join(dir, "server.mjs"),
-  );
+  for (const file of ["server.mjs", "data-store.mjs"])
+    await copyFile(new URL(`../${file}`, import.meta.url), path.join(dir, file));
   const html = await readFile(new URL("../CTU.html", import.meta.url), "utf8");
   const appAssets = [...new Set([...html.matchAll(/(?:src|href)="(assets\/[^"?#]+)"/g)].map(match => match[1]))];
   // Follow local JS imports too: Studio is loaded on demand, not from the HTML.
@@ -273,6 +271,33 @@ test("server serves the app, preserves saves, rejects stale writes and reloads s
       const malformed=structuredClone(data);malformed.categories.at(-1).solves[0].reconstruction.moves.at(-1).move="F";
       assert.equal((await put(malformed)).status,400);
       assert.deepEqual((await get()).categories.at(-1).solves[0].reconstruction,solve.reconstruction);
+    });
+    await t.test("one change is saved on its own, checked, and filed on request", async () => {
+      const call = (method, route, body, headers = {}) => fetch(`http://127.0.0.1:${port}${route}`, {
+        method, headers: { "Content-Type": "application/json", ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      const status = await call("GET", "/api/status").then((r) => r.json());
+      assert.equal(status.capabilities.patch, 1);
+      const start = await get(), category = { id: "patch-category", name: "Patch", solves: [] };
+      const full = await call("PUT", "/api/library", { ...start, categories: [...start.categories, category] }, { Prefer: "return=minimal" }).then((r) => r.json());
+      assert.deepEqual(Object.keys(full).sort(), ["categories", "revision"]);
+      const solve = { id: "patched-1", rawMs: 9870, penalty: "", scramble: "R U R'", date: new Date().toISOString(), note: "", source: "physical" };
+      const saved = await call("PATCH", "/api/library", { revision: full.revision, ops: [{ op: "put", category: category.id, solve }] });
+      assert.equal(saved.status, 200);
+      const { revision } = await saved.json();
+      assert.equal(revision, full.revision + 1);
+      assert.equal((await call("PATCH", "/api/library", { revision: full.revision, ops: [{ op: "remove", category: category.id, id: solve.id }] })).status, 409);
+      assert.equal((await call("PATCH", "/api/library", { revision, ops: [{ op: "put", category: category.id, solve: { ...solve, penalty: "+9" } }] })).status, 400);
+      assert.equal((await call("PATCH", "/api/library", { revision, ops: [] }, { Origin: "https://example.com" })).status, 403);
+      assert.equal((await call("POST", "/api/flush")).status, 200);
+      const file = full.categories.find((c) => c.id === category.id).file;
+      assert.match(await readFile(path.join(dir, file), "utf8"), /9\.87/);
+      await call("PUT", "/api/library", { ...(await get()), categories: start.categories });
+    });
+    await t.test("unchanged files are not sent twice", async () => {
+      const first = await fetch(`http://127.0.0.1:${port}/assets/core.js`), etag = first.headers.get("etag");
+      await first.text();
+      assert.ok(etag);
+      assert.equal((await fetch(`http://127.0.0.1:${port}/assets/core.js`, { headers: { "If-None-Match": etag } })).status, 304);
     });
   } finally {
     if (child && child.exitCode === null) {

@@ -506,9 +506,10 @@ falls back to the studio room with a console warning rather than leaving the
 stage transparent.
 
 **The bundled photographs ship at 1k**, downsampled in linear light from the 4k
-original with an area filter. The five downloaded HDRs retain their original 4k
-files because they are user-provided assets; all twelve photographs still pass
-through PMREM before reaching the materials.
+original with an area filter. That includes the five downloaded HDRs (`*_1k.hdr`):
+the originals took 96 MB of graphics memory each instead of 6, for reflections that
+look the same. `hdr-worker.js` decodes them off the main thread. All twelve
+photographs still pass through PMREM before reaching the materials.
 
 **A new photograph is three edits, not one.** `ENVIRONMENTS` maps the key to a
 URL, `RIGS` needs a full rig under that key — `RIGS` is what the constructor
@@ -584,7 +585,7 @@ An environment that reads as "no different" on Tiles is usually working
 correctly; the thing to compare is hue, not content.
 
 The downloaded HDRs are the reference set for judging whether new reflection
-environments work at all: they retain their original 4k radiance and are
+environments work at all: they are downsampled in linear light and
 prefiltered by the same PMREM path as the bundled photographs.
 
 ## Open questions

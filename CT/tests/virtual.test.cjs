@@ -49,3 +49,10 @@ test('the default orientation leaves stored reconstructions byte-for-byte unchan
   assert.equal(Object.hasOwn(r.reconstruction,'orientation'),false);
   a.prepare('R');assert.throws(()=>a.prepare('R','U'),/Invalid orientation/);
 });
+test('holdFirst puts the case on the upper layer of the chosen hold, and Retry keeps it',()=>{
+  const turned=new V.Attempt("R U R' U'",'x2'),held=new V.Attempt("R U R' U'",'x2',true);
+  assert.notDeepEqual(turned.cube.facelets(),held.cube.facelets());
+  assert.deepEqual(held.cube.facelets(),new C.Cube().apply('x2').apply("R U R' U'").facelets());
+  held.prepare("F2 U",'x2');
+  assert.deepEqual(held.cube.facelets(),new C.Cube().apply('x2').apply("F2 U").facelets());
+});

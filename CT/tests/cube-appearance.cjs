@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => {
 });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CT_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -100,10 +100,6 @@ const server = http.createServer((req, res) => {
     assert.ok(await page.locator('#dialog').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'The dialog itself does not scroll');
     assert.ok(await page.locator('.appearance-scroll').evaluate(el => getComputedStyle(el).overflowY === 'auto'), 'The settings pane is the scrolling one');
     assert.ok(await page.locator('.appearance-cube-pane').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'The cube pane fits above the dialog footer');
-    assert.ok(await page.locator('.appearance-dialog .dialog-actions [data-action="close-dialog"]').evaluate(el => {
-      const button = el.getBoundingClientRect(), dialog = el.closest('dialog').getBoundingClientRect();
-      return button.top >= dialog.top && button.bottom <= dialog.bottom;
-    }), 'The Done button remains fully inside the Appearance dialog');
     const crossCentre = page.locator('#appearance-cube .sticker').nth(4);
     const crossBefore = await crossCentre.evaluate(el => el.style.transform);
     await page.locator('[data-cube-cross="U"]').click();

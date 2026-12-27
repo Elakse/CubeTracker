@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
 });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CT_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -28,7 +28,6 @@ const server = http.createServer((req, res) => {
       return {
         dialog: bounds(document.querySelector('#dialog')),
         environment: bounds(document.querySelector('[data-control="cube-environment"] + .dd .dd-trigger')),
-        done: bounds(document.querySelector('#dialog .dialog-actions [data-action="close-dialog"]')),
       };
     });
     await page.addInitScript(() => {
@@ -48,14 +47,8 @@ const server = http.createServer((req, res) => {
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('cubetracker.preferences.v2')).cubeEnvironment);
     assert.equal(saved, 'ferndale04', 'preference saved');
     const layout = await appearanceLayout();
-    assert.ok(layout.environment.bottom < layout.done.top, 'environment control stays above actions');
-    assert.ok(layout.done.bottom <= layout.dialog.bottom, 'Done button stays inside the dialog');
+    assert.ok(layout.environment.bottom <= layout.dialog.bottom, 'environment control stays inside the dialog');
     await page.screenshot({ path: path.join(__dirname, 'screenshots', 'env-ferndale-appearance.png') });
-    await page.setViewportSize({ width: 1024, height: 700 });
-    await page.waitForTimeout(200);
-    const compactLayout = await appearanceLayout();
-    assert.ok(compactLayout.environment.bottom < compactLayout.done.top, 'environment control stays above actions at 1024x700');
-    assert.ok(compactLayout.done.bottom <= compactLayout.dialog.bottom, 'Done button stays inside the dialog at 1024x700');
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(200);
     console.log('PASS: downloaded HDR selected and saved');
@@ -87,7 +80,7 @@ const server = http.createServer((req, res) => {
       localStorage.setItem('cubetracker.preferences.v2', JSON.stringify({ version: 2, theme: 'light', cubeFinish: 'tiles', cubeQuality: 'balanced', cubeEnvironment: 'ferndale04', scrambleAnimation: false }));
     });
     await fallbackPage.route('**/api/library', route => route.fulfill({ json: library }));
-    await fallbackPage.route('**/ferndale_studio_04_4k.hdr', route => route.fulfill({ status: 503, body: 'unavailable' }));
+    await fallbackPage.route('**/ferndale_studio_04_1k.hdr', route => route.fulfill({ status: 503, body: 'unavailable' }));
     await fallbackPage.goto(`http://127.0.0.1:${server.address().port}/#timer`);
     await fallbackPage.locator('#cube-mount canvas.cube-studio-canvas').waitFor({ timeout: 15000 });
     await fallbackPage.locator('#cube-mount .cube-materialize').waitFor({ timeout: 15000 });

@@ -47,7 +47,7 @@
     sun: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
     moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z",
     palette:
-      "M12 3a9 9 0 0 0 0 18h1.2a2 2 0 0 0 0-4H12a2 2 0 0 1 0-4h1a8 8 0 0 0 0-16Zm-4 6h.01m4-2h.01m4 2h.01m2 4h.01",
+      "M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-3.8 3.5h-1.9a1.8 1.8 0 0 0-1.3 3c.5.6.3 2.5-2 2.5ZM7.5 12.5h.01M9.6 8.2h.01M14.2 7.6h.01M17 11h.01",
     camera:
       "M15 6 17 9h4v10H3V9h4l2-3h6Zm1 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
     settings:
@@ -57,6 +57,9 @@
     layers: "m12 3 9 4.5-9 4.5-9-4.5L12 3Zm9 9-9 4.5L3 12m18 4.5-9 4.5-9-4.5",
     star: "m12 3.6 2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L5.5 9.8l5.9-.8L12 3.6Z",
     shuffle: "M3 6h4l10 12h4M17 3l4 3-4 3M3 18h4l3-3.6M14 8.6 17 6M17 21l4-3-4-3",
+    blind: "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.5 1.2-1.3 2.5-2.4 3.6M6.6 6.6C4.6 7.9 3 9.9 2 12c1 2.5 5 7 10 7 1.9 0 3.6-.6 5.1-1.5",
+    type: "M3 18 7.5 6h1L13 18M4.6 14h6.8M15 12.2c.6-.8 1.6-1.2 2.7-1.2 1.8 0 3 1 3 2.9V18m0-3.2c-.7-.5-1.6-.7-2.6-.7-1.6 0-2.8.8-2.8 2s1 2 2.4 2c1.4 0 2.4-.7 3-1.6",
+    edit: "M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4Zm10-14 4 4",
   };
   const icon = (name) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.cube}"/></svg>`;
@@ -108,6 +111,8 @@
   };
   // Choosing a cross fixes only which centre points down. The remaining spin
   // is deterministic but carries no user-facing meaning.
+  // Pixel size of the flat-CSS cube at zoom 1, used to shrink it into a box that is too small.
+  const CUBE_FIT_SIZE = 230;
   const CUBE_CROSSES = {
     U: { label: "White", rotation: "x2" },
     D: { label: "Yellow", rotation: "" },
@@ -230,10 +235,12 @@
       scrambleAnimation: true,
       rewardAnimations: true,
       libraryGroup: true,
-      libraryT: null,
+      targets: {},   // the time to beat, per category; Insights and the library share it
+      cubeLogos: true,
       pressToStart: false,
       mouseClickStart: true,
       hideTimeWhileSolving: true,
+      manualInput: false,
       videoRecording: false,
       videoRecordInspection: true,
       cameraDeviceId: "",
@@ -245,11 +252,16 @@
       trainerSpeed: 80,
       trainerReps: 12,
       trainerMode: "random",
+      blindScheme: null,
+      blindFront: null,
+      blindLetters: false,
       version: 2,
     },
     state = { categories: [], algSets: null, revision: 0 },
     view = "timer",
     server = false,
+    serverPatches = false,   // the server can save one change at a time
+    dataLocation = null,     // where the server keeps the library: { path, synced }
     saveChain = Promise.resolve(),
     dirty = false,
     writeError = false,
@@ -262,6 +274,7 @@
     libraryUI = null,        // the solve library's filters, sort and grouping (CTLibrary.defaultState)
     libraryCtl = null,       // the mounted library component, null on every other screen
     insightsCtl = null,      // the mounted insights component, null on every other screen
+    blindCtl = null,         // the Blind screen (practice and scheme editor), null elsewhere
     insightsSeen = false,    // charts draw in once per visit to the Insights screen, not on every re-render
     playCtl = null,
     virtualSessions = new Map(),
@@ -319,6 +332,7 @@
       elapsed: 0,
       blockedRelease: false,
       restartAt: 0,
+      pending: null,   // an attempt too short to save without asking
     };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let motion = null, recordCache = null, demoRaf = 0, demoEffect = "sub-10";
@@ -377,9 +391,12 @@
   if (typeof pref.scrambleAnimation !== "boolean") pref.scrambleAnimation = true;
   if (typeof pref.rewardAnimations !== "boolean") pref.rewardAnimations = true;
   if (typeof pref.libraryGroup !== "boolean") pref.libraryGroup = true;
-  if (!(Number(pref.libraryT) > 0)) pref.libraryT = null;
+  if (!pref.targets || typeof pref.targets !== "object" || Array.isArray(pref.targets)) pref.targets = {};
+  if (typeof pref.cubeLogos !== "boolean") pref.cubeLogos = true;
+  delete pref.libraryT;
   if (typeof pref.mouseClickStart !== "boolean") pref.mouseClickStart = true;
   if (typeof pref.hideTimeWhileSolving !== "boolean") pref.hideTimeWhileSolving = true;
+  if (typeof pref.manualInput !== "boolean") pref.manualInput = false;
   if (typeof pref.videoRecording !== "boolean") pref.videoRecording = false;
   if (typeof pref.videoRecordInspection !== "boolean") pref.videoRecordInspection = true;
   if (typeof pref.cameraDeviceId !== "string") pref.cameraDeviceId = "";
@@ -457,7 +474,85 @@
       null
     );
   }
-  const virtualTimer = () => view === "timer" && V.isVirtual(active()) && !demo;
+  // The virtual cube stands in for the timer on the Timer screen and in a Trainer round.
+  const virtualTimer = () => (view === "timer" || view === "training") && V.isVirtual(active()) && !demo;
+  // Manual time input: digits are typed instead of timed (physical categories only).
+  const manualEntry = { text: "", penalty: "" };
+  const manualMode = () => pref.manualInput && !demo && ["timer", "training"].includes(view) && !V.isVirtual(active());
+  function manualClear() {
+    manualEntry.text = "";
+    manualEntry.penalty = "";
+  }
+  function manualMarkup() {
+    if (!manualEntry.text && !manualEntry.penalty) return null;
+    const flag = manualEntry.penalty ? `<small class="manual-flag">${manualEntry.penalty}</small>` : "";
+    return `${esc(C.typedTime(manualEntry.text || "0"))}${flag}<span class="manual-caret"></span>`;
+  }
+  function manualRefresh() {
+    const digits = $("#timer-digits"), markup = manualMarkup();
+    if (digits && markup) digits.innerHTML = markup;
+  }
+  function manualHint() {
+    if (!manualMode()) return "";
+    const keys = view === "training" ? [["Enter", "save"], ["Esc", "end round"]] : [["Enter", "save"], ["+", "+2"], ["D", "DNF"]];
+    return `<div class="manual-hint" aria-hidden="true">${keys.map(([key, label]) => `<span><kbd>${key}</kbd>${label}</span>`).join("")}</div>`;
+  }
+  function manualKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const typed = manualEntry.text, key = e.key;
+    let handled = true;
+    if (/^\d$/.test(key)) manualEntry.text += typed.length < (/[.:]/.test(typed) ? 9 : 6) ? key : "";
+    else if (key === "." || key === ":") { if (!typed.includes(key)) manualEntry.text += key; }
+    else if (key === "Backspace") manualEntry.text = typed.slice(0, -1);
+    else if (key === "Escape" && (typed || manualEntry.penalty)) manualClear();
+    else if (view === "timer" && key === "+") manualEntry.penalty = manualEntry.penalty === "+2" ? "" : "+2";
+    else if (view === "timer" && (key === "-" || key.toLowerCase() === "d")) manualEntry.penalty = manualEntry.penalty === "DNF" ? "" : "DNF";
+    else if ((key === "Enter" || e.code === "Space") && !e.target.closest?.("button:not(.timer-surface), a, select")) { if (key === "Enter" && !e.repeat) manualSave(); }
+    else handled = false;
+    if (!handled) return false;
+    e.preventDefault();
+    if (key !== "Enter" && e.code !== "Space") manualBegin();
+    return true;
+  }
+  // The first keystroke after a save starts a fresh entry.
+  function manualBegin() {
+    if (timer.phase === "stopped") {
+      motion?.clear();
+      setTimerPhase("idle");
+      if ($("#timer-result")) $("#timer-result").innerHTML = "";
+    }
+    const digits = $("#timer-digits"), markup = manualMarkup();
+    if (digits) digits.innerHTML = markup || "0.00";
+  }
+  function manualSave() {
+    if (!manualEntry.text && manualEntry.penalty !== "DNF") {
+      toast("Type a time first.");
+      return;
+    }
+    let time;
+    try {
+      time = manualEntry.text ? C.parseTime(C.typedTime(manualEntry.text)) : { rawMs: 0, penalty: "" };
+    } catch (err) {
+      toast(err.message, true);
+      return;
+    }
+    const penalty = manualEntry.penalty;
+    if (view === "training") {
+      manualClear();
+      finishTrainingAttempt(Math.floor(time.rawMs / 10) / 100);
+      return;
+    }
+    if (scramblePending) {
+      toast("Preparing scramble…");
+      return;
+    }
+    if (!active()) {
+      openCategory("Create a category to start recording.");
+      return;
+    }
+    manualClear();
+    commitPhysicalSolve(time.rawMs, penalty, false);
+  }
   function virtualSession(category = active()) {
     if (!virtualSessions.has(category.id)) virtualSessions.set(category.id, new V.Attempt(C.scramble(), CUBE_CROSSES[pref.cubeCross].rotation));
     return virtualSessions.get(category.id);
@@ -468,7 +563,7 @@
     const solve = { ...result, id: uid(), date: new Date().toISOString(), note: "" };
     category.solves.push(solve);
     latestId = solve.id;
-    persist();
+    persist(false, false, putSolve(solve, category));
     renderSidebar();
   }
   function addVirtualCategory() {
@@ -557,23 +652,26 @@
   function dated(s) {
     return s.date ? new Date(s.date) : null;
   }
+  // One formatter each: building a new one per solve is what made long histories slow.
+  const DAY_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }),
+    DAY_FULL = new Intl.DateTimeFormat("en", { month: "long", day: "numeric", year: "numeric" }),
+    DATE_TIME = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   function shortDate(s) {
     const d = dated(s);
-    return d
-      ? d.toLocaleDateString("en", { month: "short", day: "numeric" })
-      : "Unknown date";
+    return d ? DAY_LABEL.format(d) : "Unknown date";
   }
   function longDate(s) {
     const d = dated(s);
-    return d
-      ? d.toLocaleString("en", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : s.originalDate || "Unknown date";
+    return d ? DATE_TIME.format(d) : s.originalDate || "Unknown date";
+  }
+  // The local day of a solve never changes, so it is worked out once per solve.
+  const solveDays = new WeakMap();
+  function solveDay(s) {
+    if (!solveDays.has(s)) {
+      const d = dated(s);
+      solveDays.set(s, d && Number.isFinite(d.getTime()) ? localDay(d) : null);
+    }
+    return solveDays.get(s);
   }
   function localDay(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -630,24 +728,21 @@
       setTimeout(() => toastElement.remove(), 280);
     });
   }
+  // Where solves are being saved, shown in the Solve library. A problem also marks the
+  // library in the sidebar, so it is noticed from any screen.
+  function storageState() {
+    const connected = server || folderHandle;
+    return writeError ? { label: "Save failed", detail: cacheError ? "Export a CSV to keep your times" : "Browser copy kept", warn: true }
+      : { label: dirty ? "Saving…" : connected ? "Saved to folder" : "Saved in browser", detail: connected ? "Every change saves by itself" : "Connect a folder to save CSVs", warn: !connected };
+  }
+  function storageBadge() {
+    const { label, detail, warn } = storageState();
+    return `<button class="storage-state" data-action="storage" title="${detail}"><span class="status-dot${warn ? " warn" : ""}"></span><span>${label}</span></button>`;
+  }
   function storageStatus() {
-    const n = $("#storage-label"),
-      d = $("#storage-detail");
-    $("#storage-dot").classList.toggle("warn", writeError || !server);
-    n.textContent = writeError
-      ? "Save failed"
-      : dirty
-        ? "Saving…"
-        : server || folderHandle
-          ? "Saved to folder"
-          : "Saved in browser";
-    d.textContent = writeError
-      ? cacheError
-        ? "Export a CSV to keep your times"
-        : "Browser copy retained"
-      : server || folderHandle
-        ? "Auto-saving CSV"
-        : "Connect a folder to save CSVs";
+    const badge = $(".storage-state");
+    if (badge) badge.outerHTML = storageBadge();
+    $('.nav-item[data-view="solves"]')?.classList.toggle("needs-attention", writeError);
   }
   function cache(notify = true) {
     try {
@@ -664,7 +759,33 @@
       return false;
     }
   }
-  function persist(preserveRecordCache = false, defer = false) {
+  // What the next save has to send. A change that names itself (a solve added, edited or
+  // removed; the algorithm sets; the lettering schemes) travels alone. Anything else sends
+  // the whole library, and so does the save after a failed one.
+  const unsaved = { ops: [], whole: false };
+  const putSolve = (solve, category = categoryOf(solve.id), index) =>
+    category ? { op: "put", category: category.id, solve, ...(index == null ? {} : { index }) } : null;
+  const dropSolve = (id, category) => ({ op: "remove", category: category.id, id });
+  const setsChanged = () => ({ op: "algSets", value: state.algSets });
+  const schemesChanged = () => ({ op: "blindSchemes", value: state.blindSchemes });
+  function categoryOf(id) {
+    return [...state.categories, ...(state.archivedCategories || [])].find((c) => c.solves.findLast((s) => s.id === id));
+  }
+  async function sendChanges(method, body) {
+    const res = await fetch("/api/library", {
+      method,
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ revision: state.revision, ...body }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not save your solves.");
+    state.revision = data.revision;
+    // Only the file names are taken from a full save: adopting the rest would undo an
+    // edit made while it was in flight.
+    for (const c of data.categories ? state.categories : [])
+      c.file = data.categories.find((d) => d.id === c.id)?.file || c.file;
+  }
+  function persist(preserveRecordCache = false, defer = false, change = null) {
     if (!preserveRecordCache) recordCache = null;
     dirty = true;
     const generation = ++saveGeneration;
@@ -683,38 +804,33 @@
       }
       return Promise.resolve();
     }
+    if (change && serverPatches && !writeError) unsaved.ops.push(change);
+    else unsaved.whole = true;
     const enqueue = () => {
       deferredSaveHandle = 0;
-      const snapshot = state.categories,
-        sets = state.algSets;
       saveChain = saveChain.then(async () => {
+        const { ops, whole } = unsaved;
+        if (!whole && !ops.length) return;   // an earlier save in the queue already took it
+        unsaved.ops = [];
+        unsaved.whole = false;
         try {
-          const res = await fetch("/api/library", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              revision: state.revision,
-              categories: snapshot,
-              algSets: sets,
+          if (whole)
+            await sendChanges("PUT", {
+              categories: state.categories,
+              algSets: state.algSets,
+              blindSchemes: state.blindSchemes || null,
               categoryTypesVersion: state.categoryTypesVersion,
               archivedCategories: state.archivedCategories || [],
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Could not save CSV files.");
-          state.revision = data.revision;
-          // The response echoes the sets back, but adopting them would undo an
-          // edit made while this save was in flight. The local copy is the one
-          // that matters; the next save carries it.
-          for (const c of state.categories)
-            c.file = data.categories.find((d) => d.id === c.id)?.file || c.file;
+            });
+          else await sendChanges("PATCH", { ops });
           writeError = false;
-          if (generation === saveGeneration) dirty = false;
+          if (generation === saveGeneration || (!unsaved.whole && !unsaved.ops.length)) dirty = false;
           try {
             localStorage.removeItem(STORE);
           } catch {}
           storageStatus();
         } catch (e) {
+          unsaved.whole = true;
           writeError = true;
           dirty = true;
           cache(false);
@@ -775,7 +891,6 @@
         writeError = false;
         cache();
         storageStatus();
-        $("#storage-detail").textContent = "Connected folder · auto-save on";
       } catch (e) {
         dirty = true;
         writeError = true;
@@ -802,6 +917,8 @@
         id: "cubetracker",
         mode: "readwrite",
       });
+      const recent = await selectedFolder.getFileHandle(".cubetracker.journal").then((h) => h.getFile()).catch(() => null);
+      if (recent?.size) throw new Error("This folder has solves the launcher has not finished filing. Open Start CubeTracker.cmd there first.");
       const manifestText = await readFolderManifest(selectedFolder);
       if (manifestText) {
         const saved = JSON.parse(manifestText), current = [...state.categories, ...(state.archivedCategories || [])];
@@ -832,7 +949,7 @@
     const physical = state.categories.filter(c => !V.isVirtual(c)), virtual = state.categories.filter(V.isVirtual);
     $("#category-list").innerHTML = physical.map(categoryButton).join("") +
       '<div class="category-subheading">Virtual</div>' + virtual.map(categoryButton).join("") +
-      (virtual.some(c => c.puzzle === "3x3") ? "" : '<button class="add-category" data-action="virtual-category" title="Add or restore 3x3 Virtual">'+icon("plus")+'3x3 Virtual</button>');
+      (virtual.some(c => c.puzzle === "3x3") ? "" : '<button class="category-item category-restore" data-action="virtual-category" title="Add or restore 3x3 Virtual">'+icon("plus")+'3x3 Virtual</button>');
     $$("[data-view]").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === view);
       b.setAttribute(
@@ -849,7 +966,7 @@
   }
   function categorySelect() {
     const option = c => `<option value="${esc(c.id)}" ${c.id === active()?.id ? "selected" : ""}>${esc(c.name)}</option>`;
-    return `<select class="mobile-category" data-native aria-label="Active category" data-control="category">${demo ? "<option>Demo dataset</option>" : !active() ? '<option value="" disabled selected>No category</option>' : ""}<optgroup label="Categories">${state.categories.filter(c => !V.isVirtual(c)).map(option).join("")}</optgroup><optgroup label="Virtual">${state.categories.filter(V.isVirtual).map(option).join("")}${state.categories.some(V.isVirtual) ? "" : '<option value="__virtual__">+ 3x3 Virtual</option>'}</optgroup><option value="__new__">+ New category…</option></select>`;
+    return `<select class="category-switch" data-dd="compact" aria-label="Active category" data-control="category">${demo ? "<option>Demo dataset</option>" : !active() ? '<option value="" disabled selected>No category</option>' : ""}<optgroup label="Categories">${state.categories.filter(c => !V.isVirtual(c)).map(option).join("")}</optgroup><optgroup label="Virtual">${state.categories.filter(V.isVirtual).map(option).join("")}${state.categories.some(V.isVirtual) ? "" : '<option value="__virtual__">+ 3x3 Virtual</option>'}</optgroup><option value="__new__">+ New category…</option></select>`;
   }
   function rangeSelect() {
     const r = String(currentRange()),
@@ -857,9 +974,10 @@
         view === "insights" ? [50, 100, 500, 1000, 10000] : [50, 100, 500, 1000];
     return `<select class="period-select" data-dd="compact" aria-label="Solve range" data-control="range"><option value="all" ${r === "all" ? "selected" : ""}>All solves</option>${counts.map((n) => `<option value="${n}" ${r === String(n) ? "selected" : ""}>Last ${n.toLocaleString()} solves</option>`).join("")}</select>`;
   }
-  /* categories = false drops the category dropdown on screens that don't need it: the sidebar already switches category. */
+  /* Title and category sit together at the top left of every screen, the Timer included.
+     categories = false is for screens that have no category (Trainer, Blind). */
   function heading(title, actions = "", categories = true) {
-    return `<div class="page-heading"><h1>${title}</h1><div class="heading-actions">${categories ? categorySelect() : ""}${actions}</div></div>`;
+    return `<div class="page-heading"><div class="page-title"><h1>${title}</h1>${categories ? categorySelect() : ""}</div><div class="heading-actions">${actions}</div></div>`;
   }
   function banners() {
     return (
@@ -895,14 +1013,14 @@
   function metrics(a) {
     const s = C.stats(a),
       status = recordProfile()?.sub,
-      ao5 = bestAverage(solves(), 5),
-      days = new Set(a.filter((x) => x.date).map((x) => localDay(dated(x))))
-        .size;
+      best = recordProfile()?.averages?.[5],
+      ao5 = Number.isFinite(best) ? best : null,
+      days = new Set(a.map(solveDay).filter(Boolean)).size;
     const stat = (value, label, hint, cls = "") =>
       `<div class="ov-stat${cls}"><span class="ov-label">${label}</span><b>${value}</b><small>${hint || ""}</small></div>`;
     return `<div class="metric-grid">
 ${rankCard(status, true)}
-<div class="ov-stats">${stat(`${fmt(ao5)}${Number.isFinite(ao5) ? "<i>s</i>" : ""}`, "Global ao5 PB", "All solves · trimmed average", " best")}${stat(`${fmt(s.mean)}${Number.isFinite(s.mean) ? "<i>s</i>" : ""}`, "Session mean", `${s.valid.toLocaleString()} completed · ${s.dnf} DNF`)}${stat(s.count.toLocaleString(), "Total solves", `${days} day${days === 1 ? "" : "s"}`)}</div></div>`;
+<div class="ov-stats">${stat(`${fmt(ao5)}${Number.isFinite(ao5) ? "<i>s</i>" : ""}`, "Global ao5 PB", "All solves · trimmed average", " best")}${stat(`${fmt(s.mean)}${Number.isFinite(s.mean) ? "<i>s</i>" : ""}`, "Mean", `${s.valid.toLocaleString()} completed · ${s.dnf} DNF`)}${stat(s.count.toLocaleString(), "Total solves", `${days} day${days === 1 ? "" : "s"}`)}</div></div>`;
   }
   // The Overview card and the studio's preview. Materials come from rank-cards.css / rank-cards.js;
   // tier 0 (not ranked yet) shows a socket whose ring of 500 ticks fills as you solve.
@@ -914,219 +1032,80 @@ ${rankCard(status, true)}
     const frame = Rank.frame(s.tier);
     return `<div class="metric rank-card${s.rusty ? " is-rusty" : ""}${link ? " is-link" : ""}"${link ? ' role="button" tabindex="0" aria-label="Show all ranks"' : ""} data-tier="${frame}" style="--p:${building ? Math.min(s.count, 500) / 500 : 1}">${Rank.layers(frame)}<div class="metric-label"><span>${s.rusty ? "A little oxidation" : "Best 500 · lifetime"}</span>${icon("trophy")}</div><div class="rank-title">${title}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`;
   }
-  function chart(data, kind = "trend", height = 211) {
-    if (!data.length)
-      return `<div class="empty-chart">${icon("chart")}<strong>No data yet</strong></div>`;
-    const n =
-      kind === "goal"
-        ? pref.window
-        : pref.trend === "ao5"
-          ? 5
-          : pref.trend === "ao100"
-            ? 100
-            : 12;
-    const line =
-      kind === "goal"
-        ? C.subSeries(data, n, pref.target)
-        : kind === "pb"
-          ? (() => {
-              let b = Infinity;
-              return data.map((s) => (b = Math.min(b, C.value(s))));
-            })()
-          : C.rolling(data, n);
-    const vals =
-      kind === "goal" ? [0, 100] : data.map(C.value).filter(Number.isFinite);
-    if (!vals.length)
-      return '<div class="empty-chart"><strong>No completed times in this range</strong></div>';
-    const mainStyle = getComputedStyle($("#main"));
-    const available =
-      $("#main").clientWidth -
-      parseFloat(mainStyle.paddingLeft) -
-      parseFloat(mainStyle.paddingRight);
-    let panelWidth = available;
-    if (innerWidth > 760) {
-      if (view === "overview")
-        panelWidth =
-          kind === "goal"
-            ? (available - 21) / 2
-            : (available - 21) * (innerWidth > 1180 ? 1.75 / 2.75 : 1.5 / 2.5);
-      else if (kind !== "goal") panelWidth = (available - 21) / 2;
-    }
-    const w = Math.max(
-        190,
-        Math.round(panelWidth - (innerWidth <= 480 ? 36 : 48)),
-      ),
-      h = height,
-      l = 38,
-      r = 12,
-      t = 18,
-      b = 28;
-    const ticks = height < 120 || w < 380 ? 2 : 4;
-    const sameDay = shortDate(data[0]) === shortDate(data.at(-1));
-    // The goal axis follows its own series. Pinned to 0-100 a consistency
-    // line that sits between 95% and 100% is drawn on the top gridline and
-    // reads as an empty chart.
-    let min, max;
-    if (kind === "goal") {
-      const seen = line.filter((v) => v != null && Number.isFinite(v));
-      if (!seen.length) {
-        min = 0;
-        max = 100;
-      } else {
-        const lo = seen.reduce((a, b) => Math.min(a, b), Infinity),
-          hi = seen.reduce((a, b) => Math.max(a, b), -Infinity),
-          span = Math.max(hi - lo, 1) * 1.6,
-          step = [1, 2, 5, 10, 20, 25, 50].find((s) => s * ticks >= span) || 50;
-        min = Math.max(
-          0,
-          Math.min(Math.floor(lo / step) * step, 100 - step * ticks),
-        );
-        max = min + step * ticks;
-        if (max > 100) {
-          max = 100;
-          min = Math.max(0, 100 - step * ticks);
-        }
-      }
-    } else {
-      min = Math.max(
-        0,
-        Math.floor(vals.reduce((a, b) => Math.min(a, b), Infinity) - 1),
-      );
-      max = Math.ceil(vals.reduce((a, b) => Math.max(a, b), -Infinity) + 1);
-    }
-    if (max === min) max++;
-    const x = (i) => l + (i / Math.max(1, data.length - 1)) * (w - l - r),
-      y = (v) => t + (1 - (v - min) / (max - min)) * (h - t - b);
-    let svg = `<svg class="chart ${height < 120 ? "mini-chart" : ""}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${kind === "goal" ? `Rolling percentage under ${pref.target} seconds across ${n} solves` : kind === "pb" ? "Personal best progression" : "Solve times, rolling average, and trendline"}">`;
-    for (let i = 0; i <= ticks; i++) {
-      const v = min + ((max - min) * i) / ticks;
-      svg += `<line class="gridline" x1="${l}" x2="${w - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 9}" y="${y(v) + 3}" text-anchor="end">${kind === "goal" ? Math.round(v) + "%" : fmt(v, 0)}</text>`;
-    }
-    // Preserve extrema in each pixel bucket when displaying a large library.
-    const indices = new Set([0, data.length - 1]);
-    const step = Math.max(1, Math.ceil(data.length / 500));
+  // The Overview chart, drawn at the exact size of its box so text and dots keep their shape.
+  function trendChart(data, w, h) {
+    const n = { ao5: 5, ao12: 12, ao100: 100 }[pref.trend] || 12,
+      line = C.rolling(data, n),
+      times = data.map(C.value),
+      finite = times.filter(Number.isFinite),
+      l = 38, r = 12, t = 12, b = 26;
+    let min = Infinity, max = -Infinity;
+    for (const v of finite) { if (v < min) min = v; if (v > max) max = v; }
+    const axis = CTInsights.niceTicks(min, max, Math.max(2, Math.min(5, Math.floor((h - t - b) / 34)))),
+      x = (i) => l + (i / Math.max(1, data.length - 1)) * (w - l - r),
+      y = (v) => t + (1 - (v - axis.min) / (axis.max - axis.min)) * (h - t - b),
+      digits = axis.step % 1 ? 1 : 0;
+    let svg = `<svg class="chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Solve times, rolling average, and trendline">`;
+    for (const v of axis.ticks)
+      svg += `<line class="gridline" x1="${l}" x2="${w - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 9}" y="${y(v) + 4}" text-anchor="end">${fmt(v, digits)}</text>`;
+    // Keep the fastest and slowest solve of each step, so thinning never hides an extreme.
+    const step = Math.max(1, Math.ceil(data.length / Math.max(120, w / 2))), shown = new Set([0, data.length - 1]);
     for (let i = 0; i < data.length; i += step) {
-      let lo = i,
-        hi = i;
+      let lo = i, hi = i;
       for (let j = i; j < Math.min(i + step, data.length); j++) {
-        if (C.value(data[j]) < C.value(data[lo])) lo = j;
-        if (
-          Number.isFinite(C.value(data[j])) &&
-          (!Number.isFinite(C.value(data[hi])) ||
-            C.value(data[j]) > C.value(data[hi]))
-        )
-          hi = j;
+        if (times[j] < times[lo]) lo = j;
+        if (Number.isFinite(times[j]) && (!Number.isFinite(times[hi]) || times[j] > times[hi])) hi = j;
       }
-      indices.add(lo);
-      indices.add(hi);
-      indices.add(i);
+      shown.add(lo).add(hi).add(i);
     }
-    if (kind === "trend")
-      for (const i of indices) {
-        const v = C.value(data[i]);
-        if (Number.isFinite(v))
-          svg += `<circle cx="${x(i)}" cy="${y(v)}" r="2" style="fill:var(--chart-dot)" opacity=".6"/>`;
-      }
-    let d = "",
-      started = false;
-    for (let i = 0; i < line.length; i++) {
-      const v = line[i];
-      if (v == null || !Number.isFinite(v)) {
-        started = false;
-        continue;
-      }
-      if (!started || i % step === 0 || i === line.length - 1) {
-        d += `${started ? "L" : "M"}${x(i).toFixed(2)},${y(v).toFixed(2)} `;
-        started = true;
-      }
+    let dots = "";
+    for (const i of shown) if (Number.isFinite(times[i])) dots += `M${x(i).toFixed(1)},${y(times[i]).toFixed(1)}h0`;
+    svg += `<path class="chart-dots" d="${dots}"/>`;
+    let d = "", started = false;
+    line.forEach((v, i) => {
+      if (v == null || !Number.isFinite(v)) { started = false; return; }
+      if (started && i % step && i !== line.length - 1) return;
+      d += `${started ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      started = true;
+    });
+    svg += `<path class="chart-average" d="${d}"/>`;
+    // Fitted to the solves themselves, so it shows the direction of the underlying times.
+    const fit = CTInsights.regression(times);
+    if (fit) {
+      const inside = (v) => y(Math.max(axis.min, Math.min(axis.max, v))).toFixed(1);
+      svg += `<path class="chart-trend" d="M${x(fit.i0).toFixed(1)},${inside(fit.v0)}L${x(fit.i1).toFixed(1)},${inside(fit.v1)}"/>`;
     }
-    const plotted = (d.match(/[ML]/g) || []).length;
-    if (kind === "goal" && plotted < 2)
-      return `<div class="empty-chart">${icon("chart")}<strong>Not enough solves to plot</strong><span>A ${n}-solve window needs more than ${n} solves in this range.</span></div>`;
-    if (d) {
-      if (kind === "goal" && line.length >= n) {
-        const first = n - 1;
-        svg += `<path d="${d}L${x(data.length - 1)},${h - b}L${x(first)},${h - b}Z" style="fill:var(--chart-fill)" opacity=".5"/>`;
-      }
-      svg += `<path d="${d}" fill="none" style="stroke:var(${kind === "goal" ? "--chart-goal" : "--chart-line"})" stroke-width="${kind === "goal" ? 2 : 2.2}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
-      if (kind === "goal") {
-        // Least-squares line across the whole window series.
-        let count = 0,
-          sx = 0,
-          sy = 0,
-          sxx = 0,
-          sxy = 0,
-          first = -1;
-        for (let i = 0; i < line.length; i++) {
-          const v = line[i];
-          if (v == null || !Number.isFinite(v)) continue;
-          if (first < 0) first = i;
-          count++;
-          sx += i;
-          sy += v;
-          sxx += i * i;
-          sxy += i * v;
-        }
-        const denom = count * sxx - sx * sx;
-        if (count > 2 && denom) {
-          const slope = (count * sxy - sx * sy) / denom,
-            intercept = (sy - slope * sx) / count,
-            last = line.length - 1,
-            at = (i) =>
-              Math.max(min, Math.min(max, intercept + slope * i));
-          svg += `<path d="M${x(first).toFixed(2)},${y(at(first)).toFixed(2)}L${x(last).toFixed(2)},${y(at(last)).toFixed(2)}" fill="none" style="stroke:var(--chart-trend)" stroke-width="1.7" stroke-dasharray="6 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-        }
-      }
+    const sameDay = shortDate(data[0]) === shortDate(data.at(-1)), labels = w < 380 ? 2 : 4;
+    for (let i = 0; i <= labels; i++) {
+      const at = Math.round((i / labels) * (data.length - 1)), day = shortDate(data[at]);
+      svg += `<text x="${x(at)}" y="${h - 6}" text-anchor="${i === 0 ? "start" : i === labels ? "end" : "middle"}">${sameDay || day === "Unknown date" ? "#" + (at + 1) : day}</text>`;
     }
-    if (kind === "trend") {
-      // Fit the trendline to the individual completed solves, not the rolling
-      // average, so it shows the direction of the underlying solve times.
-      let count = 0,
-        sx = 0,
-        sy = 0,
-        sxx = 0,
-        sxy = 0,
-        first = -1,
-        last = -1;
-      for (let i = 0; i < data.length; i++) {
-        const v = C.value(data[i]);
-        if (!Number.isFinite(v)) continue;
-        if (first < 0) first = i;
-        last = i;
-        count++;
-        sx += i;
-        sy += v;
-        sxx += i * i;
-        sxy += i * v;
-      }
-      const denom = count * sxx - sx * sx;
-      if (count > 2 && denom) {
-        const slope = (count * sxy - sx * sy) / denom,
-          intercept = (sy - slope * sx) / count,
-          at = (i) => Math.max(min, Math.min(max, intercept + slope * i));
-        svg += `<path d="M${x(first).toFixed(2)},${y(at(first)).toFixed(2)}L${x(last).toFixed(2)},${y(at(last)).toFixed(2)}" fill="none" style="stroke:var(--chart-trend)" stroke-width="1.7" stroke-dasharray="6 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-      }
-    }
-    for (let i = 0; i <= ticks; i++) {
-      const idx = Math.round((i / ticks) * (data.length - 1));
-      svg += `<text x="${x(idx)}" y="${h - 5}" text-anchor="${i === 0 ? "start" : i === ticks ? "end" : "middle"}">${sameDay || shortDate(data[idx]) === "Unknown date" ? "#" + (idx + 1) : shortDate(data[idx])}</text>`;
-    }
-    svg += `<rect class="chart-hit" data-chart="${kind}" data-count="${data.length}" x="${l}" y="${t}" width="${w - l - r}" height="${h - t - b}" fill="transparent"/></svg>`;
-    if (plotted < 2 && kind !== "pb")
-      svg += `<p class="chart-note">${data.length < n ? `${n - data.length} more solves for a complete ${n}-solve window.` : `A ${n}-solve window needs more than ${n} solves in this range.`}</p>`;
-    return svg;
+    return `${svg}<rect class="chart-hit" data-chart="trend" x="${l}" y="${t}" width="${w - l - r}" height="${h - t - b}" fill="transparent"/></svg>`;
   }
-  function goalPanel(data, wide = false) {
-    const sample = data.slice(-pref.window),
-      hits = sample.filter((s) => C.value(s) < pref.target).length,
-      pct = sample.length ? (100 * hits) / sample.length : 0;
-    const series = C.subSeries(data, pref.window, pref.target),
-      prev =
-        series.length > pref.window
-          ? series[series.length - 1 - pref.window]
-          : null,
-      delta = prev == null ? null : pct - prev;
-    return `<section class="panel panel-pad ${wide ? "wide" : ""}"><div class="panel-heading"><h2>Consistency</h2><span class="chip green">SUB-${esc(pref.target)}</span></div><div class="goal-topline"><div class="goal-number">${sample.length ? pct.toFixed(1) : "—"}<span>%</span></div><div class="goal-explainer"><strong>${hits} of ${sample.length} solves</strong> under ${esc(pref.target)}s<br>${delta != null ? `${delta >= 0 ? "+" : ""}${delta.toFixed(1)} percentage points vs. previous window` : sample.length < pref.window ? `Building your ${pref.window}-solve window` : `Your latest ${pref.window} solves`}</div></div><div class="goal-progress"><div style="width:${pct}%"></div></div><div class="goal-controls"><label>Under <input type="number" min="0.01" max="3600" step="0.5" value="${esc(pref.target)}" data-control="target" aria-label="Target in seconds"> seconds</label><label>Last <input type="number" min="5" max="10000" step="1" value="${esc(pref.window)}" data-control="window" aria-label="Rolling window size"> solves</label></div>${chart(data, "goal", wide ? 230 : 98)}<p class="chart-note">Strictly under the target. +2 included, DNF counts as a miss. The dashed line is the linear trend.</p></section>`;
+  let trendObserver = null;
+  function mountTrend() {
+    trendObserver?.disconnect();
+    trendObserver = null;
+    const box = $("#trend-chart");
+    if (!box) return;
+    const data = rangeSolves();
+    if (!data.some((s) => Number.isFinite(C.value(s)))) {
+      box.innerHTML = `<div class="empty-chart">${icon("chart")}<strong>${data.length ? "No completed times in this range" : "No data yet"}</strong></div>`;
+      return;
+    }
+    let size = "";
+    const paint = () => {
+      const w = Math.floor(box.clientWidth), h = Math.floor(box.clientHeight), next = `${w}x${h}`;
+      if (w < 80 || h < 60 || next === size) return;
+      size = next;
+      box.innerHTML = trendChart(data, w, h);
+      bindCharts(box);
+    };
+    paint();
+    if (typeof ResizeObserver === "function") {
+      trendObserver = new ResizeObserver(() => requestAnimationFrame(paint));
+      trendObserver.observe(box);
+    }
   }
   function cubePanel() {
     const invalid = !scramblePending && scrambleInvalid();
@@ -1137,16 +1116,16 @@ ${rankCard(status, true)}
         : "";
     return `<section class="panel cube-panel"><div class="panel-heading"><div><h2>Scramble</h2>${label ? `<p class="cube-scramble-label${invalid ? " is-flagged" : ""}">${invalid ? icon("warning") : ""}${label}</p>` : ""}</div></div><div id="cube-mount"></div><div class="cube-bottom"><p class="scramble-mini" data-copyable>${esc(currentScramble)}</p><button class="btn btn-dark" data-action="practice">${icon("play")}Solve ${icon("arrow")}</button></div></section>`;
   }
+  const activityMonths = () => (innerWidth < 600 ? 3 : innerWidth < 1050 ? 4 : 6);
   function activity(data) {
     const dayCounts = new Map();
-    for (const s of data)
-      if (s.date && Number.isFinite(dated(s).getTime())) {
-        const k = localDay(dated(s));
-        dayCounts.set(k, (dayCounts.get(k) || 0) + 1);
-      }
+    for (const s of data) {
+      const k = solveDay(s);
+      if (k) dayCounts.set(k, (dayCounts.get(k) || 0) + 1);
+    }
     const last = new Date();
     last.setHours(12, 0, 0, 0);
-    const countMonths = innerWidth < 600 ? 3 : innerWidth < 1050 ? 4 : 6;
+    const countMonths = activityMonths();
     const first = new Date(last.getFullYear(), last.getMonth() - countMonths + 1, 1, 12);
     let max = 1, activeDays = 0, total = 0;
     for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
@@ -1164,13 +1143,13 @@ ${rankCard(status, true)}
         if (day < 1 || day > days) { cells += '<span class="calendar-blank"></span>'; continue; }
         const date = new Date(start.getFullYear(), start.getMonth(), day, 12), n = dayCounts.get(localDay(date)) || 0;
         const future = date > last, today = localDay(date) === localDay(last);
-        const dateLabel = date.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+        const dateLabel = DAY_FULL.format(date);
         const label = `${dateLabel} · ${future ? "Upcoming" : `${n.toLocaleString()} solves`}`;
         cells += `<button class="calendar-day heat-cell${future ? " future" : ""}${today ? " today" : ""}" data-level="${n && !future ? Math.max(1, Math.ceil(Math.sqrt(n / max) * 4)) : 0}" ${future ? "disabled" : ""} aria-label="${label}" data-day-info="${label}" data-day-date="${esc(dateLabel)}" data-day-count="${n}" aria-expanded="false" aria-controls="activity-day-popover" ${today ? 'aria-current="date"' : ""}><span>${day}</span></button>`;
       }
       months += `<div class="activity-month"><h3>${start.toLocaleDateString("en", { month: "short" })}${m === 0 || start.getMonth() === 0 ? `<span>${start.getFullYear()}</span>` : ""}</h3><div class="calendar-weekdays" aria-hidden="true">${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span>${x}</span>`).join("")}</div><div class="month-grid">${cells}</div></div>`;
     }
-    return `<section class="panel panel-pad activity-panel"><div class="panel-heading"><h2 title="${activeDays} active days · ${total.toLocaleString()} solves · ${countMonths} months">Activity</h2><div class="heat-legend"><span>Less</span>${[0,1,2,3,4].map(x => `<i class="heat-cell" data-level="${x}"></i>`).join("")}<span>More</span></div></div><div class="activity-months" style="--months:${countMonths}">${months}</div><div id="activity-day-popover" class="activity-popover" role="status" hidden></div></section>`;
+    return `<section class="panel panel-pad activity-panel" data-months="${countMonths}"><div class="panel-heading"><h2 title="${activeDays} active days · ${total.toLocaleString()} solves · ${countMonths} months">Activity</h2><div class="heat-legend"><span>Less</span>${[0,1,2,3,4].map(x => `<i class="heat-cell" data-level="${x}"></i>`).join("")}<span>More</span></div></div><div class="activity-months" style="--months:${countMonths}">${months}</div><div id="activity-day-popover" class="activity-popover" role="status" hidden></div></section>`;
   }
   function overview() {
     const a = rangeSolves();
@@ -1180,7 +1159,7 @@ ${rankCard(status, true)}
         `${solves().length ? "" : '<button class="btn btn-quiet" data-action="demo">Load demo data</button>'}${rangeSelect()}`,
       ) +
       metrics(a) +
-      `<div class="main-grid"><section class="panel panel-pad"><div class="panel-heading"><h2>Solve times</h2><div class="segmented">${["ao5", "ao12", "ao100"].map((x) => `<button class="${pref.trend === x ? "active" : ""}" data-trend="${x}">${x}</button>`).join("")}</div></div><div id="trend-body"><div class="legend"><span><i></i>${pref.trend}</span><span><i class="single"></i>Individual solves</span><span><i class="trend"></i>Trendline</span></div>${chart(a)}</div><div class="chart-caption"><span>${a.length ? `${a.length.toLocaleString()} solves · chronological order` : "No solves yet"}</span><button class="btn-link" data-view="insights">Explore ${icon("arrow-up-right")}</button></div></section>${cubePanel()}</div>${activity(solves())}`
+      `<div class="main-grid"><section class="panel panel-pad"><div class="panel-heading"><h2>Solve times</h2>${a.length ? `<div class="legend"><span><i></i><b id="trend-name">${pref.trend}</b></span><span><i class="single"></i>Single</span><span><i class="trend"></i>Trend</span></div>` : ""}<div class="segmented">${["ao5", "ao12", "ao100"].map((x) => `<button class="${pref.trend === x ? "active" : ""}" data-trend="${x}">${x}</button>`).join("")}</div><button class="icon-btn" data-view="insights" aria-label="Open Insights" title="Open Insights">${icon("arrow-up-right")}</button></div><div class="trend-chart" id="trend-chart"></div></section>${cubePanel()}</div>${activity(solves())}`
     );
   }
   function panelStats() {
@@ -1230,11 +1209,15 @@ ${rankCard(status, true)}
     if (label)
       label.innerHTML = `${solveBadges(solve)}#${number}`;
   }
+  // The scramble runs along the top in one line; the cube and the time share the row under it.
+  function scrambleLine(refresh = true) {
+    return `<div class="focus-top">${refresh ? scrambleWarning() : ""}<div class="focus-scramble-wrap"><p class="focus-scramble" data-copyable>${esc(scramblePending ? "Preparing scramble…" : currentScramble)}</p>${refresh ? `<button class="icon-btn focus-scramble-refresh" data-action="new-scramble" title="New scramble" aria-label="New scramble">${icon("reset")}</button>` : ""}</div></div>`;
+  }
   function focusPage() {
     const last = solves().find((x) => x.id === latestId),
       total = solves().length;
     panelCount = Math.max(PANEL_BATCH, Math.min(panelCount, total));
-    return `<div class="focus-stage timer-card" data-state="${timer.phase}"><div class="focus-main"><div class="focus-row"><div class="focus-media"><div id="cube-mount" class="focus-cube"></div><div class="live-camera" style="--camera-aspect:16 / 9"><video id="live-camera-feed" autoplay muted playsinline aria-label="Live recording preview"></video><span class="live-camera-rec"><i></i>REC</span></div></div><div class="focus-time">${scrambleWarning()}<div class="focus-scramble-wrap"><p class="focus-scramble" data-copyable>${esc(scramblePending ? "Preparing scramble…" : currentScramble)}</p><button class="icon-btn focus-scramble-refresh" data-action="new-scramble" title="New scramble" aria-label="New scramble">${icon("reset")}</button></div><button class="timer-surface" id="timer-surface" aria-label="Timer. ${pref.pressToStart ? (pref.inspection ? "Press to start inspection, press again to start the solve." : "Press to start, press again to stop.") : pref.inspection ? "Press to start inspection, then hold and release to start the solve." : "Hold space or press and hold here, then release to start."}"><span class="timer-state sr-only" id="timer-state" role="status">${last ? "SAVED" : "READY"}</span><span class="timer-digits" id="timer-digits">${last ? fmt(C.value(last)) : "0.00"}</span></button><div class="timer-result" id="timer-result">${last ? resultControls(last) : ""}</div></div></div></div><aside class="solve-panel">${panelStats()}<div class="solve-list" id="solve-list">${total ? solveRows(0, panelCount) : '<p class="solve-empty">No solves yet</p>'}<div class="solve-sentinel" id="solve-sentinel"${panelCount >= total ? " hidden" : ""}></div></div></aside></div>`;
+    return `<div class="focus-stage timer-card" data-state="${timer.phase}"><div class="focus-main"><div class="stage-corner">${categorySelect()}</div><div class="focus-row">${scrambleLine()}<div class="focus-media"><div id="cube-mount" class="focus-cube"></div><div class="live-camera" style="--camera-aspect:16 / 9"><video id="live-camera-feed" autoplay muted playsinline aria-label="Live recording preview"></video><span class="live-camera-rec"><i></i>REC</span></div></div><div class="focus-time"><button class="timer-surface" id="timer-surface" aria-label="Timer. ${pref.pressToStart ? (pref.inspection ? "Press to start inspection, press again to start the solve." : "Press to start, press again to stop.") : pref.inspection ? "Press to start inspection, then hold and release to start the solve." : "Hold space or press and hold here, then release to start."}"><span class="timer-state sr-only" id="timer-state" role="status">${last ? "SAVED" : "READY"}</span><span class="timer-digits" id="timer-digits">${last ? fmt(C.value(last)) : "0.00"}</span></button>${manualHint()}<div class="timer-result" id="timer-result">${last ? resultControls(last) : ""}</div></div></div></div><aside class="solve-panel">${panelStats()}<div class="solve-list" id="solve-list">${total ? solveRows(0, panelCount) : '<p class="solve-empty">No solves yet</p>'}<div class="solve-sentinel" id="solve-sentinel"${panelCount >= total ? " hidden" : ""}></div></div></aside></div>`;
   }
   function cancelSceneRefresh() {
     if (!sceneIdleHandle) return;
@@ -1385,16 +1368,21 @@ ${rankCard(status, true)}
         grow();
     }, 0);
   }
+  // One control everywhere a penalty can be set: the timer, a solve's dialog and the library rows.
+  function penaltyControl(s) {
+    return `<span class="penalty-group" role="group" aria-label="Penalty">${[["", "OK"], ["+2", "+2"], ["DNF", "DNF"]].map(([value, label]) => `<button class="penalty-btn${(s.penalty || "") === value ? " active" : ""}" data-penalty="${value}" data-id="${esc(s.id)}" aria-pressed="${(s.penalty || "") === value}">${label}</button>`).join("")}</span>`;
+  }
   function resultControls(s) {
-    return `<button class="penalty-btn ${s.penalty === "" ? "active" : ""}" data-penalty="" data-id="${esc(s.id)}">OK</button><button class="penalty-btn ${s.penalty === "+2" ? "active" : ""}" data-penalty="+2" data-id="${esc(s.id)}">+2</button><button class="penalty-btn ${s.penalty === "DNF" ? "active" : ""}" data-penalty="DNF" data-id="${esc(s.id)}">DNF</button><button class="icon-btn" data-delete="${esc(s.id)}" aria-label="Delete last solve">${icon("trash")}</button>`;
+    return `${penaltyControl(s)}<button class="icon-btn" data-delete="${esc(s.id)}" aria-label="Delete last solve">${icon("trash")}</button>`;
   }
   // ---- Solve library: the component lives in assets/library.js; this is its glue to the app. ----
   function libraryState() {
-    if (!libraryUI) libraryUI = CTLibrary.defaultState({ group: pref.libraryGroup, T: pref.libraryT ?? pref.target });
+    if (!libraryUI) libraryUI = CTLibrary.defaultState({ group: pref.libraryGroup, T: targetTime() });
+    libraryUI.T = targetTime();
     return libraryUI;
   }
   function resetLibrary() {
-    libraryUI = CTLibrary.defaultState({ group: pref.libraryGroup, T: pref.libraryT ?? pref.target });   // callers repaint the screen next
+    libraryUI = CTLibrary.defaultState({ group: pref.libraryGroup, T: targetTime() });   // callers repaint the screen next
   }
   function libraryContext() {
     return {
@@ -1409,16 +1397,27 @@ ${rankCard(status, true)}
       icon,
       badges: solveBadges,
       open: openSolve,
-      setPenalty: penalty,
+      penalty: penaltyControl,
       remove: requestDeleteSolve,
       copy: (text) => copyText(text),
       reduced: () => reducedMotion.matches,
       persist: () => {
         pref.libraryGroup = libraryUI.group;
-        pref.libraryT = libraryUI.T;
+        if (libraryUI.T !== targetTime()) pref.targets[active().id] = libraryUI.T;
         savePref();
       },
     };
+  }
+  /* The time to beat for this category. Until one is set, the general target is used, unless nearly
+     every solve is on the same side of it: a 10-second goal says nothing about 4x4 or 2x2. */
+  function targetTime() {
+    const own = Number(pref.targets[active().id]);
+    if (own > 0) return own;
+    const times = solves().slice(-1000).map(C.value).filter(Number.isFinite);
+    const under = times.filter((v) => v < pref.target).length / (times.length || 1);
+    if (times.length < 5 || (under > 0.03 && under < 0.97)) return pref.target;
+    const typical = times.reduce((a, b) => a + b, 0) / times.length;
+    return typical < 5 ? Math.max(0.5, Math.round(typical * 2) / 2) : Math.round(typical);
   }
   /* What the library is showing right now, for export. */
   function libraryItems() {
@@ -1433,10 +1432,10 @@ ${rankCard(status, true)}
     return (
       heading(
         "Solve library",
-        `<button class="btn btn-quiet" data-action="manual">${icon("plus")}Manual entry</button><button class="btn btn-quiet" data-action="manage">${icon("folder")}Manage</button><button class="btn btn-dark" data-action="export">${icon("download")}Export CSV</button>`,
+        `${storageBadge()}<button class="btn btn-quiet" data-action="manage">${icon("folder")}Manage</button><button class="btn btn-dark" data-action="manual">${icon("plus")}Add a time</button>`,
       ) +
       (solves().length
-        ? `<div id="library-host"></div><p class="range-note">Export uses the current filters, in chronological order.</p>`
+        ? `<div id="library-host"></div>`
         : empty())
     );
   }
@@ -1444,16 +1443,17 @@ ${rankCard(status, true)}
     const host = $("#library-host");
     if (host) libraryCtl = CTLibrary.create(host, libraryContext());
   }
-  const bestAverage = (a, n) => CTInsights.bestAverage(a, n, C.average);
   /* What the Insights component needs from the app (see the header of insights.js). */
   function insightsContext() {
     return {
       animate: !insightsSeen,
       data: rangeSolves,
-      target: () => pref.target,
+      target: targetTime,
       value: C.value,
       format: fmt,
       average: C.average,
+      bestAverage: C.bestAverage,
+      ranged: () => rangeSolves().length < solves().length,
       subSeries: C.subSeries,
       stats: C.stats,
       dateOf: dated,
@@ -1466,7 +1466,7 @@ ${rankCard(status, true)}
     };
   }
   function insights() {
-    return heading("Insights", rangeSelect(), false) + `<div id="insights-host"></div>`;
+    return heading("Insights", rangeSelect()) + `<div id="insights-host">${'<div class="skeleton"></div>'.repeat(3)}</div>`;
   }
   function bindInsights() {
     const host = $("#insights-host");
@@ -1601,6 +1601,7 @@ ${rankCard(status, true)}
   function clearCaseThumb(mount) {
     if (mount._caseThumb?.raf) cancelAnimationFrame(mount._caseThumb.raf);
     previewPending.delete(mount);
+    stillQueue.delete(mount);
     if (previewCube && previewCube.stage === mount) {
       previewCube.park();
       mount.classList.remove("hosting-live");
@@ -1612,12 +1613,13 @@ ${rankCard(status, true)}
     mount.addEventListener("pointerdown", (event) => {
       const state = mount._caseThumb;
       if (!state || mount.dataset.mode !== "3d") return;
-      if (state.realistic && previewCube && !previewCube.disposed) {
+      if (state.realistic && cubeStudio && acquirePreview()?.ready) {
         // Render the case before lending the canvas so the first frame is right.
         previewCube.setPalette(state.colors);
         previewCube.draw(state.stickers, null, 0);
         previewCube.orbit(state.pitch, state.yaw, 1);
         previewCube.adopt(mount);
+        previewCube.previewSize = "";
         previewDragging = true;
         mount.classList.add("hosting-live");
       }
@@ -1756,7 +1758,10 @@ ${rankCard(status, true)}
     if (previewCube.stage !== host) previewCube.adopt(host);
     host.style.width = `${width}px`;
     host.style.height = `${height}px`;
-    previewCube.resize();
+    if (previewCube.previewSize !== `${width}x${height}`) {
+      previewCube.resize();
+      previewCube.previewSize = `${width}x${height}`;
+    }
     previewCube.setPalette(state.colors);
     previewCube.draw(state.stickers, null, 0);
     previewCube.orbit(state.pitch, state.yaw, 1);
@@ -1779,78 +1784,100 @@ ${rankCard(status, true)}
     state.canvas.dataset.pitch = state.pitch.toFixed(3);
     state.canvas.dataset.yaw = state.yaw.toFixed(3);
   }
+  // Finished stills, kept across visits: coming back to a set shows its cubes at once and
+  // needs no renderer at all until something is dragged.
+  const previewStills = new Map(), STILL_LIMIT = 160;
+  const STILL_ORBIT = CUBE_ORBITS.standard;
+  const atRest = (state) => state.pitch === STILL_ORBIT.pitch && state.yaw === STILL_ORBIT.yaw;
+  function stillKey(state, mount) {
+    return [state.setup, mount.clientWidth, mount.clientHeight, devicePixelRatio, pref.cubeFinish, pref.cubeWear, pref.cubeCore, pref.cubePalette, pref.cubeCross, pref.cubeLogos, pref.cubeFloorShadow].join("|");
+  }
   function drawRealisticThumb(mount) {
     const state = mount._caseThumb;
-    if (!state?.realistic || !previewCube || previewCube.disposed) return;
-    if (!state.canvas) {
-      const canvas = document.createElement("canvas");
-      canvas.className = "case-canvas";
-      const throbber = mount.querySelector(":scope > .cube-throbber");
-      if (throbber) {
-        // Keep the throbber mounted under the canvas so it can fade out instead
-        // of vanishing the instant the still lands.
-        throbber.classList.add("is-leaving");
-        mount.append(canvas);
-        setTimeout(() => throbber.remove(), 320);
-      } else {
-        mount.replaceChildren(canvas);
-      }
-      state.canvas = canvas;
-    }
-    if (previewCube.stage === mount) {
+    if (!state?.realistic) return;
+    if (previewCube && !previewCube.disposed && previewCube.stage === mount) {
       // This card holds the live canvas while it is being dragged.
       previewCube.setPalette(state.colors);
       previewCube.draw(state.stickers, null, 0);
       previewCube.orbit(state.pitch, state.yaw, 1);
       return;
     }
+    const key = stillKey(state, mount), still = atRest(state) && previewStills.get(key);
+    if (still) {
+      if (state.canvas.width !== still.width || state.canvas.height !== still.height) Object.assign(state.canvas, { width: still.width, height: still.height });
+      const ctx = state.canvas.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, still.width, still.height);
+      ctx.drawImage(still, 0, 0);
+      return;
+    }
     if (previewDragging) { previewPending.add(mount); return; }
-    const width = Math.max(1, mount.clientWidth || 160),
-      height = Math.max(1, mount.clientHeight || 114);
-    renderPreviewStill(state, width, height);
+    if (!cubeStudio || !acquirePreview()) return;
+    if (!previewCube.ready) { previewCube.whenReady?.then(() => queueCaseThumbDraw(mount)); return; }
+    renderPreviewStill(state, Math.max(1, mount.clientWidth || 160), Math.max(1, mount.clientHeight || 114));
     blitPreview(state, mount);
+    if (!atRest(state)) return;
+    const copy = document.createElement("canvas");
+    copy.width = state.canvas.width;
+    copy.height = state.canvas.height;
+    copy.getContext("2d").drawImage(state.canvas, 0, 0);
+    previewStills.set(key, copy);
+    if (previewStills.size > STILL_LIMIT) previewStills.delete(previewStills.keys().next().value);
   }
-  async function paintRealisticThumb(mount, entry) {
-    const token = {};
-    mount._caseThumb = { token };
-    mount.innerHTML = CUBE_THROBBER;
-    let cube;
-    try {
-      const setup = C.setup(favouriteAlg(entry).moves);
-      cube = new C.Cube().apply([CUBE_CROSSES[pref.cubeCross].rotation, setup].filter(Boolean).join(" "));
-    } catch {
-      mount._caseThumb = null;
-      mount.textContent = "—";
-      return;
+  // Each card's cube fades in when its turn comes, one card per frame, so opening a large set
+  // never holds up a scroll or a click. The 2D cube under it only shows if that takes a while.
+  const stillQueue = new Set();
+  let stillRaf = 0;
+  function showStill(mount, fade) {
+    const state = mount._caseThumb, flat = state.canvas;
+    state.realistic = true;
+    state.stickers = state.cube.stickers;
+    if (fade) {
+      state.canvas = flat.cloneNode();
+      state.canvas.className = "case-canvas arriving";
     }
-    try {
-      if (!cubeStudio) cubeStudio = await import("./cube-realistic.js");
-      cubeStudio.setFloorShadow(pref.cubeFloorShadow);
-    } catch {
-      previewFailed = true;
-      mount._caseThumb = null;
-      caseThumb2D(mount, entry);
-      return;
-    }
-    if (mount._caseThumb?.token !== token || !mount.isConnected) return;
-    // Let the throbber paint before the synchronous preview build.
-    await nextPaint();
-    if (mount._caseThumb?.token !== token || !mount.isConnected) return;
-    acquirePreview();
-    if (mount._caseThumb?.token !== token || !mount.isConnected) return;
-    mount._caseThumb = {
-      realistic: true,
-      token,
-      cube,
-      stickers: cube.stickers,
-      colors: CUBE_PALETTES[pref.cubePalette].colors,
-      pitch: CUBE_ORBITS.standard.pitch,
-      yaw: CUBE_ORBITS.standard.yaw,
-      drag: null,
-      raf: 0,
-      canvas: null,
-    };
     drawRealisticThumb(mount);
+    if (!fade) return;
+    mount.append(state.canvas);
+    setTimeout(() => { flat.remove(); state.canvas.classList.remove("arriving"); }, reduced ? 0 : 260);
+  }
+  async function runStillQueue() {
+    if (!cubeStudio)
+      try {
+        cubeStudio = await import("./cube-realistic.js");
+        applyCubeSwitches(cubeStudio);
+      } catch {
+        previewFailed = true;
+      }
+    if (!previewFailed) {
+      const cube = acquirePreview();
+      await cube?.whenReady;
+      if (cube !== previewCube) { stillRaf = 0; queueStills(); return; }   // left, or the look changed
+    }
+    const next = () => {
+      const mount = [...stillQueue].find((el) => !el._caseThumb?.drag);
+      if (previewFailed && stillQueue.size) { stillQueue.clear(); repaintThumbs2D(); }
+      if (!mount || previewFailed) { stillRaf = 0; if (stillQueue.size) setTimeout(queueStills, 200); return; }
+      stillQueue.delete(mount);
+      if (mount.isConnected && mount._caseThumb?.setup != null && !mount._caseThumb.realistic) showStill(mount, true);
+      stillRaf = requestAnimationFrame(next);
+    };
+    stillRaf = requestAnimationFrame(next);
+  }
+  function queueStills() {
+    if (stillRaf || !stillQueue.size) return;
+    stillRaf = -1;
+    runStillQueue();
+  }
+  function paintRealisticThumb(mount, entry) {
+    caseThumb2D(mount, entry);
+    const state = mount._caseThumb;
+    if (!state) return;
+    state.setup = C.setup(favouriteAlg(entry).moves);
+    if (previewStills.has(stillKey(state, mount))) { showStill(mount, false); return; }
+    state.canvas.classList.add("waiting");
+    stillQueue.add(mount);
+    queueStills();
   }
   function repaintThumbs2D() {
     trainerThumbs.forEach((mount) => {
@@ -1898,23 +1925,23 @@ ${rankCard(status, true)}
           `<button class="${pref.trainerView === id ? "active" : ""}" data-trainer-view="${id}" aria-pressed="${pref.trainerView === id}">${label}</button>`,
       )
       .join("")}</div>`;
-    return `<div class="lib-summary trainer-summary"><div class="lib-stat"><b>${set.cases.length}</b><span>${set.cases.length === 1 ? "case" : "cases"}</span></div><div class="lib-stat"><b>${set.groups.length}</b><span>${set.groups.length === 1 ? "group" : "groups"}</span></div><div class="lib-stat best" id="trainer-picked"><b>${trainerSelection.size}</b><span>selected</span></div><div class="trainer-tools">${modes}${selectAllButton(set)}</div></div>`;
+    return `<div class="lib-summary trainer-summary"><div class="lib-stat"><b>${set.cases.length}</b><span>${set.cases.length === 1 ? "case" : "cases"}</span></div><div class="lib-stat"><b>${set.groups.length}</b><span>${set.groups.length === 1 ? "group" : "groups"}</span></div><div class="trainer-tools">${modes}${selectAllButton(set)}</div></div>`;
   }
   const allPicked = (set) => Boolean(set?.cases.length) && set.cases.every((entry) => trainerSelection.has(entry.id));
   function selectAllButton(set) {
     const all = allPicked(set);
-    return `<button class="btn btn-quiet tool-btn" id="trainer-select" data-action="${all ? "clear-selection" : "select-all"}"${set?.cases.length ? "" : " disabled"}>${icon("check")}${all ? "Clear selection" : "Select all"}</button>`;
+    return `<button class="btn btn-quiet tool-btn" id="trainer-select" data-action="select-all"${set?.cases.length && !all ? "" : " disabled"}>${icon("check")}Select all</button>`;
   }
   function caseCard(entry) {
     const picked = trainerSelection.has(entry.id);
     return `<article class="case-card${picked ? " picked" : ""}" data-case="${esc(entry.id)}"><label class="case-check"><input type="checkbox" data-case-check="${esc(entry.id)}"${picked ? " checked" : ""} aria-label="Select ${esc(entry.name)}">${checkMark()}</label><button class="case-open" data-case-open="${esc(entry.id)}"><span class="case-name">${esc(entry.name)}</span><span class="case-cube" data-case-thumb="${esc(entry.id)}" data-mode="${pref.trainerView}"></span><span class="case-alg">${esc(favouriteAlg(entry).moves)}</span></button></article>`;
   }
   const checkMark = () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.2 4.2L18.5 8"/></svg>';
-  const addCaseCard = (groupId) =>
-    `<button class="case-add" data-action="new-case" data-group="${esc(groupId)}" aria-label="Add a case">${icon("plus")}<span>Add case</span></button>`;
+  const addCaseButton = (groupId) =>
+    `<button class="icon-btn case-add" data-action="new-case" data-group="${esc(groupId)}" aria-label="Add a case" title="Add a case">${icon("plus")}</button>`;
   function caseGroup(group, cases) {
     const picked = cases.filter((entry) => trainerSelection.has(entry.id)).length;
-    return `<section class="case-group"><div class="case-group-head"><label class="case-check"><input type="checkbox" data-group-check="${esc(group.id)}"${cases.length && picked === cases.length ? " checked" : ""} aria-label="Select every case in ${esc(group.name)}">${checkMark()}</label><h2>${esc(group.name)}</h2><span class="case-group-count">${cases.length}</span></div><div class="case-grid">${cases.map(caseCard).join("")}${addCaseCard(group.id)}</div></section>`;
+    return `<section class="case-group"><div class="case-group-head"><label class="case-check"><input type="checkbox" data-group-check="${esc(group.id)}"${cases.length && picked === cases.length ? " checked" : ""} aria-label="Select every case in ${esc(group.name)}">${checkMark()}</label><h2>${esc(group.name)}</h2><span class="case-group-count">${cases.length}</span>${addCaseButton(group.id)}</div><div class="case-grid">${cases.map(caseCard).join("")}</div></section>`;
   }
   function trainBar() {
     const n = trainerSelection.size;
@@ -1975,7 +2002,6 @@ ${rankCard(status, true)}
     $("strong", bar).textContent = trainerSelection.size;
     bar.hidden = trainerSelection.size < 1;
     const set = activeSet();
-    $("#trainer-picked b")?.replaceChildren(String(trainerSelection.size));
     const toggle = $("#trainer-select");
     if (toggle && set) toggle.outerHTML = selectAllButton(set);
   }
@@ -2124,7 +2150,7 @@ ${rankCard(status, true)}
     const alg = { id: uid(), moves };
     entry.algs.push(alg);
     caseDrawer.algId = alg.id;
-    persist();
+    persist(false, false, setsChanged());
     drawCaseDialog();
   }
   function removeAlgorithm(entry, algId) {
@@ -2132,7 +2158,7 @@ ${rankCard(status, true)}
     entry.algs = entry.algs.filter((alg) => alg.id !== algId);
     if (entry.favoriteId === algId) entry.favoriteId = entry.algs[0].id;
     if (caseDrawer.algId === algId) caseDrawer.algId = entry.favoriteId;
-    persist();
+    persist(false, false, setsChanged());
     drawCaseDialog();
   }
   function manageCase() {
@@ -2151,7 +2177,7 @@ ${rankCard(status, true)}
       if (!name) return;
       entry.name = name;
       if (e.target.elements.group) entry.groupId = e.target.elements.group.value || null;
-      persist();
+      persist(false, false, setsChanged());
       closeDialog();
       render();
     };
@@ -2163,7 +2189,7 @@ ${rankCard(status, true)}
     set.cases = set.cases.filter((c) => c.id !== entry.id);
     trainerSelection.delete(entry.id);
     caseDrawer = null;
-    persist();
+    persist(false, false, setsChanged());
     closeDialog();
     render();
     toast(`Deleted ${entry.name}.`);
@@ -2186,7 +2212,7 @@ ${rankCard(status, true)}
       pref.trainerSet = set.id;
       trainerSelection.clear();
       savePref();
-      persist();
+      persist(false, false, setsChanged());
       closeDialog();
       render();
     };
@@ -2216,7 +2242,7 @@ ${rankCard(status, true)}
         return;
       }
       set.name = name;
-      persist();
+      persist(false, false, setsChanged());
       closeDialog();
       render();
     };
@@ -2237,7 +2263,7 @@ ${rankCard(status, true)}
     pref.trainerSet = algSets()[0]?.id || null;
     trainerSelection.clear();
     savePref();
-    persist();
+    persist(false, false, setsChanged());
     closeDialog();
     render();
     toast(`Deleted ${set.name}.`);
@@ -2251,7 +2277,7 @@ ${rankCard(status, true)}
     state.algSets = [...algSets(), ...restored];
     pref.trainerSet = restored[0].id;
     savePref();
-    persist();
+    persist(false, false, setsChanged());
     closeDialog();
     render();
     toast(`Restored ${restored.map((s) => s.name).join(", ")}.`);
@@ -2272,7 +2298,7 @@ ${rankCard(status, true)}
         return;
       }
       set.groups.push({ id: uid(), name });
-      persist();
+      persist(false, false, setsChanged());
       closeDialog();
       render();
     };
@@ -2307,7 +2333,7 @@ ${rankCard(status, true)}
         return;
       }
       set.cases.push(newCase(name, fields.group?.value || null, [moves]));
-      persist();
+      persist(false, false, setsChanged());
       closeDialog();
       render();
     };
@@ -2410,10 +2436,10 @@ ${rankCard(status, true)}
       done = training?.results.length || 0,
       last = training?.results.at(-1);
     // No cube here on purpose: seeing the case would answer the question.
-    return `<div class="focus-stage timer-card training-stage" data-state="${timer.phase}"><div class="training-head"><span class="training-set">${esc(activeSet()?.name || "Trainer")}</span><span class="training-progress" id="training-progress">${Math.min(done + 1, total)} / ${total}</span><span class="training-meter" aria-hidden="true"><i id="training-meter-fill" style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></span><button class="btn btn-quiet tool-btn" data-action="end-round">End round ${icon("close")}</button></div><div class="focus-main"><div class="focus-time"><div class="focus-scramble-wrap"><p class="focus-scramble" data-copyable>${esc(training?.scramble || "")}</p></div><button class="timer-surface" id="timer-surface" aria-label="Timer. ${pref.pressToStart ? "Press to start, press again to stop." : "Hold space or press and hold here, then release to start."}"><span class="timer-state sr-only" id="timer-state" role="status">READY</span><span class="timer-digits" id="timer-digits">${last ? fmt(last.seconds) : "0.00"}</span></button></div></div><aside class="solve-panel training-panel"><h2>This round</h2><div class="round-list" id="training-list">${trainingRows()}</div></aside></div>`;
+    return `<div class="focus-stage timer-card training-stage" data-state="${timer.phase}"><div class="training-head"><span class="training-set">${esc(activeSet()?.name || "Trainer")}</span><span class="training-progress" id="training-progress">${Math.min(done + 1, total)} / ${total}</span><span class="training-meter" aria-hidden="true"><i id="training-meter-fill" style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></span><button class="btn btn-quiet tool-btn" data-action="end-round">End round ${icon("close")}</button></div><div class="focus-main"><div class="focus-time"><div class="focus-scramble-wrap"><p class="focus-scramble" data-copyable>${esc(training?.scramble || "")}</p></div><button class="timer-surface" id="timer-surface" aria-label="Timer. ${pref.pressToStart ? "Press to start, press again to stop." : "Hold space or press and hold here, then release to start."}"><span class="timer-state sr-only" id="timer-state" role="status">READY</span><span class="timer-digits" id="timer-digits">${last ? fmt(last.seconds) : "0.00"}</span></button>${manualHint()}</div></div><aside class="solve-panel training-panel"><h2>This round</h2><div class="round-list" id="training-list">${trainingRows()}</div></aside></div>`;
   }
   function refreshTrainingAttempt(last) {
-    if (!$(".training-stage")) {
+    if (!$(".training-stage") || virtualTimer()) {
       render();
       return;
     }
@@ -2424,9 +2450,17 @@ ${rankCard(status, true)}
     $("#training-list").innerHTML = trainingRows();
     revealScramble();
   }
-  function finishTrainingAttempt() {
-    const seconds = Math.floor((performance.now() - timer.start) / 10) / 100;
-    cancelAnimationFrame(timer.raf);
+  // measured: seconds typed in or timed by the virtual cube. Left out, the running timer is read.
+  function finishTrainingAttempt(measured) {
+    recordTrainingResult(measured);
+    advanceTraining(training.results.at(-1).seconds);
+  }
+  function recordTrainingResult(measured) {
+    let seconds = measured;
+    if (seconds == null) {
+      seconds = Math.floor((performance.now() - timer.start) / 10) / 100;
+      cancelAnimationFrame(timer.raf);
+    }
     const set = algSets().find((s) => s.id === training.setId),
       entry = set?.cases.find((c) => c.id === training.caseId);
     if (entry) {
@@ -2436,17 +2470,40 @@ ${rankCard(status, true)}
       stats.last = seconds;
       stats.best = stats.best == null ? seconds : Math.min(stats.best, seconds);
       stats.lastDate = new Date().toISOString();
-      persist(true, true);
+      persist(true, true, setsChanged());
     }
     training.results.push({
       caseId: training.caseId,
       name: training.caseName,
       seconds,
     });
+  }
+  function advanceTraining(seconds) {
     setTimerPhase("stopped");
     training.index++;
     if (nextAttempt()) refreshTrainingAttempt(seconds);
     else endRound();
+  }
+  // Virtual categories drill on the cube itself: the case's scramble is put on it and the
+  // clock runs as on the Timer screen. The solved cube stays up for a moment before the next case.
+  function virtualTrainingSession() {
+    return new V.Attempt(training.scramble, CUBE_CROSSES[pref.cubeCross].rotation, true);
+  }
+  function virtualTrainingPage() {
+    const done = training.results.length, total = training.queue.length;
+    return CTCubePlay.page(icon, {
+      name: `${activeSet()?.name || "Trainer"} · ${Math.min(done + 1, total)} / ${total}`,
+      virtual: true,
+      actions: `<button class="btn btn-quiet" data-play="scramble" title="Try this case again (1)" aria-keyshortcuts="1">${icon("reset")}Retry</button><button class="btn btn-quiet tool-btn" data-action="end-round">End round ${icon("close")}</button>`,
+    });
+  }
+  function virtualTrainingCompleted(result) {
+    const round = training;
+    recordTrainingResult(Math.floor(result.rawMs / 10) / 100);
+    const seconds = round.results.at(-1).seconds;
+    setTimeout(() => {
+      if (training === round && round.results.at(-1).seconds === seconds) advanceTraining(seconds);
+    }, 900);
   }
   function endRound() {
     const results = training?.results || [];
@@ -2469,7 +2526,54 @@ ${rankCard(status, true)}
         .join("")}</div><div class="dialog-actions"><button class="btn btn-quiet" data-action="close-dialog">Done</button><button class="btn btn-dark" data-action="train">${icon("reset")}Again</button></div>`,
     );
   }
+  // ---------- Blind ----------
+  // Speffz ships with the app. It is stored like any other scheme so its method can be changed.
+  function seedBlindSchemes() {
+    if (Array.isArray(state.blindSchemes) && state.blindSchemes.length) return false;
+    state.blindSchemes = [structuredClone(CT_BLIND.SPEFFZ)];
+    return true;
+  }
+  // Practice scrambles come from the same random-state queue as the timer, without
+  // taking the timer's current scramble.
+  function drawScramble() {
+    if (scrambleWorker && scrambleQueue.length) {
+      const next = scrambleQueue.shift();
+      scrambleWorker.postMessage({ generate: true });
+      return next;
+    }
+    return C.scramble();
+  }
+  function blindContext() {
+    return {
+      esc, icon, uid, toast, renderIcons,
+      pref: () => pref,
+      savePref: (patch) => { Object.assign(pref, patch); savePref(); },
+      schemes: () => state.blindSchemes || [],
+      saveSchemes: (list) => { state.blindSchemes = list; persist(false, false, schemesChanged()); },
+      scramble: drawScramble,
+      colors: () => CUBE_PALETTES[pref.cubePalette].colors,
+      cross: () => pref.cubeCross,
+      crossRotation: () => CUBE_CROSSES[pref.cubeCross].rotation,
+      scene: (mount, { standard, pick }) => new CubeScene(mount, "R R'", standard ? { ...pref, cubeFinish: "standard" } : null, { fixedOrientation: true, entrance: false, studio: false, pick, slot: "cube-mount" }),
+      confirm: (title, text, onConfirm) => {
+        showDialog(title, `<p>${text}</p><div class="dialog-actions"><button class="btn btn-quiet" data-action="close-dialog">Keep it</button><button class="btn btn-danger" id="blind-confirm">Delete</button></div>`, "delete-dialog");
+        $("#blind-confirm").onclick = () => { closeDialog(); onConfirm(); };
+      },
+    };
+  }
+  let renderedView = null, renderedPlace = null, arrivingTimer = 0, fillToken = 0;
+  function fillScreen(steps, later) {
+    const token = ++fillToken;
+    if (!later) { steps.forEach((step) => step()); return; }
+    const next = () => {
+      if (token !== fillToken) return;   // the screen changed meanwhile
+      steps.shift()();
+      if (steps.length) setTimeout(next);
+    };
+    requestAnimationFrame(() => setTimeout(next));
+  }
   function render(preserveEffects = false) {
+    dropShortSolve();
     cancelSceneRefresh();
     cancelPanelRefresh();
     if (!preserveEffects) cancelAnimationFrame(demoRaf);
@@ -2487,6 +2591,8 @@ ${rankCard(status, true)}
     libraryCtl = null;
     insightsCtl?.destroy();
     insightsCtl = null;
+    blindCtl?.destroy();
+    blindCtl = null;
     if (view !== "insights") insightsSeen = false;
     trainerObserver?.disconnect();
     trainerObserver = null;
@@ -2500,11 +2606,12 @@ ${rankCard(status, true)}
     const virtual = virtualTimer(),
       focused = (view === "timer" && !virtual) || view === "effects",
       inRound = view === "training",
-      immersive = focused || inRound || view === "lighting" || virtual,
+      blind = view === "blind" && !virtual,
+      immersive = focused || inRound || view === "lighting" || virtual || blind,
       scroll = keepPanel ? $("#solve-list")?.scrollTop || 0 : 0;
     if (!keepPanel) panelCount = PANEL_BATCH;
     keepPanel = false;
-    $("#main").innerHTML = virtual ? CTCubePlay.page(icon, { name: active().name, virtual: true, categorySelect: categorySelect() }) : view === "lighting"
+    $("#main").innerHTML = blind ? '<div class="blind-root" id="blind-root"></div>' : virtual && inRound ? virtualTrainingPage() : virtual ? CTCubePlay.page(icon, { name: active().name, virtual: true, categorySelect: categorySelect() }) : view === "lighting"
       ? lightingStudioPage()
       : inRound
       ? trainingPage()
@@ -2513,26 +2620,44 @@ ${rankCard(status, true)}
       : banners() +
         `<div class="page-enter">${view === "overview" ? overview() : view === "trainer" ? trainer() : view === "solves" ? library() : insights()}</div>`;
     document.body.classList.toggle("focus-mode", immersive);
-    document.body.classList.toggle("timer-view", focused || inRound);
+    document.body.classList.toggle("timer-view", focused || (inRound && !virtual));
     document.body.classList.toggle("lighting-mode", view === "lighting");
     document.body.classList.toggle("cube-play-view", virtual);
     document.body.classList.toggle("overview-view", view === "overview");
     document.body.classList.toggle("trainer-view", view === "trainer");
+    document.body.classList.toggle("blind-view", blind);
     renderSidebar();
     renderIcons();
-    Rank.mount($("#main"));
-    if ($("#cube-mount")) {
-      scene = new CubeScene($("#cube-mount"), currentScramble);
-      scene.onChange = updateNotation;
-      if (pref.cubeMode === "net") scene.setMode("net");
-      updateNotation();
+    // Arriving at a screen shows its layout first; the heavy pieces then fill in one at a time.
+    // A repaint of the screen you are already on does everything at once, so nothing blinks.
+    const arriving = renderedView !== view && !focused && !inRound && typeof requestAnimationFrame === "function";
+    const place = `${view}|${pref.active}`;
+    if (renderedPlace !== place) {
+      renderedPlace = place;
+      document.body.classList.add("arriving");
+      clearTimeout(arrivingTimer);
+      arrivingTimer = setTimeout(() => document.body.classList.remove("arriving"), 1100);
     }
+    renderedView = view;
+    fillScreen([
+      mountTrend,
+      () => Rank.mount($("#main")),
+      () => {
+        if (!$("#cube-mount")) return;
+        scene = new CubeScene($("#cube-mount"), currentScramble);
+        scene.onChange = updateNotation;
+        if (pref.cubeMode === "net") scene.setMode("net");
+        updateNotation();
+      },
+      () => { if (view === "insights") bindInsights(); },
+    ], arriving);
     if (view === "lighting" && lightingState && $("#cube-lighting-studio"))
       lightingScene = new CubeScene($("#cube-lighting-studio"), "R R'", lightingState);
     if (virtual) {
-      const category = active(), session = virtualSession(category);
+      const category = active(), session = inRound ? virtualTrainingSession() : virtualSession(category);
       playCtl = CTCubePlay.create($(".cube-play"), {
-      cube: V.cloneCube(session.cube), session, completed: result => saveVirtual(category.id, result),
+      cube: V.cloneCube(session.cube), session, completed: result => inRound ? virtualTrainingCompleted(result) : saveVirtual(category.id, result),
+      scramble: inRound ? () => training.scramble : undefined,
       settings: () => pref.cubePlay,
       orientation: () => CUBE_CROSSES[pref.cubeCross].rotation,
       hideTime: () => pref.hideTimeWhileSolving,
@@ -2545,24 +2670,25 @@ ${rankCard(status, true)}
       release: (slot = "cube-play-mount") => cubeStudio?.discardCube(slot),
     });
     }
+    if (blind) blindCtl = CTBlind.create($("#blind-root"), blindContext());
     attachLiveCamera();
     revealScramble();
     if (view === "effects") $("#demo-effect").value = demoEffect;
-    bindCharts();
     if (focused && view !== "effects") {
       recordProfile();
       bindSolvePanel();
       if ($("#solve-list")) $("#solve-list").scrollTop = scroll;
       bindTimerSurface();
+      if (manualMode()) manualRefresh();
       requestAnimationFrame(() => {
         if (view === "timer" && !$("#dialog").open)
           $("#timer-surface")?.focus({ preventScroll: true });
       });
     } else if (view === "solves") bindLibrary();
-    else if (view === "insights") bindInsights();
     else if (view === "trainer") bindTrainer();
-    else if (inRound) {
+    else if (inRound && !virtual) {
       bindTimerSurface();
+      if (manualMode()) manualRefresh();
       requestAnimationFrame(() => {
         if (view === "training" && !$("#dialog").open)
           $("#timer-surface")?.focus({ preventScroll: true });
@@ -2587,7 +2713,7 @@ ${rankCard(status, true)}
   }
 
   function effectsDemoPage() {
-    return `<div class="focus-stage timer-card effects-demo"><div class="focus-main"><div class="demo-heading"><span class="chip">ANIMATION STUDIO</span><span>Preview only · no solves saved</span><button class="btn btn-quiet" data-action="exit-effects">Back to timer ${icon("arrow")}</button></div><div class="focus-row"><div id="cube-mount" class="focus-cube"></div><div class="focus-time"><div class="focus-scramble-wrap"><p class="focus-scramble" data-copyable>${esc(scramblePending ? "Preparing scramble…" : currentScramble)}</p></div><div class="timer-surface"><span class="timer-digits" id="timer-digits">9.98</span></div><p class="demo-caption">Same stage. Same effects. Try every level.</p></div></div></div><aside class="solve-panel demo-controls"><h2>The reward room</h2><p>From a hundredth shaved off to a barrier you thought was impossible.</p><label class="field">Choose a moment<select id="demo-effect" data-control="demo-effect">${CTEffects.demoGroups().map(g => `<optgroup label="${g.label}">${g.options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</optgroup>`).join("")}<optgroup label="Timer motion"><option value="inspection">Inspection: final seconds</option><option value="entrance">Scramble & cube entrance</option></optgroup></select></label><button class="btn btn-dark" data-action="play-effect">${icon("play")}Play effect</button><div id="demo-rank">${rankCard(CTEffects.demoEvent(demoEffect).status)}</div><p class="chart-note">The card below the controls is the one you'll earn in Overview. Turn Reward animations off in Settings, or ask your device for reduced motion, and everything here stays still.</p></aside></div>`;
+    return `<div class="focus-stage timer-card effects-demo"><div class="focus-main"><div class="demo-heading"><span class="chip">ANIMATION STUDIO</span><span>Preview only · no solves saved</span><button class="btn btn-quiet" data-action="exit-effects">Back to timer ${icon("arrow")}</button></div><div class="focus-row">${scrambleLine(false)}<div class="focus-media"><div id="cube-mount" class="focus-cube"></div></div><div class="focus-time"><div class="timer-surface"><span class="timer-digits" id="timer-digits">9.98</span></div><p class="demo-caption">Same stage. Same effects. Try every level.</p></div></div></div><aside class="solve-panel demo-controls"><h2>The reward room</h2><p>From a hundredth shaved off to a barrier you thought was impossible.</p><label class="field">Choose a moment<select id="demo-effect" data-control="demo-effect">${CTEffects.demoGroups().map(g => `<optgroup label="${g.label}">${g.options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</optgroup>`).join("")}<optgroup label="Timer motion"><option value="inspection">Inspection: final seconds</option><option value="entrance">Scramble & cube entrance</option></optgroup></select></label><button class="btn btn-dark" data-action="play-effect">${icon("play")}Play effect</button><div id="demo-rank">${rankCard(CTEffects.demoEvent(demoEffect).status)}</div><p class="chart-note">The card below the controls is the one you'll earn in Overview. Turn Reward animations off in Settings, or ask your device for reduced motion, and everything here stays still.</p></aside></div>`;
   }
   function playDemoEffect() {
     if (view !== "effects") return;
@@ -2682,6 +2808,7 @@ ${rankCard(status, true)}
     constructor(mount, alg, appearance = null, options = {}) {
       this.mount = mount;
       this.gameplay = options.gameplay || null;
+      this.pick = options.pick || null;
       this.alg = alg;
       this.appearance = appearance || pref;
       this.isStudio = options.studio ?? Boolean(appearance);
@@ -2738,7 +2865,7 @@ ${rankCard(status, true)}
       // Which renderer this cube uses is known now, so the stage is marked
       // before its first paint. Deciding it only after the async renderer
       // resolved is what let the standard cube flash on screen first.
-      this.slot = mount.id || "cube-mount";
+      this.slot = options.slot || mount.id || "cube-mount";
       this.realisticWanted = this.appearance.cubeFinish !== "standard";
       if (this.realisticWanted) this.stage.classList.add("cube-realistic");
       // Spawning is independent of the scramble entrance: with the scramble
@@ -2747,6 +2874,11 @@ ${rankCard(status, true)}
       // with no spawn animation whenever the preference was off.
       this.materializes = !this.gameplay;
       this.world = $(".cube-world", mount);
+      this.fit = 1;
+      if (this.world && !options.gameplay && typeof ResizeObserver === "function") {
+        this.fitObserver = new ResizeObserver(() => this.refit());
+        this.fitObserver.observe(this.stage);
+      }
       this.elements = this.cube.stickers.map((s) => {
         const el = document.createElement("div");
         el.className = "sticker";
@@ -2823,7 +2955,9 @@ ${rankCard(status, true)}
       const rebuild = identity !== this.realisticIdentity || !this.realistic || this.realistic.disposed;
       this.realisticIdentity = identity;
       if (!this.realisticWanted) {
-        if (this.slot === "appearance-cube") cubeStudio?.releaseCube(this.slot);
+        // Only the 3D cube that is really no longer wanted is given up. One parked for the
+        // carousel, or while Blind shows its lettered cube, comes back as it was.
+        if (this.slot === "appearance-cube" || pref.cubeFinish !== "standard") cubeStudio?.releaseCube(this.slot);
         else cubeStudio?.discardCube(this.slot);
         this.realistic = null;
         this.stage.classList.remove("cube-realistic");
@@ -2838,7 +2972,7 @@ ${rankCard(status, true)}
       let phase = "load";
       try {
         const studio = cubeStudio || (cubeStudio = await import("./cube-realistic.js"));
-        studio.setFloorShadow(pref.cubeFloorShadow);
+        applyCubeSwitches(studio);
         phase = "render";
         if (this.disposed || request !== this.appearanceRequest) return;
         const warm = this.slot === "appearance-cube" && studio.isAppearanceWarm(this.appearance.cubeFinish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
@@ -2858,14 +2992,15 @@ ${rankCard(status, true)}
         this.realistic = studio.acquireCube(this.slot, this.stage, () => { if (current()) this.fallbackAppearance(); }, this.appearance.cubeFinish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore, () => { if (current()) this.finishLoad(); });
         // The Appearance carousel parks one cube per model; build the rest in the
         // background so swiping between them only swaps canvases.
-        if (this.slot === "appearance-cube") studio.prewarmAppearance(Object.keys(CUBE_MODELS).filter(model => model !== "standard"), this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
+        if (this.slot === "appearance-cube") studio.prewarmAppearance(neighbourModels(this.appearance.cubeFinish), this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
         this.realistic.setPalette(CUBE_PALETTES[this.appearance.cubePalette].colors);
         if (this.isStudio && this.appearance.values) this.realistic.setTuning(this.appearance.values);
         this.draw();
         this.orbit();
-        // A photographic environment draws its first frame when the photograph
-        // lands, not now; the spawn animation waits for that frame.
-        if (this.appearance.cubeEnvironment === "studio" || this.realistic.scene.environment) this.finishLoad();
+        // A new cube draws its first frame when its shaders and photograph are
+        // in, not now; the spawn animation waits for that frame.
+        if (this.realistic.ready) this.finishLoad();
+        else beginCubeLoading(this.mount);
       } catch (error) {
         if (!this.disposed && request === this.appearanceRequest) {
           console.warn(`CubeTracker 3D ${phase} failed:`, error);
@@ -2917,8 +3052,21 @@ ${rankCard(status, true)}
     orbit() {
       if (this.gameplay && this.projection) this.realistic?.setPlaygroundView({ ...this.projection, pitch: this.pitch, yaw: this.yaw });
       else this.realistic?.orbit(this.pitch, this.yaw, this.zoom);
-      if (this.world)
-        this.world.style.transform = `scale3d(${this.zoom},${this.zoom},${this.zoom}) rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
+      if (this.world) {
+        const z = this.zoom * this.fit;
+        this.world.style.transform = `scale3d(${z},${z},${z}) rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
+      }
+    }
+    // The flat-CSS cube has a fixed pixel size. In a box too small for it (the Overview on a
+    // short window, a phone) shrink it to fit, never to grow. Realistic cubes frame themselves.
+    refit() {
+      if (this.disposed || !this.world) return;
+      const side = Math.min(this.stage.clientWidth, this.stage.clientHeight);
+      if (!side) return;
+      const fit = Math.min(1, side / (CUBE_FIT_SIZE * (Number.parseFloat(getComputedStyle(this.world).zoom) || 1)));
+      if (Math.abs(fit - this.fit) < 0.005) return;
+      this.fit = fit;
+      this.orbit();
     }
     drawNet() {
       const cross = this.fixedTimerOrientation ? "D" : (this.appearance.cubeCross ?? pref.cubeCross),
@@ -2940,7 +3088,7 @@ ${rankCard(status, true)}
       net.innerHTML = Object.entries(coords)
         .map(
           ([face, [col, row]]) =>
-            `<div class="net-face" style="grid-column:${col};grid-row:${row}" title="${face} face">${f[face].map((c) => `<span style="background:${CUBE_PALETTES[this.appearance.cubePalette].colors[c]}"></span>`).join("")}</div>`,
+            `<div class="net-face" style="grid-column:${col};grid-row:${row}" title="${face} face">${f[face].map((c, i) => `<span data-pos="${face}${i}"${this.labels?.[face + i] ? ` data-letter="${esc(this.labels[face + i])}"` : ""}${this.marks?.[face + i] ? ` data-mark="${this.marks[face + i]}"` : ""} style="background:${CUBE_PALETTES[this.appearance.cubePalette].colors[c]}"></span>`).join("")}</div>`,
         )
         .join("");
     }
@@ -2966,6 +3114,44 @@ ${rankCard(status, true)}
         }
       };
       this.crossAnim = requestAnimationFrame(frame);
+    }
+    // Where a sticker element sits, as a position id ("U0".."D8"). Fixed-orientation scenes only.
+    positionOf(target) {
+      const cell = target?.closest?.("[data-pos]");
+      if (cell && this.stage.contains(cell)) return cell.dataset.pos;
+      const index = this.elements?.indexOf(target?.closest?.(".sticker"));
+      if (index == null || index < 0) return null;
+      const s = this.cube.stickers[index],
+        face = Object.keys(C.FACES).find(k => vectorDot(s.n, C.FACES[k].n) === 1),
+        b = C.FACES[face];
+      return face + ((vectorDot(s.p, b.down) + 1) * 3 + vectorDot(s.p, b.right) + 1);
+    }
+    // Paints any state, given as the color (home face letter) at each position, on a solved frame.
+    paintFacelets(colorAt) {
+      if (this.invalid || this.disposed) return;
+      this.cube = new C.Cube();
+      for (const s of this.cube.stickers) s.face = colorAt(s.id);
+      this.moves = [];
+      this.index = 0;
+      const colors = CUBE_PALETTES[this.appearance.cubePalette].colors;
+      this.elements.forEach((el, i) => { el.style.background = colors[this.cube.stickers[i].face]; });
+      this.decorate();
+      this.draw();
+    }
+    // Letters printed on stickers and marks (selected, buffer, repeated) for the Blind screen.
+    setLabels(labels, marks = {}) {
+      this.labels = labels;
+      this.marks = marks;
+      this.decorate();
+    }
+    decorate() {
+      if (this.invalid || !this.elements) return;
+      this.elements.forEach((el) => {
+        const id = this.positionOf(el);
+        if (this.labels?.[id]) el.dataset.letter = this.labels[id]; else delete el.dataset.letter;
+        if (this.marks?.[id]) el.dataset.mark = this.marks[id]; else delete el.dataset.mark;
+      });
+      if (this.mode === "net") this.drawNet();
     }
     setMode(mode) {
       if (this.invalid) return;
@@ -3012,7 +3198,7 @@ ${rankCard(status, true)}
       if (this.gameplay) return; // View controls live in settings; rotations are engine moves.
       this.stage.addEventListener("pointerdown", (e) => {
         if (e.target.closest("button")) return;
-        this.press = { x: e.clientX, y: e.clientY, moved: false };
+        this.press = { x: e.clientX, y: e.clientY, moved: false, target: e.target };
         if (this.mode === "net") return;
         this.stage.setPointerCapture(e.pointerId);
         cancelAnimationFrame(this.inertia);
@@ -3040,11 +3226,16 @@ ${rankCard(status, true)}
         });
       });
       const end = () => {
-        const tap = this.press && !this.press.moved;
+        const tap = this.press && !this.press.moved, pressed = this.press?.target;
         this.press = null;
+        if (tap && this.pick) {
+          // A picking scene (the Blind scheme editor) reports the sticker instead of switching to the net.
+          const id = this.positionOf(pressed);
+          if (id) this.pick(id);
+        }
         this.drag = null;
         this.releaseFocus();
-        if (tap && !this.isStudio) {
+        if (tap && !this.isStudio && !this.pick) {
           this.toggleMode();
           return;
         }
@@ -3189,6 +3380,7 @@ ${rankCard(status, true)}
     destroy() {
       this.disposed = true;
       this.playing = false;
+      this.fitObserver?.disconnect();
       endCubeLoading(this.mount);
       clearTimeout(this.entranceTimer);
       cancelAnimationFrame(this.anim);
@@ -3245,9 +3437,17 @@ ${rankCard(status, true)}
       el.innerHTML = s.moves
         .map(
           (m, i) =>
-            `<button class="${i < s.index ? "done " : ""}${i === s.index - 1 ? "current" : ""}" data-move="${i + 1}" title="${s.reconstructionEvents ? (i < s.reconstructionInspectionCount ? "Inspection rotation" : `${(s.reconstructionEvents[i].atMs / 1000).toFixed(3)}s`) : esc(m)}" aria-label="Show cube after move ${i + 1}: ${esc(m)}">${esc(m)}</button>`,
+            `<button class="${i < s.index ? "done " : ""}${i === s.index - 1 ? "current" : ""}${s.reconstructionEvents && i < s.reconstructionInspectionCount ? " insp" : ""}" data-move="${i + 1}" title="${s.reconstructionEvents ? (i < s.reconstructionInspectionCount ? "Inspection rotation" : `${(s.reconstructionEvents[i].atMs / 1000).toFixed(3)}s`) : esc(m)}" aria-label="Show cube after move ${i + 1}: ${esc(m)}">${esc(m)}</button>`,
         )
         .join("");
+    const count = $("[data-replay-count]", root);
+    if (count) count.textContent = `${s.index} / ${s.moves.length}`;
+    const current = el?.querySelector(".current");
+    if (current && el.parentElement?.classList.contains("replay-scroll")) {
+      const box = el.parentElement, top = current.offsetTop;
+      if (top < box.scrollTop + 8 || top + current.offsetHeight > box.scrollTop + box.clientHeight - 8)
+        box.scrollTo({ top: top - box.clientHeight / 2 + current.offsetHeight / 2, behavior: "smooth" });
+    }
     const play = $('[data-cube="play"]', root);
     if (play) {
       play.innerHTML = icon(s.playing ? "pause" : "play");
@@ -3273,20 +3473,7 @@ ${rankCard(status, true)}
           ),
           s = data[i];
         if (!s) return;
-        const kind = hit.dataset.chart;
-        let v, label;
-        if (kind === "goal") {
-          v = C.subSeries(
-            data.slice(Math.max(0, i + 1 - pref.window), i + 1),
-            pref.window,
-            pref.target,
-          ).at(-1);
-          label =
-            v == null
-              ? `Building ${pref.window}-solve window`
-              : `${v.toFixed(1)}% under ${pref.target}s`;
-        } else
-          label = `${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""} seconds`;
+        const label = `${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""} seconds`;
         const tip = $("#chart-tooltip");
         tip.innerHTML = `Solve #${solves().indexOf(s) + 1} · ${esc(shortDate(s))}<br><strong>${esc(label)}</strong><br>Click to inspect scramble`;
         tip.hidden = false;
@@ -3621,7 +3808,7 @@ ${rankCard(status, true)}
     const solve = findSolveAnywhere(id);
     if (!solve?.video) return;
     delete solve.video;
-    persist(true, true);
+    persist(true, true, putSolve(solve));
     for (const badge of document.querySelectorAll(`[data-solve="${CSS.escape(id)}"] .solve-video-badge`))
       badge.remove();
   }
@@ -3648,7 +3835,7 @@ ${rankCard(status, true)}
           height: session.height,
           fps: session.fps,
         };
-        persist(true, true);
+        persist(true, true, putSolve(solve));
         refreshSolveVideoBadge(id);
         if (drawerId === id) mountSolveVideo(solve);
       } catch (error) {
@@ -3826,7 +4013,7 @@ ${rankCard(status, true)}
         }[phase] || "";
   }
   function beginHold() {
-    if (!["timer", "training"].includes(view) || virtualTimer() || $("#dialog").open) return;
+    if (!["timer", "training"].includes(view) || virtualTimer() || manualMode() || $("#dialog").open) return;
     const drilling = view === "training";
     if (!drilling && scramblePending) {
       toast("Preparing scramble…");
@@ -3844,6 +4031,7 @@ ${rankCard(status, true)}
       return;
     }
     if (!drilling && !cameraReadyForAttempt()) return;
+    dropShortSolve();
     if (["idle", "stopped"].includes(timer.phase)) {
       if (!drilling) recordProfile();
       motion?.clear();
@@ -3960,7 +4148,7 @@ ${rankCard(status, true)}
     if (after) recordCache = { data: solves(), length: solves().length, value: after };
     latestId = s.id;
     setTimerPhase("stopped");
-    persist(true, true);
+    persist(true, true, putSolve(s, active()));
     takeScramble();
     refreshTimerAfterRecord(s);
     effects()?.start("expiry");
@@ -3979,18 +4167,53 @@ ${rankCard(status, true)}
     if (V.isVirtual(active())) return;
     const rawMs = Math.floor((performance.now() - timer.start) / 10) * 10;
     cancelAnimationFrame(timer.raf);
+    if (typeof CTEffects !== "undefined" && rawMs < accidentLimit()) holdShortSolve(rawMs);
+    else commitPhysicalSolve(rawMs, timer.penalty, true);
+  }
+  // A stop this early is nearly always a slipped finger, and one such time would become the
+  // personal best. It is measured against the category, so a real 2-second 2x2 is never asked about.
+  function accidentLimit() {
+    const mean = solves().length >= 5 ? C.stats(solves().slice(-100)).mean : null;
+    return Number.isFinite(mean) && mean > 0 ? Math.min(2500, mean * 350) : 1000;
+  }
+  // Nothing is saved and the scramble is kept until you say so; starting again discards it.
+  function holdShortSolve(rawMs) {
+    timer.pending = { rawMs, penalty: timer.penalty };
+    if (videoCapture.recorder?.state === "recording") videoCapture.recorder.pause();
+    setTimerPhase("stopped");
+    $("#timer-digits").textContent = fmt(rawMs / 1000);
+    $("#timer-result").innerHTML = '<span class="short-solve" role="status">Not saved. Was that a real solve?</span><button class="btn btn-quiet" data-action="drop-short">Discard</button><button class="btn btn-quiet" data-action="keep-short">Keep</button>';
+    effects()?.celebrate({ ...CTEffects.demoEvent("accident"), time: rawMs / 1000 });   // the joke card
+  }
+  function keepShortSolve() {
+    const { rawMs, penalty } = timer.pending;
+    timer.pending = null;
+    commitPhysicalSolve(rawMs, penalty, true);
+  }
+  function dropShortSolve() {
+    if (!timer.pending) return false;
+    timer.pending = null;
+    motion?.clear();
+    discardVideoRecording();
+    if (timer.phase === "stopped") setTimerPhase("idle");
+    if ($("#timer-digits")) $("#timer-digits").textContent = "0.00";
+    if ($("#timer-result")) $("#timer-result").innerHTML = "";
+    return true;
+  }
+  // Saves one physical attempt; timed is false when the time was typed in.
+  function commitPhysicalSolve(rawMs, penalty, timed) {
     const before = recordProfile();
     const s = {
       id: uid(),
       rawMs,
-      penalty: timer.penalty,
+      penalty,
       scramble: currentScramble,
       invalidScramble: scrambleInvalid(),
       source: "physical",
       date: new Date().toISOString(),
       note: "",
     };
-    stopVideoRecording(s);
+    if (timed) stopVideoRecording(s);
     active().solves.push(s);
     const after = before && typeof CTEffects !== "undefined"
       ? CTEffects.appendProfile(before, solves(), s)
@@ -3998,7 +4221,7 @@ ${rankCard(status, true)}
     if (after) recordCache = { data: solves(), length: solves().length, value: after };
     latestId = s.id;
     setTimerPhase("stopped");
-    persist(true, true);
+    persist(true, true, putSolve(s, active()));
     takeScramble();
     refreshTimerAfterRecord(s);
     if (before && typeof CTEffects !== "undefined") {
@@ -4068,11 +4291,16 @@ ${rankCard(status, true)}
   document.addEventListener("keydown", (e) => {
     if ($("#dialog").open || (timer.phase !== "running" && editable(e.target)))
       return;
-    if (virtualTimer()) return;
+    if (virtualTimer()) {
+      if (view === "training" && e.key === "Escape" && !e.repeat && !editable(e.target)) endRound();
+      return;
+    }
+    if (manualMode() && !editable(e.target) && manualKey(e)) return;
     if (e.key === "Escape" && $(".activity-popover:not([hidden])")) {
       closeActivityPopover();
       return;
     }
+    if (e.key === "Escape" && dropShortSolve()) return;
     if (e.key === "Escape" && motion?.showing) {   // a reward card is up: Esc closes it first
       e.preventDefault();
       motion.dismissAnnouncement();
@@ -4214,8 +4442,11 @@ ${rankCard(status, true)}
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
+    // Layouts, charts and cubes follow their own boxes. Only the number of months in Activity
+    // depends on the window, so nothing typed or selected on a page is ever thrown away.
     resizeTimer = setTimeout(() => {
-      if (view !== "timer" && !timerBusy()) render();
+      const panel = $(".activity-panel");
+      if (panel && Number(panel.dataset.months) !== activityMonths()) panel.outerHTML = activity(solves());
     }, 180);
   });
   // The random-move fallback produces a valid scramble text but not a random
@@ -4227,6 +4458,7 @@ ${rankCard(status, true)}
     if (scramblePending || !scrambleInvalid()) return "";
     return `<p class="scramble-warning${className ? ` ${className}` : ""}" role="status">${icon("warning")}<span>Random-state generator unavailable. This scramble is not valid for records and the solve will be saved flagged.</span></p>`;
   }
+  const RESERVE = "cubetracker.scrambles.v1", RESERVE_SIZE = 3, QUEUE_SIZE = 2;
   function takeScramble() {
     if (scrambleWorker) {
       if (scrambleQueue.length) {
@@ -4242,13 +4474,34 @@ ${rankCard(status, true)}
       scrambleSource = "practice";
     }
   }
+  // The random-state generator needs a couple of seconds to start. Each session leaves a few
+  // verified scrambles behind for the next one, which takes them all, so none is used twice.
+  let scrambleReserve = [];
+  function keepReserve(unused = []) {
+    const left = [...scrambleReserve, ...unused].slice(0, RESERVE_SIZE);
+    if (left.length) try { localStorage.setItem(RESERVE, JSON.stringify(left)); } catch {}
+  }
+  // Scrambles still waiting when the page closes were never shown, so they are good for next time.
+  window.addEventListener("pagehide", () => scrambleWorker && keepReserve(scrambleQueue));
+  function takeReserve() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RESERVE) || "[]");
+      localStorage.removeItem(RESERVE);
+      return Array.isArray(saved) ? saved.filter((alg) => { try { return typeof alg === "string" && C.tokens(alg).length > 0; } catch { return false; } }) : [];
+    } catch {
+      return [];
+    }
+  }
   function startScrambler() {
     if (!location.protocol.startsWith("http") || typeof Worker === "undefined")
       return;
     try {
       scrambleWorker = new Worker("assets/scramble-worker.js");
-      currentScramble = "";
-      scramblePending = true;
+      scrambleQueue = takeReserve();
+      scrambleReserve = [];
+      currentScramble = scrambleQueue.shift() || "";
+      scramblePending = !currentScramble;
+      if (currentScramble) scrambleSource = "random-state";
       const fallback = () => {
         scrambleWorker?.terminate();
         scrambleWorker = null;
@@ -4274,17 +4527,25 @@ ${rankCard(status, true)}
           currentScramble = e.data.algorithm;
           scrambleSource = "random-state";
           scramblePending = false;
-          if (!virtualTimer()) render(true);
-          scrambleWorker.postMessage({ generate: true });
-        } else scrambleQueue.push(e.data.algorithm);
+          showScramble();
+        } else if (scrambleQueue.length < QUEUE_SIZE) scrambleQueue.push(e.data.algorithm);
+        else if (scrambleReserve.length < RESERVE_SIZE) {
+          scrambleReserve.push(e.data.algorithm);
+          keepReserve();
+        }
       };
-      scrambleWorker.postMessage({ generate: true });
-      scrambleWorker.postMessage({ generate: true });
+      // One to show, the queue, and the reserve for next time.
+      for (let i = 0; i < 1 + QUEUE_SIZE + RESERVE_SIZE; i++) scrambleWorker.postMessage({ generate: true });
     } catch {
       scrambleWorker = null;
       scramblePending = false;
       currentScramble = C.scramble();
     }
+  }
+  // A scramble that was still being prepared has arrived: put it on whatever is waiting for it.
+  function showScramble() {
+    if (!$("#cube-mount") && !$(".focus-scramble, .scramble-mini")) return;
+    if (!virtualTimer()) render(true);
   }
   function newScramble() {
     if (timerBusy() || scrambleRefreshing) return;
@@ -4309,7 +4570,7 @@ ${rankCard(status, true)}
     s.penalty = value;
     recordCache = null;
     motion?.clear();
-    if (!demo) persist();
+    if (!demo) persist(false, false, putSolve(s, active()));
     const inDrawer = drawerId;
     const inAverage = averageDrawer;
     keepPanel = true;
@@ -4327,7 +4588,7 @@ ${rankCard(status, true)}
     const [s] = cat.solves.splice(idx, 1);
     scheduleVideoDeletion(s.id);
     if (wasLatest) latestId = null;
-    if (!demo) persist(false, true);
+    if (!demo) persist(false, true, dropSolve(s.id, cat));
     closeDialog();
     keepPanel = true;
     if (view === "timer" && $(".timer-card")) {
@@ -4342,7 +4603,7 @@ ${rankCard(status, true)}
         cancelVideoDeletion(s.id);
         cat.solves.splice(Math.min(idx, cat.solves.length), 0, s);
         if (wasLatest) latestId = s.id;
-        if (!demo) persist(false, true);
+        if (!demo) persist(false, true, putSolve(s, cat, Math.min(idx, cat.solves.length - 1)));
         keepPanel = true;
         if (view === "timer" && $(".timer-card")) {
           const restored = solves().find((item) => item.id === latestId);
@@ -4375,13 +4636,26 @@ ${rankCard(status, true)}
   // idle warm-up below has somewhere to put it.
   let cubeStudio = null;
   let cubeWarming = 0;
-  // Load and pre-build everything about every cube model that needs no WebGL
-  // context — the renderer module, shared textures, environment photograph and
-  // the procedural geometry — while the browser is idle. Without this the first
-  // spawn pays for the module fetch and texture CPU while it is trying to
-  // animate, and each swipe of the Appearance carousel pays for a model's
-  // geometry. Runs for every model, not only the selected one, and waits out a
-  // timer attempt rather than competing with it.
+  // Whether this build carries emblems at all is decided in marks.js, the switch for a release.
+  const LOGOS_AVAILABLE = typeof CT_MARKS !== "undefined" && CT_MARKS.available;
+  // Settings every cube on screen shares, parked ones included.
+  function applyCubeSwitches(studio) {
+    studio.setFloorShadow(pref.cubeFloorShadow);
+    studio.setLogos(LOGOS_AVAILABLE && pref.cubeLogos);
+  }
+  // The models one step away in the Appearance carousel: the only ones worth building early.
+  function neighbourModels(model) {
+    const models = Object.keys(CUBE_MODELS), at = models.indexOf(model);
+    return [models[(at + 1) % models.length], models[(at + models.length - 1) % models.length]].filter((m) => m !== "standard" && m !== model);
+  }
+  // Prepare the chosen cube while the browser is idle: the renderer module, its textures, the
+  // environment photograph and the geometry. Without this the first cube pays for all of it
+  // while it is trying to animate. It waits out a timer attempt rather than competing with it.
+  function warmOverview() {
+    const status = recordProfile()?.sub;
+    Rank.warm?.(Rank.frame(status?.tier || 0), Boolean(status?.rusty));
+    solves().forEach(solveDay);
+  }
   function warmCubeStudio() {
     if (cubeWarming) return;
     const run = () => {
@@ -4392,9 +4666,9 @@ ${rankCard(status, true)}
       }
       (cubeStudio ? Promise.resolve(cubeStudio) : import("./cube-realistic.js")).then(studio => {
         cubeStudio = studio;
-        studio.setFloorShadow(pref.cubeFloorShadow);
-        if (pref.cubeFinish !== "standard") studio.warmCube(pref.cubeFinish, pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear);
-        return studio.warmAll(pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear, pref.cubeFinish);
+        applyCubeSwitches(studio);
+        warmOverview();
+        if (pref.cubeFinish !== "standard") return studio.warmModel(pref.cubeFinish, pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear);
       }).catch(() => {});
     };
     if (typeof requestIdleCallback === "function") cubeWarming = requestIdleCallback(run, { timeout: 1500 });
@@ -4661,7 +4935,7 @@ ${rankCard(status, true)}
         };
         active().solves.push(s);
         latestId = s.id;
-        persist();
+        persist(false, false, putSolve(s, active()));
         takeScramble();
         closeDialog(true);
         render();
@@ -4671,6 +4945,23 @@ ${rankCard(status, true)}
         $("#form-error").textContent = err.message;
       }
     };
+  }
+  // The dialog for a virtual solve: cube and playback on the left; time, scramble and
+  // the replay list on the right. The list has a fixed height and scrolls without a
+  // visible bar, since a solve can be hundreds of moves.
+  // Every solve reads the same way, whatever it was recorded with: the cube on the left; time,
+  // date, penalty, scramble (or replay) and note down the right.
+  function solveDetailBody(s, { reconstruction, playback, videoPane }) {
+    const replay = reconstruction && V.isVirtual(active()),
+      timed = reconstruction ? reconstruction.moves.length - reconstruction.inspectionCount : 0,
+      copy = (action, label) => `<button class="icon-btn copy-inline" data-action="${action}" aria-label="${label}">${icon("copy")}</button>`,
+      moves = '<div id="scramble-notation" class="scramble-tokens"></div>',
+      speed = `<output class="replay-count" data-replay-count></output><label class="case-speed"><span>Speed</span><input type="range" min="20" max="240" step="10" value="${300 - pref.trainerSpeed}" data-control="trainer-speed" aria-label="Move speed"></label>`,
+      block = (title, body, extra = "") => `<section class="detail-block"><h3 class="group-label">${title}${extra}</h3>${body}</section>`,
+      facts = reconstruction ? `<span class="replay-facts">${timed.toLocaleString()} moves${s.rawMs > 0 ? ` · ${(timed / (s.rawMs / 1000)).toFixed(2)} tps` : ""}</span>` : "";
+    return `<div class="detail-grid${videoPane ? " has-video" : ""}"><div class="detail-visuals">${videoPane}<div class="detail-cube"><div id="drawer-cube"></div>${playback}${replay ? speed : ""}</div></div><div class="detail-side"><div class="detail-head"><div class="detail-time">${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""}</div><div class="detail-actions">${resultControls(s)}</div><div class="detail-meta"><span>${esc(longDate(s))}</span><span>${esc(active().name)}</span></div>${s.invalidScramble ? `<p class="scramble-warning detail-warning" role="status">${icon("warning")}<span>This scramble is not valid for records. The solve is flagged.</span></p>` : ""}</div>${reconstruction
+      ? block("Scramble", `<p class="detail-scramble" data-copyable>${esc(s.scramble)}</p>`) + block("Reconstruction", replay ? `<div class="replay-scroll">${moves}</div>` : moves, facts + copy("copy-reconstruction", "Copy reconstruction"))
+      : block("Scramble", moves, copy("copy", "Copy scramble"))}<label class="field">Note<textarea class="detail-note" id="solve-note" maxlength="2000" rows="2" placeholder="Add a note"></textarea></label></div></div>`;
   }
   function openSolve(id) {
     if (timerBusy()) return;
@@ -4685,10 +4976,11 @@ ${rankCard(status, true)}
       videoPane = hasVideo
         ? `<div class="solve-video-frame" style="--video-aspect:${videoWidth} / ${videoHeight}"><video id="solve-video" autoplay loop muted playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback noplaybackrate" tabindex="0" aria-label="Solve recording. Click to pause or play, hold to play at half speed."></video><span class="solve-video-hint">Click to pause · hold for 0.5×</span><span class="solve-video-status">Paused</span></div>`
         : "";
+    const playback = `<div class="playback"><button class="icon-btn" data-cube="first" aria-label="${reconstruction ? "Show starting scramble" : "Show solved cube"}">${icon("first")}</button><button class="icon-btn" data-cube="prev" aria-label="Previous move">${icon("left")}</button><button class="icon-btn play-btn" data-cube="play" aria-label="${reconstruction ? "Play reconstruction" : "Play scramble"}">${icon("play")}</button><button class="icon-btn" data-cube="next" aria-label="Next move">${icon("chevron")}</button><button class="icon-btn" data-cube="last" aria-label="${reconstruction ? "Show solved cube" : "Show full scramble"}">${icon("last")}</button></div>`;
     showDialog(
       `Solve #${i + 1}`,
-      `<div class="detail-grid${hasVideo ? " has-video" : ""}"><div class="detail-visuals">${videoPane}<div class="detail-cube"><div id="drawer-cube"></div><div class="playback"><button class="icon-btn" data-cube="first" aria-label="${reconstruction ? "Show starting scramble" : "Show solved cube"}">${icon("first")}</button><button class="icon-btn" data-cube="prev" aria-label="Previous move">${icon("left")}</button><button class="icon-btn play-btn" data-cube="play" aria-label="${reconstruction ? "Play reconstruction" : "Play scramble"}">${icon("play")}</button><button class="icon-btn" data-cube="next" aria-label="Next move">${icon("chevron")}</button><button class="icon-btn" data-cube="last" aria-label="${reconstruction ? "Show solved cube" : "Show full scramble"}">${icon("last")}</button></div></div></div><div class="detail-side"><div class="detail-time">${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""}</div><div class="detail-meta"><span>${esc(longDate(s))}</span><span>${esc(active().name)}</span></div>${s.invalidScramble ? `<p class="scramble-warning detail-warning" role="status">${icon("warning")}<span>This scramble is not valid for records. The solve is flagged.</span></p>` : ""}<div class="detail-actions">${resultControls(s)}</div>${reconstruction ? `<div class="reconstruction-setup"><h3 class="group-label">Scramble</h3><p data-copyable>${esc(s.scramble)}</p><h3 class="group-label">Reconstruction</h3></div>` : ""}<div class="scramble-line" data-copyable><button class="icon-btn copy-inline" data-action="${reconstruction ? "copy-reconstruction" : "copy"}" aria-label="${reconstruction ? "Copy reconstruction" : "Copy scramble"}">${icon("copy")}</button><div id="scramble-notation" class="scramble-tokens"></div></div><label class="field">Note<textarea class="detail-note" id="solve-note" maxlength="2000" rows="3" placeholder="Add a note"></textarea></label></div></div>`,
-      `solve-detail${hasVideo ? " solve-detail-video" : ""}`,
+      solveDetailBody(s, { reconstruction, playback, videoPane }),
+      `solve-detail${reconstruction && V.isVirtual(active()) ? " virtual-solve" : ""}${hasVideo ? " solve-detail-video" : ""}`,
     );
     drawerId = id;
     $("#solve-note").value = s.note || "";
@@ -4705,7 +4997,7 @@ ${rankCard(status, true)}
     if (hasVideo) mountSolveVideo(s);
     $("#solve-note").addEventListener("change", (e) => {
       s.note = e.target.value;
-      if (!demo) persist();
+      if (!demo) persist(false, false, putSolve(s));
     });
   }
   function openAverage(n, selectedId) {
@@ -4734,7 +5026,7 @@ ${rankCard(status, true)}
   function openMean() {
     if (timerBusy()) return;
     const data = pref.timerMeanRange === "all" ? solves() : solves().slice(-Number(pref.timerMeanRange)), stats = C.stats(data);
-    showDialog("Timer mean", `<p class="mean-explanation">Choose which solves contribute to the mean in the timer panel. Personal records and mean milestones always use the full category.</p><label class="field">Solve range<select data-control="timer-mean">${["all", 10000, 5000, 1000, 500, 100, 50, 12, 5].map(n => `<option value="${n}" ${String(n) === String(pref.timerMeanRange) ? "selected" : ""}>${n === "all" ? "Global · all solves" : `Last ${n.toLocaleString()} solves`}</option>`).join("")}</select></label><div class="mean-preview"><strong>${fmt(stats.mean)}<small>s</small></strong><span>${stats.valid.toLocaleString()} completed · ${stats.dnf} DNF excluded</span></div><p class="chart-note">Uses the available solves when the category is smaller than the selected range. +2 penalties count toward the mean.</p><div class="dialog-actions"><button class="btn btn-dark" data-action="close-dialog">Done</button></div>`, "mean-dialog");
+    showDialog("Timer mean", `<p class="mean-explanation">Choose which solves contribute to the mean in the timer panel. Personal records and mean milestones always use the full category.</p><label class="field">Solve range<select data-control="timer-mean">${["all", 10000, 5000, 1000, 500, 100, 50, 12, 5].map(n => `<option value="${n}" ${String(n) === String(pref.timerMeanRange) ? "selected" : ""}>${n === "all" ? "Global · all solves" : `Last ${n.toLocaleString()} solves`}</option>`).join("")}</select></label><div class="mean-preview"><strong>${fmt(stats.mean)}<small>s</small></strong><span>${stats.valid.toLocaleString()} completed · ${stats.dnf} DNF excluded</span></div>`, "mean-dialog");
   }
   // Shared building blocks for settings-style dialogs. The checkbox stays a real
   // <input data-control>, so the existing change handlers keep working; CSS draws it
@@ -4770,6 +5062,7 @@ ${rankCard(status, true)}
         ["press-start", pref.pressToStart, "Start on a single press", "Skip the 350 ms hold: one press starts, the next stops."],
         ["mouse-click-start", pref.mouseClickStart, "Allow mouse clicks to start", "Off means only keyboard and touch can start an attempt."],
         ["hide-time", pref.hideTimeWhileSolving, "Hide time while solving", "Show dots instead of the running time. The result appears when you stop."],
+        ["manual-input", pref.manualInput, "Manual time input", "Type the time instead of timing it, for a stackmat or another timer. Physical categories only."],
       ],
       cube = [
         ["scramble-animation", pref.scrambleAnimation, "Scramble animation", "Show the cube solved, then turn through the scramble."],
@@ -4783,7 +5076,7 @@ ${rankCard(status, true)}
     // added to any group without redesigning the dialog.
     showDialog(
       "Settings",
-      `<div class="settings-scroll scroll-fade">${settingsGroup("Timer", rows(timer))}${settingsGroup("Cube", rows(cube))}${settingsGroup("Video", video)}${settingsGroup("Workspace", workspace)}</div><div class="dialog-actions"><button class="btn btn-dark" data-action="close-dialog">Done</button></div>`,
+      `<div class="settings-scroll scroll-fade">${settingsGroup("Timer", rows(timer))}${settingsGroup("Cube", rows(cube))}${settingsGroup("Video", video)}${settingsGroup("Workspace", workspace)}</div>`,
       "settings-dialog",
     );
     refreshCameraSettingsUI();
@@ -4861,7 +5154,7 @@ ${rankCard(status, true)}
     // setting under a small preview.
     showDialog(
       "Appearance",
-      `<div class="appearance-layout"><div class="appearance-scroll"><div class="appearance-section"><h3 class="group-label">Display mode</h3><div class="mode-options">${modes.map(([value, label]) => `<button class="mode-choice ${pref.theme === value ? "active" : ""}" data-theme-choice="${value}"><span class="mode-preview mode-preview-${value}"><i></i><i></i><i></i></span><strong>${label}</strong></button>`).join("")}</div></div><div class="appearance-section"><h3 class="group-label">Color theme<span class="group-value" data-accent-name>${accents.find(([value]) => value === pref.accent)[1]}</span></h3><div class="accent-options">${accents.map(([value, label]) => `<button class="accent-choice ${pref.accent === value ? "active" : ""}" data-accent-choice="${value}" aria-label="${label}" title="${label}"><i class="accent-swatch"></i>${icon("check")}</button>`).join("")}</div></div></div><div class="appearance-divider" aria-hidden="true"></div><div class="appearance-cube-pane"><div class="cube-pane-head"><h3 class="group-label">Cube</h3><button class="btn btn-quiet cube-studio-launch" data-action="lighting-studio">${icon("expand")}Lighting studio</button></div><div class="cube-workspace"><div class="cube-preview-column"><div class="cube-carousel" role="region" aria-roledescription="carousel" aria-label="Cube models" data-model="${pref.cubeFinish}"><div class="cube-carousel-frame"><div class="cube-carousel-track"><div id="appearance-cube"></div><div class="cube-carousel-caption"><strong id="cube-model-name">${model.label}</strong></div></div><button class="cube-nav cube-nav-prev" data-cube-step="-1" aria-label="Previous cube">${icon("left")}</button><button class="cube-nav cube-nav-next" data-cube-step="1" aria-label="Next cube">${icon("chevron")}</button></div><div class="cube-carousel-dots" aria-hidden="true">${Object.keys(CUBE_MODELS).map(value => `<i data-cube-dot="${value}"${value === pref.cubeFinish ? ` class="on"` : ""}></i>`).join("")}</div></div>${crossSetting}</div><div class="cube-controls"><div class="cube-setting cube-color-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("cube", pref.cubePalette)}</div><div class="cube-setting cube-core-setting"><h3 class="group-label">Core</h3><div class="cube-core-row">${coreChoices("cube", pref.cubeCore)}${toggleRow("cube-floor-shadow", pref.cubeFloorShadow, "Floor shadow", "", "cube-floor-shadow-toggle")}</div></div><div class="cube-setting cube-wear-setting">${toggleRow("cube-wear", pref.cubeWear, "Surface wear", "Scratches and handling marks")}</div><div class="cube-settings-row">${cubeSelect("cube-quality", "Graphics quality", CUBE_QUALITY, pref.cubeQuality)}${cubeSelect("cube-environment", "Environment", CUBE_ENVIRONMENTS, pref.cubeEnvironment)}</div></div></div></div></div><div class="dialog-actions"><p id="cube-finish-status" class="cube-finish-status" role="status"></p><button class="btn btn-dark" data-action="close-dialog">Done</button></div>`,
+      `<div class="appearance-layout"><div class="appearance-scroll"><div class="appearance-section"><h3 class="group-label">Display mode</h3><div class="mode-options">${modes.map(([value, label]) => `<button class="mode-choice ${pref.theme === value ? "active" : ""}" data-theme-choice="${value}"><span class="mode-preview mode-preview-${value}"><i></i><i></i><i></i></span><strong>${label}</strong></button>`).join("")}</div></div><div class="appearance-section"><h3 class="group-label">Color theme<span class="group-value" data-accent-name>${accents.find(([value]) => value === pref.accent)[1]}</span></h3><div class="accent-options">${accents.map(([value, label]) => `<button class="accent-choice ${pref.accent === value ? "active" : ""}" data-accent-choice="${value}" aria-label="${label}" title="${label}"><i class="accent-swatch"></i>${icon("check")}</button>`).join("")}</div></div></div><div class="appearance-divider" aria-hidden="true"></div><div class="appearance-cube-pane"><div class="cube-pane-head"><h3 class="group-label">Cube</h3><button class="btn btn-quiet cube-studio-launch" data-action="lighting-studio">${icon("expand")}Lighting studio</button></div><div class="cube-workspace"><div class="cube-preview-column"><div class="cube-carousel" role="region" aria-roledescription="carousel" aria-label="Cube models" data-model="${pref.cubeFinish}"><div class="cube-carousel-frame"><div class="cube-carousel-track"><div id="appearance-cube"></div><div class="cube-carousel-caption"><strong id="cube-model-name">${model.label}</strong></div></div><button class="cube-nav cube-nav-prev" data-cube-step="-1" aria-label="Previous cube">${icon("left")}</button><button class="cube-nav cube-nav-next" data-cube-step="1" aria-label="Next cube">${icon("chevron")}</button></div><div class="cube-carousel-dots" aria-hidden="true">${Object.keys(CUBE_MODELS).map(value => `<i data-cube-dot="${value}"${value === pref.cubeFinish ? ` class="on"` : ""}></i>`).join("")}</div></div>${crossSetting}</div><div class="cube-controls"><div class="cube-setting cube-color-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("cube", pref.cubePalette)}</div><div class="cube-setting cube-core-setting"><h3 class="group-label">Core</h3><div class="cube-core-row">${coreChoices("cube", pref.cubeCore)}${toggleRow("cube-floor-shadow", pref.cubeFloorShadow, "Floor shadow", "", "cube-floor-shadow-toggle")}</div></div><div class="cube-setting cube-wear-setting">${toggleRow("cube-wear", pref.cubeWear, "Surface wear")}${LOGOS_AVAILABLE ? toggleRow("cube-logos", pref.cubeLogos, "Cube logos") : ""}</div><div class="cube-settings-row">${cubeSelect("cube-quality", "Graphics quality", CUBE_QUALITY, pref.cubeQuality)}${cubeSelect("cube-environment", "Environment", CUBE_ENVIRONMENTS, pref.cubeEnvironment)}</div></div></div></div></div><p id="cube-finish-status" class="cube-finish-status" role="status"></p>`,
       "appearance-dialog",
     );
     loadAppearanceCube();
@@ -4883,7 +5176,7 @@ ${rankCard(status, true)}
       closeDialog(true);
       lightingState = null;
       navigate("lighting");
-      loadingPaint = new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 700)));
+      loadingPaint = new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
     }
     try {
       const studioModule = cubeStudio ? Promise.resolve(cubeStudio) : import("./cube-realistic.js");
@@ -5016,6 +5309,7 @@ ${rankCard(status, true)}
     if (crossFrom && crossFrom !== pref.cubeCross) appearanceScene?.animateCross(crossFrom, pref.cubeCross);
     else appearanceScene?.setAppearance();
     trainerThumbs.forEach(el => { if (el.firstElementChild) paintThumb(el); });
+    blindCtl?.appearanceChanged(Boolean(crossFrom && crossFrom !== pref.cubeCross));
     warmCubeStudio();
   }
   // Navigation always responds immediately. Coalesce rapid presses before
@@ -5048,9 +5342,10 @@ ${rankCard(status, true)}
       openCategory();
       return;
     }
+    const shown = view === "solves" ? libraryItems().length : c.solves.length;
     showDialog(
       "Category",
-      `<form id="manage-form"><label class="field">Category name<input name="name" value="${esc(c.name)}" maxlength="80" required></label><p class="spacer file-status">${c.solves.length.toLocaleString()} solves<br>CSV: <code>${esc(c.file || "Assigned when saved to a folder")}</code></p><p>Renaming keeps the existing filename.</p><div class="error-text" id="form-error"></div><div class="dialog-actions"><button type="button" class="icon-btn danger-btn" data-action="delete-category" aria-label="Delete category" title="Delete category">${icon("trash")}</button><span class="dialog-spacer"></span><button type="button" class="btn btn-quiet" data-action="export">${icon("download")}Export CSV</button><button type="submit" class="btn btn-dark">Save name</button></div></form>`,
+      `<form id="manage-form"><label class="field">Category name<input name="name" value="${esc(c.name)}" maxlength="80" required></label><p class="spacer file-status">${c.solves.length.toLocaleString()} solves<br>CSV: <code>${esc(c.file || "Assigned when saved to a folder")}</code></p><p>Renaming keeps the existing filename.</p><div class="error-text" id="form-error"></div><div class="dialog-actions"><button type="button" class="icon-btn danger-btn" data-action="delete-category" aria-label="Delete category" title="Delete category">${icon("trash")}</button><span class="dialog-spacer"></span><button type="button" class="btn btn-quiet" data-action="export">${icon("download")}${shown < c.solves.length ? `Export ${shown.toLocaleString()} shown` : "Export CSV"}</button><button type="submit" class="btn btn-dark">Save name</button></div></form>`,
     );
     $("#manage-form").onsubmit = (e) => {
       e.preventDefault();
@@ -5117,14 +5412,13 @@ ${rankCard(status, true)}
   function storage() {
     const recorded = state.categories.flatMap((category) => category.solves).filter((solve) => solve.video),
       videoBytes = recorded.reduce((sum, solve) => sum + (Number(solve.video?.size) || 0), 0),
-      videoSize = videoBytes >= 1024 * 1024 * 1024
-        ? `${(videoBytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
-        : videoBytes >= 1024 * 1024
-          ? `${(videoBytes / (1024 * 1024)).toFixed(1)} MB`
-          : `${Math.round(videoBytes / 1024)} KB`;
+      size = videoBytes >= 2 ** 30 ? `${(videoBytes / 2 ** 30).toFixed(1)} GB` : videoBytes >= 2 ** 20 ? `${(videoBytes / 2 ** 20).toFixed(1)} MB` : `${Math.round(videoBytes / 1024)} KB`,
+      row = (name, detail) => `<div><strong>${name}</strong><br>${detail}</div>`;
     showDialog(
       "Storage",
-      `<p>${server ? "Your workspace is connected to the local saver. Every solve and penalty change updates the category’s CSV beside CTU.html. A previous copy is kept in the backups folder." : "This HTML is saving a recovery copy in your browser. For automatic CSV files beside the HTML, open Start CubeTracker.cmd. You can also connect the HTML folder below in a supported browser."}</p><div class="file-list">${state.categories.map((c) => `<div><strong>${esc(c.name)}</strong><br>${esc(c.file || "No folder file yet")} · ${c.solves.length} solves</div>`).join("") || "<div>No categories yet.</div>"}${recorded.length ? `<div><strong>Video recordings</strong><br>${recorded.length.toLocaleString()} clips · ${videoSize} · ${server ? "videos folder" : "browser video storage"}</div>` : ""}</div>${!server ? '<p class="chart-note">A standalone HTML page needs you to choose a folder before it can write CSV files. Video recordings remain in this browser’s dedicated storage. Reconnect after reopening the page.</p>' : ""}<div class="dialog-actions">${!server ? '<button class="btn btn-dark" data-action="connect-folder">Connect a folder</button>' : ""}${writeError ? '<button class="btn btn-dark" data-action="retry-save">Retry save</button>' : ""}<button class="btn btn-quiet" data-action="export">Export current CSV</button></div>`,
+      `${server
+        ? `<p>Every change is saved right away. Your data lives in</p><p class="data-path" data-copyable><code>${esc(dataLocation?.path || "the CubeTracker folder")}</code></p>${dataLocation?.synced ? `<p class="data-hint">${icon("warning")}<span>${esc(dataLocation.synced)} copies this folder to the cloud after every solve and can lock a file mid-save. Close CubeTracker and open <strong>Move data folder.cmd</strong> to keep it on this computer only.</span></p>` : ""}`
+        : "<p>Solves are kept in this browser. For automatic CSV files beside the HTML, open Start CubeTracker.cmd, or connect a folder below in a supported browser.</p>"}<div class="file-list">${state.categories.map((c) => row(esc(c.name), `${esc(c.file || "No folder file yet")} · ${c.solves.length.toLocaleString()} solves`)).join("") || "<div>No categories yet.</div>"}${recorded.length ? row("Video recordings", `${recorded.length.toLocaleString()} clips · ${size} · ${server ? "videos folder" : "browser video storage"}`) : ""}</div>${!server ? '<p class="chart-note">Video recordings stay in this browser’s own storage. Reconnect the folder after reopening the page.</p>' : ""}<div class="dialog-actions">${!server ? '<button class="btn btn-dark" data-action="connect-folder">Connect a folder</button>' : ""}${writeError ? '<button class="btn btn-dark" data-action="retry-save">Retry save</button>' : ""}<button class="btn btn-quiet" data-action="export">Export current CSV</button></div>`,
     );
   }
   // Every rank as its normal card, lowest first, so the progression reads top to bottom. Rusty variants are left out on purpose.
@@ -5140,10 +5434,18 @@ ${rankCard(status, true)}
     $(".ranks-scroll .is-here")?.scrollIntoView({ block: "center" });
   }
   function help() {
+    const keys = [["Space", "Hold, then release to start"], ["Any key", "Stop"], ["Enter", "Start at once"], ["Esc", "Cancel the attempt"], ["N", "Next scramble"], ["T", "Timer"], ["/", "Search the library"], ["?", "This guide"]],
+      tips = [
+        ["Inspection", "Turn it on in Settings. +2 at 15 seconds, DNF at 17."],
+        ["Cube", "Drag to turn it. Click it to unfold it into a flat net."],
+        ["Averages", "The fastest and slowest 5% are dropped. +2 counts; a DNF stays in."],
+        ["Titles", "Your best 500 solves in a row set your rank. It rusts when you slow down and shines again when you are back."],
+        ["Files", "Start CubeTracker.cmd saves every solve to a CSV by itself. Storage shows where."],
+      ];
     showDialog(
       "Guide & shortcuts",
-      `<div class="guide-studio"><div><strong>See what progress feels like</strong><p>Try every reward, earned frame, and inspection cue on the timer stage.</p></div><button class="btn btn-dark" data-action="effects-demo">${icon("play")}Animation studio</button></div><p><strong>Your sub-time title.</strong> Starts after 500 attempts and uses their arithmetic mean, including +2. A DNF makes that window DNF. Your best consecutive 500 across the entire category earns your title, including imported history, independently of the overview range. Special titles: sub 60, 45, 30, 25, 20, 15, 10, 8, 7, 6 and 5 seconds.</p><p><strong>Progress & rust.</strong> The category's global mean sets ordinary intervals: below 20s → 0.5s; below 30s → 1s; below 2min → 5s; below 10min → 20s. Beyond that, a 1–2–5 scale grows with your mean. A title gets rusty when the current 500 exceeds its threshold by more than one interval from that threshold's band. Return within that margin to shake off the rust; your earned title remains.</p>` +
-      `<p><strong>Import.</strong> Import a CubeDesk-style CSV with <code>Index,Time,Scramble,Date</code>. Create your own categories; each gets a separate CSV.</p><p><strong>Timing.</strong> The timer is the home screen. Without inspection, hold space for 350ms, release when the digits light up, then press any key to stop. Settings can swap the hold for a single press. On touch screens, press and hold the timer. Turn inspection on in Settings: a normal press then starts inspection immediately, and you hold and release for 350ms to start the solve. At 15 seconds the result gets +2; at 17 the attempt is saved as a DNF on its own and the timer is ready for the next one.</p><p><strong>Video.</strong> Enable solve recording in Settings, then choose the camera, resolution and frame rate. The camera stays ready so hold-mode and inspection recordings begin immediately; single-press recording begins when that press is released. A camera badge marks recorded solves. Their player loops without controls and pauses or resumes when clicked.</p><p><strong>Solves.</strong> The list on the right holds every solve, newest first. Click one for its scramble, reconstruction and note, or use the button on the row to delete it. Move the pointer to the left edge for categories and the rest of the app.</p><p><strong>Cube.</strong> Drag to rotate. Click the cube to switch between the 3D view and the flat net. Open a solve to step through its moves or play the sequence. Start white-up, green-front.</p><p><strong>Scramble source.</strong> In local server mode, a background worker generates random cube states and solves them backward into verified scrambles. In standalone HTML mode, the timer uses 20 random moves and labels them accordingly. Random-move scrambles are not valid for records: the timer warns while they are in use and every solve made with one is saved with a flag, shown on its row, in the solve library, and in its details. Neither mode is an official competition scramble source.</p><p><strong>Files.</strong> Open <code>Start CubeTracker.cmd</code> for automatic CSV saving beside the HTML. Opening the HTML directly uses browser storage; connect a folder or export to keep CSVs.</p><div class="help-grid"><span>Open timer</span><kbd>T</kbd><span>Next scramble (timer)</span><kbd>N</kbd><span>Hold, then release to start</span><kbd>Space</kbd><span>Instant start (timer focused)</span><kbd>Enter</kbd><span>Cancel an active attempt</span><kbd>Esc</kbd><span>This guide</span><kbd>?</kbd></div><p class="chart-note">Rolling averages retain DNFs. +2 counts toward time. Sub-target percentages count every attempt.</p>`,
+      `<div class="help-keys">${keys.map(([key, what]) => `<div><kbd>${key}</kbd><span>${what}</span></div>`).join("")}</div><dl class="help-tips">${tips.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join("")}</dl>${linkTile("effects-demo", "play", "Animation studio", "Try every reward, rank and inspection cue")}`,
+      "help-dialog",
     );
   }
   function loadDemo() {
@@ -5317,17 +5619,11 @@ ${rankCard(status, true)}
     if (b.dataset.trend) {
       pref.trend = b.dataset.trend;
       savePref();
-      const body = $("#trend-body");
-      if (!body) {
-        render();
-        return;
-      }
       $$("[data-trend]").forEach((x) =>
         x.classList.toggle("active", x.dataset.trend === pref.trend),
       );
-      const a = rangeSolves();
-      body.innerHTML = `<div class="legend"><span><i></i>${pref.trend}</span><span><i class="single"></i>Individual solves</span></div>${chart(a)}`;
-      bindCharts(body);
+      if ($("#trend-name")) $("#trend-name").textContent = pref.trend;
+      mountTrend();
       return;
     }
     if (b.dataset.cubeStep) {
@@ -5378,6 +5674,7 @@ ${rankCard(status, true)}
       savePref();
       $$('[data-studio-cross]').forEach(el => el.setAttribute("aria-pressed", String(el.dataset.studioCross === pref.cubeCross)));
       lightingScene?.animateCross(previousCross, lightingState.cubeCross);
+      blindCtl?.appearanceChanged(previousCross !== pref.cubeCross);
       return;
     }
     if (b.dataset.themeChoice) {
@@ -5428,7 +5725,7 @@ ${rankCard(status, true)}
         const algId = b.dataset.algPick || b.dataset.algStar;
         if (b.dataset.algStar) {
           entry.favoriteId = algId;
-          persist();
+          persist(false, false, setsChanged());
         }
         caseDrawer.algId = algId;
         drawCaseDialog();
@@ -5471,6 +5768,12 @@ ${rankCard(status, true)}
         break;
       case "new-scramble":
         newScramble();
+        break;
+      case "keep-short":
+        keepShortSolve();
+        break;
+      case "drop-short":
+        dropShortSolve();
         break;
       case "copy":
         copyScramble();
@@ -5683,6 +5986,12 @@ ${rankCard(status, true)}
         }
         return;
       }
+      case "cube-logos":
+        pref.cubeLogos = e.target.checked;
+        savePref();
+        cubeStudio?.setLogos(pref.cubeLogos);
+        if (view === "trainer") trainerThumbs.forEach(paintThumb);
+        return;
       case "cube-floor-shadow":
         pref.cubeFloorShadow = e.target.checked;
         savePref();
@@ -5769,10 +6078,10 @@ ${rankCard(status, true)}
         const v = +e.target.value;
         if (!Number.isFinite(v) || v <= 0 || v > 3600) {
           toast("Choose a target above 0 and up to 3,600 seconds.", true);
-          e.target.value = pref.target;
+          e.target.value = targetTime();
           return;
         }
-        pref.target = v;
+        pref.targets[active().id] = v;
         break;
       }
       case "window": {
@@ -5817,6 +6126,10 @@ ${rankCard(status, true)}
       case "hide-time":
         pref.hideTimeWhileSolving = e.target.checked;
         break;
+      case "manual-input":
+        pref.manualInput = e.target.checked;
+        manualClear();
+        break;
     }
     savePref();
     render();
@@ -5849,49 +6162,61 @@ ${rankCard(status, true)}
       return;
     }
   });
+  // The page came from the local server, so that server has the library. Slow or busy is not
+  // the same as missing: keep asking, and say so, instead of opening an empty app. Only a
+  // server without the endpoint (a plain static host) means browser storage.
+  async function loadLibrary(onWait) {
+    const slow = setTimeout(() => onWait("Still opening your solves…"), 4000);
+    try {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const res = await fetch("/api/library", { signal: AbortSignal.timeout?.(60000) });
+          if (res.status === 404) return null;
+          const data = await res.json();
+          if (res.ok && data.version === 1 && Array.isArray(data.categories)) return data;
+          onWait(data.error || "Your solves could not be read. Trying again…");
+        } catch {
+          onWait("CubeTracker’s local server is not answering. Trying again…");
+        }
+        await new Promise((resolve) => setTimeout(resolve, Math.min(5000, 400 * 2 ** attempt)));
+      }
+    } finally {
+      clearTimeout(slow);
+    }
+  }
   async function init() {
     renderIcons();
-    $("#main").innerHTML = `<div class="loading" role="status">${CUBE_THROBBER}Loading…</div>`;
-    const loadingPaint = new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 800)));
+    $("#main").innerHTML = `<div class="loading" role="status">${CUBE_THROBBER}<span id="loading-text"></span></div>`;
+    startScrambler();
     let cached;
     try {
       cached = JSON.parse(localStorage.getItem(STORE) || "null");
       if (cached?.categories) state = cached;
     } catch {}
     if (location.protocol.startsWith("http")) {
-      try {
-        const res = await fetch("/api/library", {
-          signal: AbortSignal.timeout(2500),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.version === 1 && Array.isArray(data.categories)) {
-            server = true;
-            if (cached?.dirty) {
-              if (cached.revision === data.revision) {
-                state = cached;
-                persist();
-              } else {
-                recovery = cached;
-                try {
-                  localStorage.setItem(
-                    STORE + ".recovery",
-                    JSON.stringify(cached),
-                  );
-                } catch {}
-                state = data;
-              }
-            } else if (
-              cached?.categories?.length &&
-              !data.categories.length &&
-              data.revision === 0
-            ) {
-              recovery = cached;
-              state = data;
-            } else state = data;
+      const data = await loadLibrary((text) => { const el = $("#loading-text"); if (el) el.textContent = text; });
+      if (data) {
+        server = true;
+        serverPatches = Boolean(data.capabilities?.patch);
+        dataLocation = data.location || null;
+        delete data.capabilities;
+        delete data.location;
+        // Solves that only this browser has (an old session opened without its server).
+        const known = new Set([...data.categories, ...(data.archivedCategories || [])].flatMap((c) => c.solves.map((s) => s.id)));
+        const strays = (cached?.categories || []).some((c) => c.solves?.some((s) => !known.has(s.id)));
+        if (cached?.dirty && cached.revision === data.revision) {
+          state = cached;
+          persist();
+        } else {
+          if (cached?.dirty || strays) {
+            recovery = cached;
+            try {
+              localStorage.setItem(STORE + ".recovery", JSON.stringify(cached));
+            } catch {}
           }
+          state = data;
         }
-      } catch {}
+      }
     }
     if (!recovery)
       try {
@@ -5903,7 +6228,7 @@ ${rankCard(status, true)}
       pref.active = state.categories[0]?.id || null;
     const initial = location.hash.slice(1);
     if (
-      ["overview", "timer", "trainer", "solves", "insights", "effects"].includes(
+      ["overview", "timer", "trainer", "blind", "solves", "insights", "effects"].includes(
         initial,
       )
     )
@@ -5915,10 +6240,9 @@ ${rankCard(status, true)}
       history.replaceState(null, "", "#timer");
     }
     if (!pref.active) pref.active = state.categories[0]?.id || null;
-    if (seedAlgSets() || migratedCategories) persist();
+    const seeded = [seedAlgSets(), seedBlindSchemes()].some(Boolean);
+    if (seeded || migratedCategories) persist();
     savePref();
-    startScrambler();
-    await loadingPaint;
     render();
     warmCubeStudio();
     globalThis.navigator?.mediaDevices?.addEventListener?.("devicechange", () => {

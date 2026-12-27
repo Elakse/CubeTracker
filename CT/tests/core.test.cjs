@@ -158,3 +158,14 @@ test("WCA-style trimmed averages retain DNFs and +2; goals use all attempts", ()
   assert.equal(C.format(59.999), "1:00.00");
   assert.equal(C.format(60.12), "1:00.12");
 });
+
+test("typed digits read like a stackmat display", () => {
+  assert.equal(C.typedTime("5"), "0.05");
+  assert.equal(C.typedTime("1234"), "12.34");
+  assert.equal(C.typedTime("100"), "1.00");
+  assert.equal(C.typedTime("10234"), "1:02.34");
+  assert.equal(C.typedTime("123456"), "12:34.56");
+  assert.equal(C.typedTime("14.5"), "14.5");
+  assert.equal(C.parseTime(C.typedTime("10234")).rawMs, 62340);
+  assert.throws(() => C.parseTime(C.typedTime("17777")), /Invalid seconds/);
+});

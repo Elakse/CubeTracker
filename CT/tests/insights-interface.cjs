@@ -12,7 +12,7 @@ const { open, makeSolves } = require('./browser-helper.cjs');
     await page.waitForTimeout(1500);
 
     // 1. the five sections, no boxes inside boxes, no pills
-    assert.deepEqual(await page.locator('.ins-card h2').allInnerTexts(), ['Consistency', 'Distribution', 'Personal best over time', 'Solves by weekday', 'Best averages']);
+    assert.deepEqual(await page.locator('.ins-card h2').allInnerTexts(), ['Consistency', 'Distribution', 'Best in this range', 'Solves by weekday', 'Best averages']);
     assert.equal(await page.locator('.ins-card .ins-card').count(), 0);
     assert.equal(await page.locator('.chip, .insight-facts').count(), 0);
 
@@ -80,7 +80,7 @@ const { open, makeSolves } = require('./browser-helper.cjs');
     await page.waitForTimeout(500);
 
     // 10. a small category and the range selector
-    assert.equal(await page.locator('select[data-control="category"]').count(), 0, 'no category dropdown on Insights');
+    assert.equal(await page.locator('.page-title select[data-control="category"]').count(), 1, 'the category sits beside the title');
     await page.evaluate(() => document.querySelector('[data-category="b"]').click());
     await page.waitForTimeout(900);
     assert.equal(await page.locator('.ins-card').count(), 5);
