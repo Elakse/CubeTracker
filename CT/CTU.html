@@ -8,10 +8,10 @@
       name="description"
       content="Local speedcubing timer, solve library, and statistics."
     />
-    <title>CubeTracker</title>
+    <title>QBo</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%232c5546'/%3E%3Cpath d='m20 8 11 6v12l-11 6-11-6V14zm0 12 11-6M20 20 9 14m11 6v12' fill='none' stroke='%23e2ee98' stroke-width='2'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-140 -140 354 354'%3E%3Crect x='-140' y='-140' width='354' height='354' rx='83' fill='%23f6ab2b'/%3E%3Cmask id='g' maskUnits='userSpaceOnUse' x='-140' y='-140' width='354' height='354'%3E%3Crect x='-140' y='-140' width='354' height='354' fill='%23fff'/%3E%3Crect x='-122' y='-122' width='244' height='244' rx='42'/%3E%3C/mask%3E%3Cpath mask='url(%23g)' fill='%2315100a' d='M96 37C118 25.5 143 15.6 155.2 19.2C159.1 20.4 163.3 22.9 165 26.8C169.2 36.2 175.5 133.8 173.6 146.4C172.5 153.5 169.6 159.2 164.4 164.4C159.2 169.6 153.5 172.5 146.4 173.6C133.8 175.5 36.2 169.2 26.8 165C22.9 163.3 20.4 159.1 19.2 155.2C15.6 143 25.5 118 37 96Z'/%3E%3Crect x='-100' y='-100' width='200' height='200' rx='20' fill='%2315100a'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="assets/style.css" />
     <link rel="stylesheet" href="assets/rank-cards.css" />
@@ -27,6 +27,8 @@
     <script defer src="assets/marks.js"></script>
     <script defer src="assets/timer-effects.js"></script>
     <script defer src="assets/rank-cards.js"></script>
+    <script defer src="assets/reward-stage.js"></script>
+    <script defer src="assets/reward-ranks.js"></script>
     <script defer src="assets/reward-fx.js"></script>
     <script defer src="assets/trainer.js"></script>
     <script defer src="assets/blind-core.js"></script>
@@ -40,12 +42,13 @@
     <script defer src="assets/app.js"></script>
   </head>
   <body>
+    <script src="assets/intro.js"></script>
+    <script>QBoIntro.play();</script>
     <div class="app-layout">
       <div id="sidebar-hotzone" class="sidebar-hotzone" aria-hidden="true"></div>
       <aside class="sidebar" id="sidebar">
-        <a class="brand" href="#overview" aria-label="CubeTracker home"
-          ><span class="brandmark" data-icon="cube"></span
-          ><span>cubetracker<span class="brand-dot">.</span></span></a
+        <a class="brand" href="#overview" aria-label="QBo home"
+          ><svg class="qbo-mark" aria-hidden="true" fill="currentColor" viewBox="-100 -100 274 274"><path d="M112 28.3C126 21.9 146 16 155.2 19.2C159.1 20.4 163.3 22.9 165 26.8C169.2 36.2 175.5 133.8 173.6 146.4C172.5 153.5 169.6 159.2 164.4 164.4C159.2 169.6 153.5 172.5 146.4 173.6C133.8 175.5 36.2 169.2 26.8 165C22.9 163.3 20.4 159.1 19.2 155.2C16 146 21.9 126 28.3 112H84A28 28 0 0 0 112 84Z"/><rect x="-100" y="-100" width="200" height="200" rx="16"/></svg><span>Bo</span></a
         >
         <nav class="main-nav" aria-label="Main navigation">
           <button data-view="overview" class="nav-item active">

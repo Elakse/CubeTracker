@@ -34,4 +34,4 @@ Anything larger (page titles, big numbers, the timer) is set where it is used, u
 
 - `font-size: var(--fs-body)`, never `font-size: 11px`.
 - Numbers that line up in columns use `font-family: var(--mono)` and `font-variant-numeric: tabular-nums`.
-- Canvas text (`reward-fx.js`) names the family directly (`Inter`), because canvas cannot read CSS variables.
+- Canvas text (`reward-fx.js`, `reward-stage.js`) reads the family from the element's computed style, because canvas cannot read CSS variables.

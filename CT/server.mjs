@@ -30,9 +30,10 @@ const root = path.dirname(fileURLToPath(import.meta.url)),
   // 7 adds the shared virtual category/timing schema used by page and saver;
   // 8 adds the optional reconstruction `orientation` the saver must validate;
   // 9 adds the Blind screen's files and its saved lettering schemes;
-  // 10 adds the emblem manifest and the lighting-file worker).
+  // 10 adds the emblem manifest and the lighting-file worker;
+  // 11 adds the rank pictures in /assets/ranks and the GPU stage of the rewards).
   // `patch` is PATCH /api/library, which saves a change without the whole library.
-  capabilities = { video: 1, environments: 10, surfaces: 2, environmentTuning: 2, patch: 1 },
+  capabilities = { video: 1, environments: 11, surfaces: 2, environmentTuning: 2, patch: 1 },
   // OneDrive re-uploads the library after every save, so the page suggests moving it.
   location = { path: data, synced: /[\\/]OneDrive/i.test(data) },
   store = createStore(data, { exportCSV: CT.exportCSV });
@@ -546,6 +547,8 @@ const server = http.createServer(async (req, res) => {
     // serves the folder directly. One segment under /assets/wear, no dot and no
     // separator in the name, so there is nothing for a traversal to climb with.
     const isWearMap = /^\/assets\/wear\/[A-Za-z0-9_-]+\.png$/.test(requested);
+    // Rank pictures: same rule, one folder, one extension.
+    const isRankPicture = /^\/assets\/ranks\/[a-z-]+\.webp$/.test(requested);
     if (
       ![
         "/CTU.html",
@@ -554,6 +557,9 @@ const server = http.createServer(async (req, res) => {
         "/assets/timer-effects.js",
         "/assets/rank-cards.js",
         "/assets/reward-fx.js",
+        "/assets/reward-stage.js",
+        "/assets/intro.js",
+        "/assets/reward-ranks.js",
         "/assets/rank-cards.css",
         "/assets/popover.js",
         "/assets/cube-play.js",
@@ -588,7 +594,7 @@ const server = http.createServer(async (req, res) => {
          "/assets/vendor/rgbe-loader.js",
          "/assets/vendor/inter.woff2",
          "/assets/vendor/jetbrains-mono.woff2",
-      ].includes(requested) && !isInspectionCue && !isEnvironmentMap && !isWearMap && !MARKS.files().includes(requested.replace("/assets/", ""))
+      ].includes(requested) && !isInspectionCue && !isEnvironmentMap && !isWearMap && !isRankPicture && !MARKS.files().includes(requested.replace("/assets/", ""))
     ) {
       send(res, 404, { error: "Not found." });
       return;
@@ -615,6 +621,7 @@ const server = http.createServer(async (req, res) => {
        ".mp3": "audio/mpeg",
        ".png": "image/png",
        ".jpg": "image/jpeg",
+       ".webp": "image/webp",
        ".hdr": "application/octet-stream",
     }[extension];
     res.writeHead(200, { ...headers, "Content-Type": contentType });
@@ -626,7 +633,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.listen(port, "127.0.0.1", () =>
   console.log(
-    `CubeTracker is ready at http://127.0.0.1:${port}\nCSV files are saved in ${data}\nClose this process to stop the server.`,
+    `QBo is ready at http://127.0.0.1:${port}\nCSV files are saved in ${data}\nClose this process to stop the server.`,
   ),
 );
 // Changes left over from the last run go into the CSVs once the page has loaded.
@@ -636,7 +643,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
 server.on("error", (e) => {
   console.error(
     e.code === "EADDRINUSE"
-      ? `Port ${port} is already in use. CubeTracker may already be running.`
+      ? `Port ${port} is already in use. QBo may already be running.`
       : e,
   );
   process.exitCode = 1;

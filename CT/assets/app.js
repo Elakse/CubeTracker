@@ -6,7 +6,7 @@
     C = CT,
     V = CTVirtual;
   // Rank-card materials are decoration: without them (or without WebGL) the cards fall back to plain CSS.
-  const Rank = typeof CTRank !== "undefined" ? CTRank : { layers: () => "", frame: level => level, mount() {}, unmount() {} };
+  const Rank = typeof CTRank !== "undefined" ? CTRank : { layers: () => "", mount() {}, unmount() {} };
   const paths = {
     cube: "m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9",
     grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
@@ -1023,14 +1023,13 @@ ${rankCard(status, true)}
 <div class="ov-stats">${stat(`${fmt(ao5)}${Number.isFinite(ao5) ? "<i>s</i>" : ""}`, "Global ao5 PB", "All solves · trimmed average", " best")}${stat(`${fmt(s.mean)}${Number.isFinite(s.mean) ? "<i>s</i>" : ""}`, "Mean", `${s.valid.toLocaleString()} completed · ${s.dnf} DNF`)}${stat(s.count.toLocaleString(), "Total solves", `${days} day${days === 1 ? "" : "s"}`)}</div></div>`;
   }
   // The Overview card and the studio's preview. Materials come from rank-cards.css / rank-cards.js;
-  // tier 0 (not ranked yet) shows a socket whose ring of 500 ticks fills as you solve.
+  // tier 0 (not ranked yet) shows a mould that takes one pellet of clay per solve, up to 500 (--p is how full it is).
   function rankCard(status, link = false) {
     const s = status ? { ...status } : { count: solves().length, ready: false, best: Infinity, tier: 0 };
     const building = !s.ready, title = s.threshold ? `${s.rusty ? "Rusty sub" : "Sub"} ${CTEffects.timeLabel(s.threshold)}` : "Building your title";
     const value = building ? `${Math.min(s.count, 500)}<span class="unit">/ 500</span>` : `${fmt(s.best)}${Number.isFinite(s.best) ? '<span class="unit">s</span>' : ""}`;
-    const foot = building ? `${500 - Math.min(s.count, 500)} solves to your first title` : `Current 500 · ${fmt(s.current)}${s.rusty ? " · Shake off the rust" : s.threshold ? " · This category" : ""}`;
-    const frame = Rank.frame(s.tier);
-    return `<div class="metric rank-card${s.rusty ? " is-rusty" : ""}${link ? " is-link" : ""}"${link ? ' role="button" tabindex="0" aria-label="Show all ranks"' : ""} data-tier="${frame}" style="--p:${building ? Math.min(s.count, 500) / 500 : 1}">${Rank.layers(frame)}<div class="metric-label"><span>${s.rusty ? "A little oxidation" : "Best 500 · lifetime"}</span>${icon("trophy")}</div><div class="rank-title">${title}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`;
+    const foot = building ? `${500 - Math.min(s.count, 500)} ${s.count === 499 ? "solve" : "solves"} to your first title` : `Current 500 · ${fmt(s.current)}${s.rusty ? " · Shake off the rust" : s.threshold ? " · This category" : ""}`;
+    return `<div class="metric rank-card${s.rusty ? " is-rusty" : ""}${link ? " is-link" : ""}"${link ? ' role="button" tabindex="0" aria-label="Show all ranks"' : ""} data-tier="${s.tier}" style="--p:${building ? Math.min(s.count, 500) / 500 : 1}">${Rank.layers()}<div class="metric-label">${s.rusty ? "A little oxidation" : "Best 500 · lifetime"}</div><div class="rank-title">${title}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`;
   }
   // The Overview chart, drawn at the exact size of its box so text and dots keep their shape.
   function trendChart(data, w, h) {
@@ -2713,7 +2712,7 @@ ${rankCard(status, true)}
   }
 
   function effectsDemoPage() {
-    return `<div class="focus-stage timer-card effects-demo"><div class="focus-main"><div class="demo-heading"><span class="chip">ANIMATION STUDIO</span><span>Preview only · no solves saved</span><button class="btn btn-quiet" data-action="exit-effects">Back to timer ${icon("arrow")}</button></div><div class="focus-row">${scrambleLine(false)}<div class="focus-media"><div id="cube-mount" class="focus-cube"></div></div><div class="focus-time"><div class="timer-surface"><span class="timer-digits" id="timer-digits">9.98</span></div><p class="demo-caption">Same stage. Same effects. Try every level.</p></div></div></div><aside class="solve-panel demo-controls"><h2>The reward room</h2><p>From a hundredth shaved off to a barrier you thought was impossible.</p><label class="field">Choose a moment<select id="demo-effect" data-control="demo-effect">${CTEffects.demoGroups().map(g => `<optgroup label="${g.label}">${g.options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</optgroup>`).join("")}<optgroup label="Timer motion"><option value="inspection">Inspection: final seconds</option><option value="entrance">Scramble & cube entrance</option></optgroup></select></label><button class="btn btn-dark" data-action="play-effect">${icon("play")}Play effect</button><div id="demo-rank">${rankCard(CTEffects.demoEvent(demoEffect).status)}</div><p class="chart-note">The card below the controls is the one you'll earn in Overview. Turn Reward animations off in Settings, or ask your device for reduced motion, and everything here stays still.</p></aside></div>`;
+    return `<div class="focus-stage timer-card effects-demo"><div class="focus-main"><div class="demo-heading"><span class="chip">ANIMATION STUDIO</span><span>Preview only · no solves saved</span><button class="btn btn-quiet" data-action="exit-effects">Back to timer ${icon("arrow")}</button></div><div class="focus-row">${scrambleLine(false)}<div class="focus-media"><div id="cube-mount" class="focus-cube"></div></div><div class="focus-time"><div class="timer-surface"><span class="timer-digits" id="timer-digits">9.98</span></div><p class="demo-caption">Same stage. Same effects. Try every level.</p></div></div></div><aside class="solve-panel demo-controls"><h2>The reward room</h2><p>From a hundredth shaved off to a barrier you thought was impossible.</p><label class="field">Choose a moment<select id="demo-effect" data-control="demo-effect">${CTEffects.demoGroups().map(g => `<optgroup label="${g.label}">${g.options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</optgroup>`).join("")}<optgroup label="Timer motion"><option value="inspection">Inspection: final seconds</option><option value="entrance">Scramble & cube entrance</option><option value="startup">Startup</option></optgroup></select></label><button class="btn btn-dark" data-action="play-effect">${icon("play")}Play effect</button><div id="demo-rank">${rankCard(CTEffects.demoEvent(demoEffect).status)}</div><p class="chart-note">The card below the controls is the one you'll earn in Overview. Turn Reward animations off in Settings, or ask your device for reduced motion, and everything here stays still.</p></aside></div>`;
   }
   function playDemoEffect() {
     if (view !== "effects") return;
@@ -2724,6 +2723,7 @@ ${rankCard(status, true)}
     $("#demo-rank").innerHTML = rankCard(event.status);
     Rank.mount($("#demo-rank"));
     $("#timer-digits").textContent = fmt(event.time);
+    if (demoEffect === "startup") { motion?.clear(); QBoIntro.play({ again: true }); return; }
     if (demoEffect === "entrance") {
       motion?.clear();
       scene?.destroy(); scene = new CubeScene($("#cube-mount"), currentScramble);
@@ -3003,7 +3003,7 @@ ${rankCard(status, true)}
         else beginCubeLoading(this.mount);
       } catch (error) {
         if (!this.disposed && request === this.appearanceRequest) {
-          console.warn(`CubeTracker 3D ${phase} failed:`, error);
+          console.warn(`QBo 3D ${phase} failed:`, error);
           this.fallbackAppearance(phase);
         }
       }
@@ -3021,7 +3021,7 @@ ${rankCard(status, true)}
       this.finishLoad();
       const status = $("#cube-finish-status");
       if (status) status.textContent = reason === "load"
-        ? "The cube could not load. Reload the app; if this continues, restart CubeTracker."
+        ? "The cube could not load. Reload the app; if this continues, restart QBo."
         : "Realistic rendering is unavailable on this device. Showing the standard preview.";
     }
     draw(spec = null, fraction = 0, crossOverride = null, specAlreadyOriented = false) {
@@ -3778,7 +3778,7 @@ ${rankCard(status, true)}
       if (!response.ok)
         throw new Error(
           response.status === 405
-            ? "The local saver is still running an older CubeTracker version. Close and reopen CubeTracker, then record the solve again."
+            ? "The local saver is still running an older QBo version. Close and reopen QBo, then record the solve again."
             : result.error || "Could not save the video.",
         );
       return result;
@@ -4652,8 +4652,7 @@ ${rankCard(status, true)}
   // environment photograph and the geometry. Without this the first cube pays for all of it
   // while it is trying to animate. It waits out a timer attempt rather than competing with it.
   function warmOverview() {
-    const status = recordProfile()?.sub;
-    Rank.warm?.(Rank.frame(status?.tier || 0), Boolean(status?.rusty));
+    recordProfile();
     solves().forEach(solveDay);
   }
   function warmCubeStudio() {
@@ -5417,7 +5416,7 @@ ${rankCard(status, true)}
     showDialog(
       "Storage",
       `${server
-        ? `<p>Every change is saved right away. Your data lives in</p><p class="data-path" data-copyable><code>${esc(dataLocation?.path || "the CubeTracker folder")}</code></p>${dataLocation?.synced ? `<p class="data-hint">${icon("warning")}<span>${esc(dataLocation.synced)} copies this folder to the cloud after every solve and can lock a file mid-save. Close CubeTracker and open <strong>Move data folder.cmd</strong> to keep it on this computer only.</span></p>` : ""}`
+        ? `<p>Every change is saved right away. Your data lives in</p><p class="data-path" data-copyable><code>${esc(dataLocation?.path || "the app’s folder")}</code></p>${dataLocation?.synced ? `<p class="data-hint">${icon("warning")}<span>${esc(dataLocation.synced)} copies this folder to the cloud after every solve and can lock a file mid-save. Close QBo and open <strong>Move data folder.cmd</strong> to keep it on this computer only.</span></p>` : ""}`
         : "<p>Solves are kept in this browser. For automatic CSV files beside the HTML, open Start CubeTracker.cmd, or connect a folder below in a supported browser.</p>"}<div class="file-list">${state.categories.map((c) => row(esc(c.name), `${esc(c.file || "No folder file yet")} · ${c.solves.length.toLocaleString()} solves`)).join("") || "<div>No categories yet.</div>"}${recorded.length ? row("Video recordings", `${recorded.length.toLocaleString()} clips · ${size} · ${server ? "videos folder" : "browser video storage"}`) : ""}</div>${!server ? '<p class="chart-note">Video recordings stay in this browser’s own storage. Reconnect the folder after reopening the page.</p>' : ""}<div class="dialog-actions">${!server ? '<button class="btn btn-dark" data-action="connect-folder">Connect a folder</button>' : ""}${writeError ? '<button class="btn btn-dark" data-action="retry-save">Retry save</button>' : ""}<button class="btn btn-quiet" data-action="export">Export current CSV</button></div>`,
     );
   }
@@ -5426,8 +5425,8 @@ ${rankCard(status, true)}
   function ranks() {
     const level = recordProfile()?.sub?.tier || 0;
     const steps = CTEffects.SPECIAL.map((n, i) => {
-      const frame = Rank.frame(i + 1), here = i + 1 === level;
-      return `<div class="metric rank-card${here ? " is-here" : ""}" data-tier="${frame}"${here ? ' aria-current="true"' : ""} style="--p:1">${Rank.layers(frame)}${here ? `<span class="rank-here">${icon("trophy")}</span>` : ""}<div class="rank-title">Sub ${CTEffects.timeLabel(n)}</div></div>`;
+      const here = i + 1 === level;
+      return `<div class="metric rank-card${here ? " is-here" : ""}" data-tier="${i + 1}"${here ? ' aria-current="true"' : ""} >${Rank.layers()}<div class="rank-title">Sub <b>${CTEffects.timeLabel(n)}</b></div></div>`;
     }).join("");
     showDialog("Ranks", `<div class="ranks-scroll">${steps}</div>`, "ranks-dialog");
     Rank.mount($("#dialog"));
@@ -6176,7 +6175,7 @@ ${rankCard(status, true)}
           if (res.ok && data.version === 1 && Array.isArray(data.categories)) return data;
           onWait(data.error || "Your solves could not be read. Trying again…");
         } catch {
-          onWait("CubeTracker’s local server is not answering. Trying again…");
+          onWait("QBo’s local server is not answering. Trying again…");
         }
         await new Promise((resolve) => setTimeout(resolve, Math.min(5000, 400 * 2 ** attempt)));
       }

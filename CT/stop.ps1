@@ -7,6 +7,6 @@ foreach ($cubeListener in $cubeListeners) {
         # Recent solves are filed into the library and the CSVs before the process ends.
         try { Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:4173/api/flush' -TimeoutSec 30 | Out-Null } catch {}
         Stop-Process -Id $cubeProcess.ProcessId
-        Write-Output 'CubeTracker has stopped. Your files are safe.'
+        Write-Output 'QBo has stopped. Your files are safe.'
     }
 }

@@ -49,7 +49,6 @@ const server = http.createServer(async (req,res) => {
     await page.clock.install();
     const centered = e => e.evaluate(el => { const r = el.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2) < innerWidth * .35 && r.top >= 0 && r.bottom <= innerHeight; });
     const effects = require('../assets/timer-effects.js');
-    require('../assets/rank-cards.js'); const frameOf = level => globalThis.CTRank.frame(level);   // the card design each level wears
     const expectCard = { 'single': 'modal', 'average': 'modal', 'stack': 'modal', 'barrier-down': 'visible', 'barrier-up': 'visible', 'worst': 'visible', 'accident': 'visible', 'recovery': 'rank-card' };
     for (const [id] of effects.demoGroups().flatMap(g => g.options)) {
       await page.locator('#demo-effect').selectOption(id);
@@ -63,7 +62,7 @@ const server = http.createServer(async (req,res) => {
       if (id.startsWith('sub-')) {
         const level = effects.tier(Number(id.slice(4)));
         assert.ok((await card.getAttribute('class')).includes('rank-card'), id);
-        assert.equal(await card.getAttribute('data-tier'), String(frameOf(level)), id);
+        assert.equal(await card.getAttribute('data-tier'), String(level), id);
         assert.equal(await page.locator('.timer-achievement-shade.visible').count(), 1, id);
         await page.locator('.timer-achievement-shade.visible').click({ position: { x: 10, y: 10 } }); await page.clock.runFor(600);
         assert.equal(await page.locator('.timer-achievement.visible').count(), 0, id);
@@ -75,7 +74,7 @@ const server = http.createServer(async (req,res) => {
     }
     assert.equal(await page.locator('#demo-rank .rank-card').evaluate(e => e.getBoundingClientRect().right <= innerWidth), true, 'side preview fits its panel');
     await page.locator('#demo-effect').selectOption('inspection'); await page.clock.runFor(3100);
-    assert.match(await page.locator('.inspection-alert.visible').innerText(),/SECONDS/);
+    assert.match(await page.locator('.inspection-alert.visible').innerText(),/seconds/);
     await page.clock.runFor(2000); assert.equal(await page.locator('#timer-digits').innerText(),'+2');
     await page.clock.runFor(2000); assert.equal(await page.locator('#timer-digits').innerText(),'DNF');
     await page.locator('#demo-effect').selectOption('entrance');
@@ -102,7 +101,7 @@ const server = http.createServer(async (req,res) => {
     assert.equal(await page.locator('#demo-rank canvas').count(),0);
     await page.locator('#demo-effect').selectOption('inspection'); await page.clock.runFor(3100);
     assert.equal(await page.locator('canvas.timer-effects').isVisible(),false);
-    assert.match(await page.locator('.inspection-alert.visible').innerText(),/SECONDS/);
+    assert.match(await page.locator('.inspection-alert.visible').innerText(),/seconds/);
     await page.locator('[data-action="exit-effects"]').click(); await page.clock.runFor(300);
     assert.equal(await page.locator('.inspection-alert.visible').count(),0);
     assert.equal(await page.locator('#timer-surface').count(),1);

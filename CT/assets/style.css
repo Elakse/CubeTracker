@@ -695,30 +695,23 @@ small {
   z-index: 20;
   overscroll-behavior: contain;
 }
+/* The wordmark: the piece is the Q. Amber on dark, black on light. */
 .brand {
   display: flex;
-  gap: 10px;
-  align-items: center;
+  align-items: flex-start;
+  align-self: flex-start;
+  color: #f6ab2b;
   text-decoration: none;
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: -1px;
+  font: 800 31px/.74 var(--font-ui);
+  letter-spacing: -.06em;
 }
-.brandmark {
-  display: grid;
-  place-items: center;
-  width: 33px;
-  height: 36px;
-  background: var(--solid);
-  border-radius: 10px;
-  color: var(--solid-fg);
+:root[data-theme="light"] .brand {
+  color: #15100a;
 }
-.brandmark svg {
-  width: 24px;
-  height: 24px;
-}
-.brand-dot {
-  color: var(--accent-2);
+.brand .qbo-mark {
+  width: 1.088em;
+  height: 1.088em;
+  margin-right: .07em;
 }
 .workspace-label,
 .category-heading {
@@ -3357,7 +3350,7 @@ body.timer-view {
     width: calc(100% - 198px);
   }
   .brand {
-    font-size: 18px;
+    font-size: 27px;
   }
   main {
     padding: 38px 27px 14px;
@@ -3418,7 +3411,10 @@ body.timer-view {
     display: none;
   }
   .brand {
-    justify-content: center;
+    align-self: center;
+  }
+  .brand .qbo-mark {
+    margin: 0;
   }
   .main-nav {
     margin-top: 42px;
@@ -3569,10 +3565,6 @@ body.timer-view {
   .sidebar {
     width: 58px;
     padding: 22px 7px;
-  }
-  .brandmark {
-    width: 31px;
-    height: 33px;
   }
   .main-shell {
     margin-left: 58px;
@@ -4552,7 +4544,7 @@ body.solving .focus-scramble-wrap { opacity: 0; transform: translateY(-10px); }
 /* ---------- reward label ----------
    A card that lands under the time. With a tier it IS a rank card (rank-cards.css supplies the materials and the
    --rk-* colours); otherwise data-skin picks one of the plain looks below. Positioned by Motion.place(). */
-.timer-achievement { --ach-ink: var(--ink); --ach-sub: var(--muted); --ach-acc: var(--green); position: fixed; left: var(--ach-x, 50%); top: var(--ach-y, 72%); z-index: 8; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 7px; width: min(540px, calc(100vw - 32px), var(--ach-max, 100vw)); padding: 22px 28px 24px; border: 1.5px solid color-mix(in srgb, var(--ach-acc) 50%, var(--line)); border-radius: 18px; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--ach-acc) 13%, transparent), transparent 75%), var(--paper); color: var(--ach-ink); text-align: center; box-shadow: 0 18px 70px var(--accent-glow); opacity: 0; pointer-events: none; transform: translate(-50%, -46%) scale(.9); transition: opacity .3s, transform .75s cubic-bezier(.16, 1.25, .3, 1); }
+.timer-achievement { --ach-ink: var(--ink); --ach-sub: var(--muted); --ach-acc: var(--green); position: fixed; left: var(--ach-x, 50%); top: var(--ach-y, 72%); z-index: 8; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(480px, calc(100vw - 32px), var(--ach-max, 100vw)); padding: 26px 32px 28px; border: 0; border-radius: 22px; background: var(--paper); color: var(--ach-ink); text-align: center; box-shadow: inset 0 0 0 1px var(--line), 0 24px 70px rgb(0 0 0 / .28); opacity: 0; pointer-events: none; transform: translate(-50%, -46%) scale(.9); transition: opacity .3s, transform .75s cubic-bezier(.16, 1.25, .3, 1); }
 .timer-achievement.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .timer-achievement.visible { pointer-events: auto; cursor: pointer; }   /* every card closes on click (and on Esc) */
 /* The block the card lifts when the window is short, and the controls under the time: both stay above the dimming. */
@@ -4562,49 +4554,49 @@ body.solving .focus-scramble-wrap { opacity: 0; transform: translateY(-10px); }
 html[data-reward-motion="off"] .focus-row { transition: none; }
 .timer-achievement.leaving { opacity: 0; transform: translate(-50%, -50%) scale(.94); pointer-events: none; transition: opacity .3s, transform .4s ease-in; }
 .timer-achievement > :not(.rk) { position: relative; z-index: 3; }
-.timer-achievement[data-big="true"] { width: min(640px, calc(100vw - 32px), var(--ach-max, 100vw)); }
-.reward-eyebrow { color: var(--ach-acc); font: 700 var(--fs-micro)/1 var(--font-ui); letter-spacing: 2px; text-transform: uppercase; }
+.timer-achievement[data-big="true"] { width: min(600px, calc(100vw - 32px), var(--ach-max, 100vw)); }
+.reward-eyebrow { color: var(--ach-sub); font: 600 14px/1.3 var(--font-ui); }
 .reward-hero { display: block; margin: 2px 0; color: var(--ach-acc); font: 800 clamp(34px, 6vw, 62px)/1.05 var(--font-head); letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.timer-achievement[data-big="true"] .reward-hero { font-size: clamp(52px, 10vw, 112px); letter-spacing: -.05em; }
+.timer-achievement[data-big="true"] .reward-hero { font-size: clamp(52px, 9vw, 96px); letter-spacing: -.055em; }
 .reward-hero i { display: inline-block; font-style: normal; color: inherit; background: inherit; -webkit-background-clip: inherit; background-clip: inherit; animation: reward-letter .8s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i) * 55ms); }
 .reward-title { font: 700 18px/1.25 var(--font-ui); letter-spacing: -.3px; }
 .reward-line { color: var(--ach-sub); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; animation: reward-rise .6s both; animation-delay: calc(.35s + var(--i) * .14s); }
 @keyframes reward-letter { from { opacity: 0; transform: translateY(.55em) scale(.8); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes reward-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-/* plain skins */
-.timer-achievement[data-skin="gold"] { --ach-acc: var(--reward-gold); border-width: 2px; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--reward-gold) 22%, transparent), transparent 78%), var(--paper); box-shadow: 0 0 70px color-mix(in srgb, var(--reward-gold) 26%, transparent), inset 0 0 0 4px var(--paper), inset 0 0 0 5px color-mix(in srgb, var(--reward-gold) 45%, transparent); }
-.timer-achievement[data-skin="muted"] { --ach-acc: var(--muted); background: var(--paper); }
+/* plain skins: only the colour of the big number changes */
+.timer-achievement[data-skin="gold"] { --ach-acc: var(--reward-gold); }
+.timer-achievement[data-skin="muted"] { --ach-acc: var(--ink); }
 .timer-achievement[data-skin="amber"] { --ach-acc: var(--warn); }
-/* rank skin: the card is the Overview card, larger, with the reward text laid over its material */
-.timer-achievement.rank-card { position: fixed; --ach-ink: var(--rk-ink); --ach-sub: var(--rk-sub); --ach-acc: var(--rk-acc); aspect-ratio: auto; min-height: 0; padding: 26px 30px 24px; gap: 7px; border-radius: 18px; backdrop-filter: none; }
-.timer-achievement.rank-card .reward-eyebrow { display: block; margin: 0; color: var(--rk-acc); font: 700 var(--fs-micro)/1 var(--font-ui); letter-spacing: 2px; text-transform: uppercase; }
+/* rank skin: the card is the Overview card, larger. The words keep to the left, the piece owns the right. */
+.timer-achievement.rank-card { width: min(620px, calc(100vw - 32px), var(--ach-max, 100vw)); --ach-ink: var(--rk-ink); --ach-sub: var(--rk-sub); --ach-acc: var(--rk-acc); position: fixed; aspect-ratio: auto; min-height: 0; align-items: flex-start; gap: 7px; padding: 30px min(300px, 42vw) 28px 32px; border-radius: 22px; background: var(--rk-low); text-align: left; box-shadow: 0 30px 90px rgb(0 0 0 / .45); }
+.timer-achievement.rank-card[data-big="true"] { width: min(700px, calc(100vw - 32px), var(--ach-max, 100vw)); }
+.timer-achievement.rank-card .reward-eyebrow { margin: 0; color: var(--rk-sub); font: 600 14px/1.3 var(--font-ui); }
 .timer-achievement.rank-card .reward-title { margin: 0; color: var(--rk-ink); font: 700 18px/1.25 var(--font-ui); letter-spacing: -.3px; }
-.timer-achievement.rank-card .reward-hero { margin: 2px 0; color: var(--rk-acc); font: 800 clamp(34px, 6vw, 62px)/1.05 var(--font-head); letter-spacing: -.04em; }
-.timer-achievement.rank-card[data-big="true"] .reward-hero { font-size: clamp(52px, 10vw, 112px); letter-spacing: -.05em; }
+.timer-achievement.rank-card .reward-hero { margin: 0 0 2px -3px; color: var(--rk-ink); font: 800 clamp(34px, 6vw, 58px)/1.05 var(--font-ui); letter-spacing: -.05em; }
+.timer-achievement.rank-card[data-big="true"] .reward-hero { font-size: clamp(48px, 8vw, 86px); letter-spacing: -.055em; }
 .timer-achievement.rank-card .reward-line { margin: 0; padding: 0; color: var(--rk-sub); font-size: var(--fs-ui); }
+@media (max-width: 760px) { .timer-achievement { gap: 5px; padding: 17px 22px 18px; } .timer-achievement.rank-card { --rk-shift: 17%; padding: 24px min(110px, 28vw) 22px 24px; } .timer-achievement.rank-card.is-rusty .reward-title + .reward-line { display: none; } }
 html[data-reward-motion="off"] .timer-achievement, html[data-reward-motion="off"] .timer-achievement * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .timer-achievement, .timer-achievement * { animation: none !important; transition: none !important; } }
 /* the stage the reward effects draw on: shards cut from the digits, flash, letterbox, small print */
-.timer-digits.reward-gold { color: var(--reward-gold); text-shadow: 0 0 50px color-mix(in srgb, var(--reward-gold) 55%, transparent); }
+/* what the effects put on the page (reward-fx.js) */
+.reward-stage { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 9; pointer-events: none; }
+.reward-stage[hidden] { display: none; }
 .reward-ghost { position: fixed; left: 50%; top: 42%; translate: -50% -50%; z-index: 7; font: 450 var(--timer-digits)/1.18 var(--font-head); letter-spacing: -.055em; white-space: nowrap; pointer-events: none; }
-.reward-wrap { position: fixed; z-index: 7; pointer-events: none; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.reward-wrap b { position: absolute; inset: 0; display: block; font: inherit; letter-spacing: inherit; color: var(--ink); will-change: transform, opacity; }
-.reward-wrap .cracked, .reward-wrap .crackfx, .reward-wrap .gleam { color: transparent !important; -webkit-background-clip: text; background-clip: text; background-repeat: no-repeat; }
-.reward-wrap .crackfx { -webkit-mask-image: radial-gradient(circle at var(--px) var(--py), #000 var(--r), transparent calc(var(--r) + 26px)); mask-image: radial-gradient(circle at var(--px) var(--py), #000 var(--r), transparent calc(var(--r) + 26px)); }
-.reward-wrap .gleam { background-image: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .95) 50%, transparent 58%); background-size: 250% 100%; background-position: 130% 0; }
-.reward-flash { position: fixed; inset: 0; z-index: 9; opacity: 0; pointer-events: none; }
-.reward-note { position: fixed; z-index: 7; transform: translateX(-50%); opacity: 0; font-size: var(--fs-ui); color: var(--muted); pointer-events: none; white-space: nowrap; }
-.reward-bars { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
-.reward-bars i { position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: transform .8s cubic-bezier(.7, 0, .2, 1); }
-.reward-bars i:first-child { top: 0; transform: translateY(-100%); }
-.reward-bars i:last-child { bottom: 0; transform: translateY(100%); }
-body.reward-cine .reward-bars i { transform: none; }
-body.reward-cine .timer-achievement-shade { background: rgb(0 0 0 / .35); }
-body.reward-cine .timer-digits, body.reward-cine .focus-scramble { color: #f2f5ee; }
-.inspection-alert { position: fixed; z-index: 9; left: 50%; top: clamp(55px, 12vh, 110px); transform: translate(-50%, -12px); max-width: calc(100vw - 32px); padding: 14px 24px; border: 2px solid var(--warn); border-radius: 10px; background: var(--paper); color: var(--ink); text-align: center; font: 800 clamp(13px, 2vw, 22px)/1.3 var(--font-head); letter-spacing: 1px; opacity: 0; pointer-events: none; }
-.inspection-alert.visible { opacity: 1; transform: translate(-50%, 0); animation: inspection-breathe 1s ease-in-out infinite; }
-.inspection-alert.penalty { border-color: var(--danger); color: var(--danger); }
-@keyframes inspection-breathe { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--warn) 22%, transparent), 0 0 65px color-mix(in srgb, var(--warn) 30%, transparent); } }
+.reward-word { position: fixed; z-index: 10; pointer-events: none; white-space: nowrap; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+.reward-note { translate: -50% 0; color: var(--muted); font-size: var(--fs-ui); }
+.reward-mark { font-weight: 700; font-size: 15px; letter-spacing: -.2px; }
+.reward-part { display: grid; justify-items: center; gap: 6px; }
+.reward-part b { font: 700 clamp(24px, 3.4vw, 40px)/1 var(--font-head); letter-spacing: -.045em; }
+.reward-part span { color: var(--muted); font-size: var(--fs-ui); }
+body.reward-hush .focus-scramble-wrap { opacity: .12; }
+/* the piece is about to be drawn on .reward-wear */
+.timer-achievement.is-arriving .rk.piece { visibility: hidden; }
+.timer-achievement.is-bare .rk.stage { background-image: var(--rk-empty); }   /* so its shadow does not get there first */
+.rk.reward-wear { inset: 0; z-index: 2; width: 100%; height: 100%; }
+.inspection-alert { position: fixed; z-index: 9; left: 50%; top: clamp(55px, 12vh, 110px); transform: translate(-50%, -12px); max-width: calc(100vw - 32px); color: var(--warn); text-align: center; font: 700 clamp(17px, 2.2vw, 26px)/1.25 var(--font-ui); letter-spacing: -.4px; opacity: 0; pointer-events: none; transition: opacity .25s, transform .4s cubic-bezier(.16, 1, .3, 1); }
+.inspection-alert.visible { opacity: 1; transform: translate(-50%, 0); }
+.inspection-alert.penalty { color: var(--danger); }
 .scramble-reveal { display: inline-block; animation: move-type .33s both; animation-delay: var(--move-delay); }
 @keyframes move-type { from { opacity: 0; filter: blur(4px); transform: translateY(5px); } 60% { color: var(--green); } to { opacity: 1; filter: blur(0); transform: translateY(0); } }
 .cube-materialize { animation: cube-materialize .56s cubic-bezier(.16, 1, .3, 1) both; }
@@ -4650,8 +4642,8 @@ body.reward-cine .timer-digits, body.reward-cine .focus-scramble { color: #f2f5e
   #demo-rank { margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .scramble-reveal, .cube-materialize, .cube-death, .inspection-alert.visible { animation: none; }
-  .inspection-alert.visible { box-shadow: 0 0 0 5px color-mix(in srgb, var(--warn) 30%, transparent); }
+  .scramble-reveal, .cube-materialize, .cube-death { animation: none; }
+  .inspection-alert { transition: none; }
 }
 
 /* Threshold rewards take over the stage without taking part in layout. */
@@ -4673,6 +4665,7 @@ body.reward-cine .timer-digits, body.reward-cine .focus-scramble { color: #f2f5e
   opacity: 0;
   pointer-events: none;
 }
+:root[data-theme="light"] .timer-achievement-shade { background: color-mix(in srgb, var(--bg, #f5f6f0) 66%, transparent); }   /* the time stays dark on light */
 @media (prefers-reduced-motion: reduce) { .timer-achievement-shade, .timer-achievement-shade.visible { transition: none; } }
 
 /* ---------- trainer ---------- */
@@ -5133,11 +5126,11 @@ body.solving .panel-stats { opacity: 0; }
   mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 26px), transparent 100%);
 }
 .ranks-scroll::-webkit-scrollbar { width: 0; height: 0; }
-/* Same size and proportions (2.3 : 1) as the Overview card for every rank; only the trophy marks the one you hold. */
-.ranks-scroll .metric.rank-card { flex: none; width: 100%; min-height: 0; aspect-ratio: 2.3 / 1; padding: 0 32px; justify-content: center; transition: none; }
-.ranks-scroll .rank-card .rank-title { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: -1px; }
-.ranks-scroll .rank-card > .rank-here { position: absolute; z-index: 3; top: 18px; right: 20px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: var(--rk-ink); background: color-mix(in srgb, var(--rk-ink) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rk-ink) 30%, transparent); }
-.ranks-scroll .rank-here svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* Same proportions (2.3 : 1) as the Overview card. Just the number, as large as it deserves; the rank you hold wears a ring. */
+.ranks-scroll .metric.rank-card { flex: none; width: 100%; min-height: 0; aspect-ratio: 2.3 / 1; padding: 0 30px; justify-content: center; transition: none; }
+.ranks-scroll .rank-card .rank-title { margin: 0; font: 700 17px/1 var(--font-ui); letter-spacing: -.2px; color: var(--rk-sub); }
+.ranks-scroll .rank-title b { display: block; margin: 4px 0 0 -3px; font: 800 62px/1 var(--font-ui); letter-spacing: -4px; color: var(--rk-ink); }
+.ranks-scroll .rank-card.is-here { box-shadow: 0 0 0 4px var(--paper), 0 0 0 7px var(--green); }
 
 /* A solve with a replay adds a speed control and a fixed-height, scrollbar-free move list. */
 /* Dialog cubes use the standard dialog size (see :root), centred beside the details. */

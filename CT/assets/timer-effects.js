@@ -28,8 +28,6 @@
     unlock: ["Five hundred solves. Real progress.", "That line was there to be crossed."],
     accident: ["You can't do it that fast.", "You're not that good.", "Come on, man...", "This is ridiculous. Just delete it.", "Yiheng, is it you?", "Accident, or a 9-year-old Chinese kid?", "Even Xuanyi can't do this...", "LMAO sure.", "Scramble again...", "Who are you trying to fool?", "Delete this time unless your name is Xuanyi.", "Sucks when this happens.", "The timer started before the cube did.", "That's not a solve, that's a sneeze.", "Did the cat walk on the spacebar?", "The cube was never even scrambled, was it?", "Nice try. The cube saw nothing.", "Sub-2.5 on a 3x3? In this economy?", "Your finger slipped. Your ego didn't.", "Even the timer is embarrassed for you.", "Reality called. It wants its physics back.", "A solve? In that time? Come on.", "Oh, so now you're the world record?", "Bro pressed the spacebar twice.", "Pretty sure the cube is still scrambled.", "Mirror scramble? No? Then no.", "That's called a misclick, champ.", "Feliks would like a word.", "You blinked and it started. Classic.", "Not even a robot does that. And you're not a robot. Right?", "The solve is lying. The timer knows.", "Delete it before anyone sees.", "Great pop. Terrible solve.", "Fastest solve in history, according to nobody.", "This one counts as a warm-up. For your thumb.", "Speedcubing is hard. Cheating is harder.", "Nice stackmat. Shame about the hands.", "That time wasn't earned. It was dropped.", "The spacebar is not a personality.", "Sure, and I'm the Pope.", "Look, the cube didn't do anything wrong here.", "This is not the way. Delete.", "Your fingers moved faster than your brain. Obviously.", "Easy there, Max Park.", "If this were real, you'd be on the news.", "Next time, try using the cube.", "Hands off the keyboard, genius.", "Tell me you misclicked without telling me you misclicked.", "This time was brought to you by a shaky thumb.", "We'll pretend we didn't see that.", "Zero reward for zero effort.", "Did you even touch the cube?", "That's a no from me, chief.", "Are you sure your cube isn't a pocket calculator?", "No trophy for physics violations.", "Hard pass.", "Okay, but now do it for real.", "You found the fastest way to waste a solve.", "Accident? Accident. Obviously accident."],
   };
-  // Which effect plays for which title tier (1 = Sub 60 … 12 = Sub 5).
-  const TITLE_EFFECT = ["sunrise", "sunrise", "aurora", "aurora", "aurora", "warp", "warp", "warp", "forge", "forge", "forge", "singularity"];
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   function interval(mean) {
     if (mean < 20) return .5;
@@ -166,6 +164,8 @@
       worst: !records.length && !barrier && !special && !rusty && Number.isFinite(v) && before.valid > 0 && v > before.worst + 1e-9 };
   }
 
+  /* the material of a tier: rank-cards.js owns the list */
+  const rankId = t => (root.CTRank || {}).RANKS?.[t] ?? null;
   const heroLabel = n => String(Number(n.toFixed(2)));
   /* Turns an achievements() result into what the player should see: which effect, the data it needs, and the label.
      Pure and deterministic given rng, so it is tested without a browser. Priority: accident > title > record >
@@ -178,41 +178,41 @@
     const recordLines = records.map(r => `${r.label} · ${C.format(r.value)} · ${C.format(r.improvement)} faster`);
     const shortName = r => r.label.replace(" PB", "");
     if (Number.isFinite(time) && time < MIN_REWARD_SOLVE)
-      return out("accident", { skin: "muted", eyebrow: `Under ${MIN_REWARD_SOLVE} s · no reward`, title: pick(COPY.accident), lines: ["Probably an accidental press."], modal: false });
+      return out("slip", { skin: "muted", eyebrow: `Under ${MIN_REWARD_SOLVE} s · no reward`, title: pick(COPY.accident), lines: ["Probably an accidental press."], modal: false });
     if (special) {
       const t = tier(special);
-      return out(TITLE_EFFECT[t - 1], { tier: t, eyebrow: TITLES[t - 1], hero: `SUB ${heroLabel(special)}`, title: `You're now sub ${timeLabel(special)}`, lines: [`${last500} · Title earned`, ...recordLines], modal: true, big: true }, { tier: t });
+      return out("unlock", { tier: t, eyebrow: TITLES[t - 1], hero: `SUB ${heroLabel(special)}`, title: `You're now sub ${timeLabel(special)}`, lines: [`${last500} · Title earned`, ...recordLines], modal: true, big: true }, { rank: rankId(t) });
     }
     if (records.length > 1) {
       const words = ["", "", "Two", "Three", "Four"], n = records.length;
-      return out("prism", { skin: "gold", eyebrow: `Personal best · ${words[n].toLowerCase()} in one`, hero: `×${n}`, title: `${words[n]} records. One solve.`, lines: recordLines, modal: true },
+      return out("spectrum", { skin: "gold", eyebrow: `Personal best · ${words[n].toLowerCase()} in one`, hero: `×${n}`, title: `${words[n]} records. One solve.`, lines: recordLines, modal: true },
         { recs: records.map(r => ({ name: shortName(r), value: C.format(r.value) })) });
     }
     if (records.length === 1) {
       const r = records[0], old = r.value + r.improvement;
       if (r.label === "Single PB")
-        return out("shatter", { skin: "gold", eyebrow: "Record broken", hero: `−${C.format(r.improvement)}`, title: pick(COPY.pb), lines: [`${C.format(r.value)} · the old mark was ${C.format(old)}`, `${(r.improvement / old * 100).toFixed(1)}% faster than ever before`], modal: true, big: true }, { oldText: C.format(old) });
+        return out("glass", { skin: "gold", eyebrow: "Record broken", hero: `−${C.format(r.improvement)}`, title: pick(COPY.pb), lines: [`${C.format(r.value)} · the old mark was ${C.format(old)}`, `${(r.improvement / old * 100).toFixed(1)}% faster than ever before`], modal: true, big: true }, { oldText: C.format(old) });
       const name = shortName(r);
-      return out("settle", { skin: "gold", eyebrow: "Personal best · settled", hero: C.format(r.value), title: r.label, lines: [`${C.format(r.improvement)} faster than ${C.format(old)}`, "Best and worst trimmed. Everything else, level."], modal: true },
-        { label: name, avg: r.value, old, avgText: C.format(r.value), oldText: C.format(old), bars: r.window });
+      return out("level", { skin: "gold", eyebrow: "Personal best", hero: C.format(r.value), title: r.label, lines: [`${C.format(r.improvement)} faster than ${C.format(old)}`, "Best and worst trimmed. Everything else, level."], modal: true },
+        { label: name, avg: r.value, old, avgText: C.format(r.value), oldText: C.format(old), bars: r.window, window: Number(/\d+/.exec(name)?.[0]) || r.window.length });
     }
     if (rusty) {
       const t = tier(status.threshold);
-      return out("oxidation", { tier: t, rusty: true, eyebrow: "A little oxidation", hero: `SUB ${heroLabel(status.threshold)}`, title: `You're now a Rusty sub ${timeLabel(status.threshold)}`, lines: [pick(RUST), `${last500} · Your title stays yours`], modal: false });
+      return out("weather", { tier: t, rusty: true, eyebrow: "A little oxidation", hero: `SUB ${heroLabel(status.threshold)}`, title: `You're now a Rusty sub ${timeLabel(status.threshold)}`, lines: [pick(RUST), `${last500} · Your title stays yours`], modal: false }, { rank: rankId(t) });
     }
     if (recovered) {
       const t = tier(status.threshold);
-      return out("polish", { tier: t, eyebrow: "Back in form", hero: `SUB ${heroLabel(status.threshold)}`, title: "Rust off. Hands back.", lines: [last500, "Shiny again."], modal: false });
+      return out("restore", { tier: t, eyebrow: "Back in form", hero: `SUB ${heroLabel(status.threshold)}`, title: "Rust off. Hands back.", lines: [last500, "Shiny again."], modal: false }, { rank: rankId(t) });
     }
     if (barrier) {
       const label = timeLabel(barrier), data = { barrier, barrierText: barrier.toFixed(2) };
       if (direction === "up")
-        return out("seal", { skin: "amber", eyebrow: "Pace check", title: `Back above ${label}`, lines: [last500, pick(COPY.detour)], modal: false }, data);
+        return out("surface", { skin: "amber", eyebrow: "Pace check", title: `Back above ${label}`, lines: [last500, pick(COPY.detour)], modal: false }, data);
       const next = step ? `Next barrier: ${Number((barrier - step).toFixed(2))}` : "";
-      return out("breach", { skin: "plain", eyebrow: "Another barrier down", hero: `SUB ${heroLabel(barrier)}`, title: `You're now sub ${label}`, lines: [last500, next ? `${pick(COPY.unlock)} ${next}.` : pick(COPY.unlock)], modal: false }, data);
+      return out("dive", { skin: "plain", eyebrow: "Another barrier down", hero: `SUB ${heroLabel(barrier)}`, title: `You're now sub ${label}`, lines: [last500, next ? `${pick(COPY.unlock)} ${next}.` : pick(COPY.unlock)], modal: false }, data);
     }
-    if (worst) return out("thud", { skin: "muted", eyebrow: "Slowest solve so far", title: pick(COPY.worst), lines: ["Reset. Take your time."], modal: false });
-    return Number.isFinite(time) ? out("ripple") : out("none");
+    if (worst) return out("heavy", { skin: "muted", eyebrow: "Slowest solve so far", title: pick(COPY.worst), lines: ["Reset. Take your time."], modal: false });
+    return Number.isFinite(time) ? out("stop") : out("none");
   }
 
   /* ───── Animation Studio: every moment the player can earn, as an event the real pipeline understands ───── */
@@ -263,19 +263,11 @@
       this.lift = 0;
       addEventListener("resize", () => { if (this.showing) this.place(); });
       document.body.append(this.canvas, this.shade, this.label, this.alert);
-      this.ctx = this.canvas.getContext("2d");
       this.reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
-      this.resize = () => {
-        this.w = innerWidth; this.h = innerHeight;
-        const dpr = Math.min(devicePixelRatio || 1, 2);
-        this.canvas.width = this.w * dpr; this.canvas.height = this.h * dpr;
-        this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      };
-      addEventListener("resize", this.resize);
-      this.resize();
       this.raf = 0; this.mode = ""; this.cueBanks = {}; this.lastCueClip = {};
-      // The reward engine (reward-fx.js) draws on this canvas and shows its card through present().
-      this.rewards = root.CTRewardFX?.create({ canvas: this.canvas, present: card => this.present(card), dismiss: () => this.dismissAnnouncement() });
+      // The effects engine (reward-fx.js) draws on this canvas and shows its card through present().
+      this.rewards = root.CTRewardFX?.create({ canvas: this.canvas, present: card => this.present(card), card: () => this.label });
+      (root.requestIdleCallback || setTimeout)(() => { if (!this.still) this.rewards?.warm(); });
     }
     /* True when rewards must be still: Settings → Reward animations is off, or the OS asks for reduced motion. */
     get still() { return this.reduceQuery.matches || Boolean(root.CTRank?.motionOff()); }
@@ -298,7 +290,7 @@
     dismissAnnouncement(instant = false) {
       if (!this.label.classList.contains("visible") && !this.shade.classList.contains("visible")) return;
       clearTimeout(this.labelTimeout);
-      this.rewards?.endCinema();
+      this.rewards?.reset();
       if (instant || this.still) { this.hideLabel(); return; }
       this.label.classList.remove("visible");
       this.label.classList.add("leaving");
@@ -324,25 +316,12 @@
       const playback = audio.play();
       if (playback?.catch) playback.catch(() => {});
     }
-    origin() {
-      const r = document.querySelector("#timer-digits")?.getBoundingClientRect();
-      this.cx = r ? r.left + r.width / 2 : this.w / 2;
-      this.cy = r ? r.top + r.height / 2 : this.h / 2;
-      this.radius = Math.min(this.w * .29, Math.max(110, (r?.width || 200) * .62));
-      const styles = getComputedStyle(document.documentElement);
-      this.accent = styles.getPropertyValue("--green").trim();
-      this.colors = [this.accent, styles.getPropertyValue("--lime").trim(), styles.getPropertyValue("--accent-2").trim(), styles.getPropertyValue("--solid").trim(), styles.getPropertyValue("--ink").trim()];
-    }
-    /* The short motions around the timer itself: "start" and "stop" ripple, "expiry" crumble, "inspection" ring. */
+    /* The timer's own moments: "start", "stop", "expiry" and "inspection" { since, voice }. */
     start(mode, options = {}) {
-      const previousRadius = this.mode === "inspection" ? this.radius : null;
-      this.clear(); this.origin(); this.mode = mode; this.options = options;
+      this.clear(); this.mode = mode; this.options = options; this.lastCue = 0;
       if (mode === "inspection" && options.voice) this.prepareInspectionAudio();
-      if (mode === "start" && previousRadius) this.radius = previousRadius;
-      this.startTime = performance.now(); this.lastCue = 0;
-      this.reduced = this.still;
-      this.canvas.hidden = this.reduced || !this.ctx;
-      this.frame(this.startTime);
+      if (!this.still) this.rewards?.motion(mode, { ...options, tone: s => s >= 15 ? "#ce675e" : s >= 12 ? "#cc854e" : s >= 8 ? "#b69855" : null });
+      this.frame(performance.now());
     }
     /* Shows a reward card. card = { skin | tier+rusty, eyebrow, hero, title, lines, modal, big }.
        A tier makes it a rank card (same materials as the Overview card); otherwise a plain skin is used. */
@@ -352,9 +331,8 @@
       const letters = [...hero].map((ch, i) => `<i style="--i:${i}">${ch === " " ? "&nbsp;" : esc(ch)}</i>`).join("");
       this.hideLabel();
       this.label.className = `timer-achievement${tier ? " rank-card" : ""}${rusty ? " is-rusty" : ""}${modal ? " modal" : ""}`;
-      const frame = root.CTRank ? root.CTRank.frame(tier) : tier;   /* the card design this level wears */
-      this.label.dataset.tier = frame; this.label.dataset.skin = tier ? "rank" : skin; this.label.dataset.big = big;
-      this.label.innerHTML = (tier && root.CTRank ? root.CTRank.layers(frame) : "")
+      this.label.dataset.tier = tier; this.label.dataset.skin = tier ? "rank" : skin; this.label.dataset.big = big;
+      this.label.innerHTML = (tier && root.CTRank ? root.CTRank.layers() : "")
         + text("reward-eyebrow metric-label", "small", eyebrow)
         + (hero ? `<b class="reward-hero metric-value" aria-label="${esc(hero)}">${letters}</b>` : "")
         + text("reward-title rank-title", "strong", title)
@@ -406,83 +384,30 @@
     /* A finished solve. The plan says which effect; with motion off the card appears at once and nothing moves. */
     celebrate(event, rng) {
       const p = plan(event, rng);
-      this.clear(); this.origin();
-      this.reduced = this.still;
+      this.clear();
       if (p.id === "none") { this.start("stop"); return; }
-      if (this.reduced || !this.rewards) { if (p.card) this.present(p.card); return; }
+      if (this.still || !this.rewards) { if (p.card) this.present(p.card); return; }
       this.rewards.play(p);
     }
-    ring(radius, alpha, color, width = 1) {
-      const c = this.ctx; c.globalAlpha = Math.max(0, alpha); c.strokeStyle = color; c.lineWidth = width;
-      c.beginPath(); c.arc(this.cx, this.cy, Math.max(1, radius), 0, Math.PI * 2); c.stroke();
-    }
-    wave(t, duration = .85, color = this.accent) {
-      if (t > duration) return;
-      const c = this.ctx, progress = t / duration, max = Math.hypot(this.w, this.h) * .65;
-      const r = max * (1 - Math.pow(1 - progress, 2));
-      this.ring(r, (1 - progress) * .3, color, 1.2);
-      this.ring(r * .87, (1 - progress) * .13, color);
-      const step = Math.max(28, Math.sqrt(this.w * this.h / 1500));
-      for (let x = 0; x < this.w; x += step) for (let y = 0; y < this.h; y += step) {
-        const dx = x - this.cx, dy = y - this.cy, d = Math.hypot(dx, dy) || 1;
-        const envelope = Math.exp(-Math.pow((d - r) / 75, 2)), displacement = Math.sin((d - r) / 29) * 15 * envelope;
-        c.globalAlpha = envelope * (1 - progress) * .58; c.fillStyle = color;
-        c.fillRect(x + dx / d * displacement, y + dy / d * displacement, 1.4 + envelope * 1.5, 1.4 + envelope * 1.5);
-      }
-    }
-    inspection(t, now) {
-      const c = this.ctx, elapsed = (now - this.options.since) / 1000;
-      const color = elapsed >= 15 ? "#ce675e" : elapsed >= 12 ? "#cc854e" : elapsed >= 8 ? "#b69855" : this.accent;
+    /* the voice and the warning; the circle around the time is reward-fx.js */
+    inspection(now) {
+      const elapsed = (now - this.options.since) / 1000;
       const cue = elapsed >= 12 ? 12 : elapsed >= 8 ? 8 : 0;
       if (cue > this.lastCue) {
         this.lastCue = cue;
         if (this.options.voice && elapsed - cue < .8) this.playInspectionCue(cue);
       }
-      const alertText = elapsed >= 17 ? "DNF • inspection expired" : elapsed >= 15 ? "+2 PENALTY • START NOW" : elapsed >= 12 ? `${Math.ceil(15 - elapsed)} SECONDS • START YOUR SOLVE` : "";
+      const alertText = elapsed >= 17 ? "DNF. Inspection expired." : elapsed >= 15 ? "+2 penalty. Start now." : elapsed >= 12 ? `${Math.ceil(15 - elapsed)} seconds. Start your solve.` : "";
       if (this.alert.textContent !== alertText) this.alert.textContent = alertText;
       this.alert.className = `inspection-alert${elapsed >= 12 ? " visible" : ""}${elapsed >= 15 ? " penalty" : ""}`;
-      if (this.reduced || !c) return;
-      if (elapsed >= 12) {
-        const pulse = .5 + .5 * Math.cos(elapsed * Math.PI * 2);
-        c.globalAlpha = .08 + .10 * pulse; c.strokeStyle = color; c.lineWidth = 18 + 12 * pulse;
-        c.strokeRect(0, 0, this.w, this.h);
-        this.ring(this.radius * (1.06 + .09 * pulse), .35 + .3 * pulse, color, 5 + pulse * 4);
-      }
-      const r = this.radius * (1 - .05 * Math.min(1, Math.max(0, elapsed - 12) / .4)), assembly = Math.min(1, t / .65);
-      this.ring(r, (elapsed >= 15 ? .45 : .13) * assembly, color, elapsed >= 15 ? 1.6 : 1);
-      c.strokeStyle = color; c.lineWidth = 2; c.globalAlpha = .75 * assembly;
-      c.beginPath(); c.arc(this.cx, this.cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.001, 1 - elapsed / 15)); c.stroke();
-      for (let i = 0; i < 100; i++) {
-        const angle = i * Math.PI * 2 / 100 + t * .025, drift = 5 * Math.sin(t * .7 + i * 2.4);
-        const rr = r + drift + (1 - assembly) * 28;
-        c.globalAlpha = (.15 + .3 * (1 + Math.sin(i * 1.7 + t)) / 2) * assembly;
-        c.fillStyle = color; c.beginPath(); c.arc(this.cx + Math.cos(angle) * rr, this.cy + Math.sin(angle) * rr, i % 5 ? 1 : 1.8, 0, 6.29); c.fill();
-      }
-      for (const mark of [8, 12, 12.24, 13, 14, 15]) if (elapsed >= mark && elapsed < mark + .75) this.wave(elapsed - mark, .75, color);
     }
     frame(now) {
-      if (!this.mode) return;
-      const t = (now - this.startTime) / 1000, c = this.ctx;
-      if (c) { c.clearRect(0, 0, this.w, this.h); c.globalAlpha = 1; }
-      if (this.mode === "inspection") this.inspection(t, now);
-      else if (!this.reduced && c) {
-        if (this.mode === "start" || this.mode === "stop") this.wave(t, this.mode === "start" ? .65 : .85);
-        if (this.mode === "start" && t < .5) this.ring(this.radius * (1 + t * 2), (.5 - t) * .4, this.accent);
-        if (this.mode === "expiry") {
-          const p = Math.min(1, t / 1.1);
-          for (let i = 0; i < 90; i++) {
-            const a = i * 6.283 / 90, r = this.radius * (1 - .15 * Math.sin(p * Math.PI)) + Math.sin(i * 5) * 16 * Math.sin(p * Math.PI);
-            c.globalAlpha = (1 - p) * .65; c.fillStyle = "#c68d61";
-            c.fillRect(this.cx + Math.cos(a) * r, this.cy + Math.sin(a) * r + p * p * 100, 2, 2);
-          }
-        }
-      }
-      const duration = this.mode === "start" ? .7 : this.mode === "stop" ? .9 : this.mode === "expiry" ? 1.2 : 0;
-      if (this.mode === "inspection" || t < duration) this.raf = requestAnimationFrame(n => this.frame(n));
-      else { this.canvas.hidden = true; this.mode = ""; }
+      if (this.mode !== "inspection") return;
+      this.inspection(now);
+      this.raf = requestAnimationFrame(n => this.frame(n));
     }
   }
-  const api = { profile, appendProfile, achievements, plan, demoGroups, demoEvent, subStatus, interval, tier, timeLabel, SPECIAL, TITLES, TITLE_EFFECT, RUST, COPY, MIN_REWARD_SOLVE, inspectionCuePaths, pickInspectionCue, Motion };
+  const api = { profile, appendProfile, achievements, plan, demoGroups, demoEvent, subStatus, interval, tier, timeLabel, SPECIAL, TITLES, RUST, COPY, MIN_REWARD_SOLVE, inspectionCuePaths, pickInspectionCue, Motion };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CTEffects = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

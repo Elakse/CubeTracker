@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $cubeRoot = $PSScriptRoot
 $cubeUrl = 'http://127.0.0.1:4173'
 # What the page needs from the server. A process that lacks one of these is an old version still in memory.
-$cubeNeeds = @{ video = 1; environments = 10; surfaces = 2; environmentTuning = 2; patch = 1 }
+$cubeNeeds = @{ video = 1; environments = 11; surfaces = 2; environmentTuning = 2; patch = 1 }
 function Test-CubeServer {
     # /api/status is a few bytes; the library itself is many megabytes, too slow to parse here.
     try { $cubeStatus = Invoke-RestMethod -Uri "$cubeUrl/api/status" -TimeoutSec 2 } catch { return $false }
@@ -21,7 +21,7 @@ if (-not $cubeReady) {
     # like it did nothing at all, and this is the one branch that retires a
     # stale server, so it is the branch nobody exercises until it matters.
     try { $cubePage = Invoke-WebRequest -Uri "$cubeUrl/" -TimeoutSec 2 -UseBasicParsing } catch {}
-    if ($cubePage.Content -match '<title>CubeTracker</title>') {
+    if ($cubePage.Content -match '<title>(CubeTracker|QBo)</title>') {
         # Let it finish filing recent solves; an older version has nothing to file and answers 404.
         try { Invoke-RestMethod -Method Post -Uri "$cubeUrl/api/flush" -TimeoutSec 30 | Out-Null } catch {}
         $cubeListeners = Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue
@@ -37,4 +37,4 @@ if (-not $cubeReady) {
         $cubeReady = Test-CubeServer
     }
 }
-if ($cubeReady) { Start-Process $cubeUrl } else { Write-Error 'CubeTracker could not start. Run node server.mjs in this folder to see details.' }
+if ($cubeReady) { Start-Process $cubeUrl } else { Write-Error 'QBo could not start. Run node server.mjs in this folder to see details.' }
