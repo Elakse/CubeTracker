@@ -48,6 +48,7 @@
   /* The timer's pieces are sized by the window alone, so they keep the same proportions at every zoom. */
   --timer-digits: clamp(62px, min(10.5vw, 25dvh), 320px);
   --timer-scramble: clamp(14px, 1.3vw, 48px);
+  --timer-scramble-max: 53vw;
   --timer-cube-w: 16.5vw;
   --timer-cube-h: min(36dvh, 16.5vw);
   --rail: 0px;          /* the always-visible icon rail on narrow windows */
@@ -4007,8 +4008,10 @@ body.recording-video .live-camera {
 }
 /* One line at this size even for the longest scramble. The button hangs outside, so the moves
    themselves are what is centred over the time. */
-.focus-top .focus-scramble-wrap { position: relative; max-width: none; font-size: var(--timer-scramble); white-space: nowrap; }
-.focus-top .focus-scramble-refresh { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); }
+/* Longer scrambles wrap before they can reach the cube or the solve panel. */
+.focus-top .focus-scramble-wrap { width: var(--timer-scramble-max); max-width: none; font-size: var(--timer-scramble); }
+/* Takes no room of its own, so the moves stay centred over the time. */
+.focus-top .focus-scramble-refresh { margin-right: -32px; }
 /* The button is part of the text, so it always follows the last move. */
 .focus-scramble-wrap {
   max-width: min(46vw, 38em);
@@ -4020,7 +4023,7 @@ body.recording-video .live-camera {
 }
 .focus-scramble {
   display: inline;
-  word-spacing: .3em;
+  word-spacing: .02em;
   color: color-mix(in srgb, var(--ink) 86%, var(--bg));
   border-radius: 8px;
   transition:
@@ -5186,8 +5189,8 @@ dialog.solve-detail:not(.average-detail) .detail-time { font-size: clamp(44px, 7
   body.overview-view .page-enter { grid-template-rows: auto auto minmax(150px, 1fr) minmax(180px, .7fr); }
 }
 @media (max-width: 960px) {
-  .focus-top .focus-scramble-wrap { white-space: normal; max-width: calc(100vw - var(--rail) - var(--panel) - 60px); }
-  .focus-top .focus-scramble-refresh { position: static; transform: none; }
+  .focus-top .focus-scramble-wrap { width: calc(100vw - var(--rail) - var(--panel) - 60px); }
+  .focus-top .focus-scramble-refresh { margin-right: 0; }
   body.overview-view .panel-heading .legend { display: none; }
   body.overview-view .panel-heading h2 { white-space: nowrap; }
 }
@@ -5201,8 +5204,8 @@ dialog.solve-detail:not(.average-detail) .detail-time { font-size: clamp(44px, 7
   .focus-row > * { grid-area: auto; }
   .focus-top { width: 100%; padding: 0 10px; }
   .focus-media { width: auto; }
-  .focus-top .focus-scramble-wrap { font-size: 16px; white-space: normal; max-width: 100%; }
-  .focus-top .focus-scramble-refresh { position: static; transform: none; }
+  .focus-top .focus-scramble-wrap { font-size: 16px; width: 100%; }
+  .focus-top .focus-scramble-refresh { margin-right: 0; }
   .focus-row { row-gap: 6px; }
   .focus-row .timer-result { max-width: calc(100vw - var(--rail) - 16px); }
   .focus-top .focus-scramble-wrap { line-height: 1.45; }

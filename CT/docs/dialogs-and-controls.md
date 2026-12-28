@@ -109,7 +109,7 @@ Every 3D cube box takes its size from tokens at the top of `style.css`, so a new
 
 | Token | Size | Used by |
 | --- | --- | --- |
-| `--timer-cube-w` / `--timer-cube-h`, `--timer-digits`, `--timer-scramble` | shares of the window | the timer's cube, time and scramble. No pixel limits in the usual range, so the layout looks the same at every browser zoom. The cube is centred in the left quarter of the window; only narrow windows stack it. |
+| `--timer-cube-w` / `--timer-cube-h`, `--timer-digits`, `--timer-scramble`, `--timer-scramble-max` | shares of the window | the timer's cube, time and scramble. No pixel limits in the usual range, so the layout looks the same at every browser zoom. The cube is centred in the left quarter of the window; only narrow windows stack it. Scrambles longer than `--timer-scramble-max` wrap, so they never reach the cube or the solve panel. |
 | `--cube-dialog-w` / `--cube-dialog-h` | 400 x 330 | cubes inside dialogs (solve, virtual solve, Trainer case) |
 | studios (Appearance, Lighting) | their own | larger on purpose |
 
