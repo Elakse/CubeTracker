@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The QBo piece, from CT/assets/logo/qbo-icon.svg, inside the 66 dp every launcher shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#15100A" android:pathData="M32.83,30.02L62.22,30.02A2.80,2.80 0 0 1 65.03,32.83L65.03,62.22A2.80,2.80 0 0 1 62.22,65.03L32.83,65.03A2.80,2.80 0 0 1 30.02,62.22L30.02,32.83A2.80,2.80 0 0 1 32.83,30.02Z" />
+    <path android:fillColor="#15100A" android:pathData="M67.30,52.56C70.24,51.26 73.09,50.41 74.69,50.88C75.37,51.09 76.10,51.53 76.40,52.21C77.13,53.86 78.24,70.94 77.91,73.14C77.71,74.39 77.20,75.38 76.30,76.30C75.38,77.20 74.39,77.71 73.14,77.91C70.94,78.24 53.86,77.13 52.21,76.40C51.53,76.10 51.09,75.37 50.88,74.69C50.41,73.09 51.26,70.24 52.56,67.30L62.22,67.30A5.07,5.07 0 0 0 67.30,62.22Z" />
+</vector>

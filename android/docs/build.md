@@ -1,0 +1,30 @@
+# Building
+
+Needs Android Studio's SDK (platform 36) and Java 17 to 24; both are found on their own. Output goes to
+`%LOCALAPPDATA%\CubeTracker\build`, so OneDrive never uploads it.
+
+- `Compilar CubeTracker.cmd -Once` makes `dist/CubeTracker.apk` (release, signed with this computer's debug key).
+- `Compilar CubeTracker.cmd` stays open and runs what is asked in `.loop/steps.txt`, one step per line. The file is
+  removed when taken; `.loop/build.log` ends with `FINISHED`.
+- By hand: `gradlew :core:test`, `gradlew :app:assembleDebug`.
+
+The signing key is `%USERPROFILE%\.android\debug.keystore`. An update must carry the same key as the installed app.
+
+| Step | Does |
+|---|---|
+| `doctor` | Lists the tools found |
+| `test` | Tests of `core` |
+| `build` / `release` | `dist/CubeTracker-debug.apk` / `dist/CubeTracker.apk` |
+| `install` / `installrelease` | Installs in the emulator, starting it if needed |
+| `phone` / `phoneinstall` | Finds the paired phone over wireless debugging / installs `dist/CubeTracker.apk` on it, keeping its data |
+| `seed` | Copies the web library into the emulator; the next `open` imports it |
+| `ui` | Runs `.loop/ui.txt` and prints the app's log |
+| `bridge` / `stopbridge` | A phone link over a copy of the library |
+| `stopemu` | Closes the emulator |
+
+`ui.txt` takes `open <route> [dark|light [tilt]]` (tilt from -1 to 1 holds the pieces turned), `launch` (as from the home screen),
+`gravity x:y:z` (the emulator's own tilt; `0:0:9.8` is lying flat), `tap x y`, `hold x y ms`, `swipe x1 y1 x2 y2 ms`, `key`, `text`, `wait ms`,
+`screen <WxH dpi>` or `screen reset`, and `shot <name>` (to `.loop/shots`). Routes are in `ui/Preview.kt`: `timer`,
+`stats`, `ranks`, `solves`, `solve`, `train`, `case`, `round`, `blind`, `letters`, `settings`, `appearance`, `video`,
+`categories`, `virtual`, `debug`, `solver` (the scan), `check` (a cube already scanned), `intro`, `intro-<milliseconds>` (stands still there),
+`reward-<effect>`, `reward-unlock-<level>`, and `stats-<level>`, `stats-<level>-rusty`, `ranks-<level>` (made-up libraries; level 0 is 137 solves). They exist only in debug builds. A Pixel 9 Pro is `screen 1280x2856 495`.

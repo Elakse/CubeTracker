@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP is only used to reach the computer on the home network. -->
+<network-security-config><base-config cleartextTrafficPermitted="true" /></network-security-config>
