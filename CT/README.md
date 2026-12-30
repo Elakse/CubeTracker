@@ -4,6 +4,8 @@ Formerly CubeTracker: the folder, `Start CubeTracker.cmd` and the saved data kee
 
 A local speedcubing workspace with an interactive 3D cube, timer, algorithm trainer, solve library, and progress analytics.
 
+See [2×2 and 4×4 previews](docs/even-cube-previews.md) for the Appearance selector and shared moulds.
+
 ## Open it
 
 Double-click **Start CubeTracker.cmd**. It opens [CubeTracker](http://127.0.0.1:4173) and runs the local saver in the background. Node.js 22 or newer is required; it is already available on this computer. Use **Stop CubeTracker.cmd** when you are finished.

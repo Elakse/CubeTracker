@@ -610,6 +610,8 @@ const server = http.createServer(async (req, res) => {
         "/assets/dropdown.js",
         "/assets/slider.js",
         "/assets/cube-realistic.js",
+        "/assets/even-cubes.js",
+        "/assets/piece-mould.js",
         "/assets/environments.js",
         "/assets/marks.js",
         "/assets/hdr-worker.js",

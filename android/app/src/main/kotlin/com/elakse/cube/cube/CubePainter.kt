@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.pow
 
 /** What to draw: a pose, how it is held and how it looks. */
-class Scene(val pose: Pose, val look: CubeLook, val pitch: Float, val yaw: Float, val zoom: Float = 1f)
+class Scene(val pose: Pose, val look: CubeLook, val pitch: Float, val yaw: Float, val zoom: Float = 1f, val previewSize: Int = 3)
 
 /** Draws the realistic cubes. Lives on the drawing thread; keeps what it has loaded so changing cube is instant. */
 internal class CubePainter(private val assets: AssetManager) {
@@ -56,7 +56,13 @@ internal class CubePainter(private val assets: AssetManager) {
         val look = scene.look; val model = look.model
         val vinyl = model == Model.Stickers || model == Model.Og; val sculpted = model == Model.Speedcube || model == Model.Uv || model == Model.Og; val coated = model == Model.Uv
         val worn = look.worn
-        val shape = shapes.getOrPut(model.file + if (vinyl && worn) "-worn" else "") { Shape(assets, model.file + if (vinyl && worn) "-worn" else "") }
+        val sample = scene.previewSize != 3
+        val file = when {
+            sample -> "speedcube-" + scene.previewSize
+            vinyl && worn -> model.file + "-worn"
+            else -> model.file
+        }
+        val shape = shapes.getOrPut(file) { Shape(assets, file) }
         val light = lighting.of(look)
         var gloss = light["gloss"]; var spread = light["glossRough"]
         if (worn) { gloss = if (vinyl) gloss * .85f else max(0f, gloss - .34f); spread += if (vinyl) .02f else .05f }
@@ -74,13 +80,21 @@ internal class CubePainter(private val assets: AssetManager) {
         }
         val cap = if (sculpted) .487f else if (vinyl) .486f else .478f
         val items = ArrayList<Item>(120)
-        for (spot in Spot.all) {
-            val at = place(spot.cubie, M.basis(spot.face.right, -spot.face.down, spot.face.normal, cap))
-            items += Item(shape.parts[spot.index], at, CAP, if (scene.pose.pieces != null) spot.face else scene.pose.faces[spot.index])
-            if (model == Model.Og) items += Item(shape.parts[54 + spot.cell], at, HOLDER, null)
+        if (sample) {
+            // Keep the same resting pose and wear attached to every colour as the cross changes.
+            fun direction(colour: Face) = Face.entries.first { scene.pose.faces[it.ordinal * 9 + 4] == colour }.normal
+            val held = M.mul(root, M.basis(direction(Face.R), direction(Face.U), direction(Face.F), 0f))
+            for (face in Face.entries) items += Item(shape.parts[face.ordinal], held, CAP, face)
+            items += Item(shape.parts[Face.entries.size], held, BODY, null)
+        } else {
+            for (spot in Spot.all) {
+                val at = place(spot.cubie, M.basis(spot.face.right, -spot.face.down, spot.face.normal, cap))
+                items += Item(shape.parts[spot.index], at, CAP, if (scene.pose.pieces != null) spot.face else scene.pose.faces[spot.index])
+                if (model == Model.Og) items += Item(shape.parts[54 + spot.cell], at, HOLDER, null)
+            }
+            pieces.forEachIndexed { i, p -> items += Item(shape.parts[63 + i], place(p, M.identity()), BODY, null) }
+            items += Item(shape.parts[89], root, BODY, null)
         }
-        pieces.forEachIndexed { i, p -> items += Item(shape.parts[63 + i], place(p, M.identity()), BODY, null) }
-        items += Item(shape.parts[89], root, BODY, null)
 
         glEnable(GL_DEPTH_TEST); glDepthMask(true); glEnable(GL_CULL_FACE); glDisable(GL_BLEND)
         shape.bind()
@@ -137,7 +151,12 @@ internal class CubePainter(private val assets: AssetManager) {
                     cube.set("uEnvLight", env); cube.set("uCoated", 0f); cube.set("uNormalFilm", 0f); cube.set("uMaps", if (worn) 1.3f else 0f, 0f, if (worn) 1f else 0f, 0f)
                 }
             }
-            if (item.face != null) { val c = colours.getValue(item.face); cube.set("uBase", linear(c.red), linear(c.green), linear(c.blue)) }
+            if (item.face != null) {
+                val c = colours.getValue(item.face)
+                // The exporter reserves five byte levels for tints above 1.0.
+                val gain = if (sample) 255f / 250f else 1f
+                cube.set("uBase", linear(c.red) * gain, linear(c.green) * gain, linear(c.blue) * gain)
+            }
             cube.set("uModel", item.model); shape.draw(item.part)
         }
         glBindVertexArray(0)

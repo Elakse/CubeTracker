@@ -112,15 +112,15 @@ object Fill {
 
 /** The cube as chosen in Appearance: a realistic model, or the simple one. */
 @Composable
-fun CubePicture(pose: Pose, look: CubeLook, orbit: Orbit, modifier: Modifier = Modifier, zoom: Float = 1f) {
+fun CubePicture(pose: Pose, look: CubeLook, orbit: Orbit, modifier: Modifier = Modifier, zoom: Float = 1f, previewSize: Int = 3) {
     val shade = if (palette.dark) .55f else .20f
     val held = if (!look.shadow) modifier else modifier.drawBehind {
         // A soft shadow on the ground under it.
         val c = Offset(size.width / 2, size.height * .95f)
         scale(1f, .17f, c) { drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = shade), .55f to Color.Black.copy(alpha = shade * .45f), 1f to Color.Transparent, center = c, radius = size.width * .42f), size.width * .42f, c) }
     }
-    if (look.flat) FlatCube(pose, look.vivid, held, FLAT_PITCH + orbit.pitch, FLAT_YAW + orbit.yaw)
-    else CubeStage(Scene(pose, look, REAL_PITCH + orbit.pitch, REAL_YAW + orbit.yaw, zoom), held)
+    if (look.flat) FlatCube(pose, look.vivid, held, FLAT_PITCH + orbit.pitch, FLAT_YAW + orbit.yaw, previewSize = previewSize)
+    else CubeStage(Scene(pose, look, REAL_PITCH + orbit.pitch, REAL_YAW + orbit.yaw, zoom, previewSize), held)
 }
 
 /** Plays a sequence of moves over a starting position. [made] are the turns the cube makes and [moves] how they are written, which differ when the cube is held turned. */

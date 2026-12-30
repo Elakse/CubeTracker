@@ -95,21 +95,30 @@ fun AppearancePage() {
     fun cube(block: (CubeLook) -> CubeLook) = app.prefs.update { it.copy(cube = block(it.cube)) }
     var light by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }
     BackHandler(light) { light = false }
-    val pager = rememberPagerState(look.model.ordinal) { Model.entries.size }
-    LaunchedEffect(pager.settledPage) { if (pager.settledPage != look.model.ordinal) cube { it.copy(model = Model.entries[pager.settledPage]) } }
+    var previewSize by remember { mutableStateOf(3) }
+    val sample = previewSize != 3
+    val models = if (sample) listOf(Model.Standard, Model.Speedcube) else Model.entries
+    // Keep sample choices local. Returning to 3x3 restores its active finish.
+    val pager = androidx.compose.runtime.key(sample) {
+        rememberPagerState(if (sample) (if (look.model == Model.Standard) 0 else 1) else look.model.ordinal) { models.size }
+    }
+    LaunchedEffect(pager, pager.settledPage) {
+        if (!sample && pager.settledPage != look.model.ordinal) cube { it.copy(model = models[pager.settledPage]) }
+    }
     val pose = remember(look.cross) { Pose.of(Cube().apply("$SAMPLE ${Cross.turns[look.cross].orEmpty()}")) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            TopRow(Model.entries[pager.currentPage].label, state::back) { IconKey(Glyph.Bulb, "Light", color = if (light) p.accent else p.muted) { light = !light } }
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().steady(), beyondViewportPageCount = 1, key = { it }) { i ->
+            TopRow(models[pager.currentPage].label, state::back) { IconKey(Glyph.Bulb, "Light", color = if (light) p.accent else p.muted) { light = !light } }
+            TextSegments(listOf("2×2", "3×3", "4×4"), previewSize - 2, { previewSize = it + 2 }, Modifier.width(216.dp), 15.sp)
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().steady(), beyondViewportPageCount = 1, key = { previewSize * 10 + it }) { i ->
                 val away = ((pager.currentPage - i) + pager.currentPageOffsetFraction)
                 Box(Modifier.fillMaxSize().graphicsLayer { val k = 1f - away.absoluteValue.coerceAtMost(1f) * .4f; scaleX = k; scaleY = k; rotationZ = -away * 9f; alpha = 1f - away.absoluteValue.coerceAtMost(1f) * .7f }, Alignment.Center) {
-                    CubePicture(pose, look.copy(model = Model.entries[i]), remember { Orbit() }, Modifier.fillMaxHeight().aspectRatio(1.02f))
+                    CubePicture(pose, look.copy(model = models[i]), remember { Orbit() }, Modifier.fillMaxHeight().aspectRatio(1.02f), previewSize = previewSize)
                 }
             }
             Row(Modifier.padding(top = 6.dp, bottom = 18.dp)) {
-                for (m in Model.entries) { val w by animateDpAsState(if (m.ordinal == pager.currentPage) 26.dp else 8.dp, label = "dot"); Box(Modifier.height(30.dp).press(m.label) { scope.launch { pager.animateScrollToPage(m.ordinal) } }.padding(horizontal = 5.dp), Alignment.Center) { Box(Modifier.size(w, 8.dp).clip(CircleShape).background(if (m.ordinal == pager.currentPage) p.accent else p.faint)) } }
+                for ((index, m) in models.withIndex()) { val w by animateDpAsState(if (index == pager.currentPage) 26.dp else 8.dp, label = "dot"); Box(Modifier.height(30.dp).press(m.label) { scope.launch { pager.animateScrollToPage(index) } }.padding(horizontal = 5.dp), Alignment.Center) { Box(Modifier.size(w, 8.dp).clip(CircleShape).background(if (index == pager.currentPage) p.accent else p.faint)) } }
             }
             // The same place holds either the theme or the light, so the cube stays in sight.
             AnimatedContent(light, transitionSpec = { (fadeIn(tween(200)) togetherWith fadeOut(tween(100))).using(SizeTransform(clip = false) { _, _ -> tween(300, easing = FastOutSlowInEasing) }) }, label = "controls") { lit ->

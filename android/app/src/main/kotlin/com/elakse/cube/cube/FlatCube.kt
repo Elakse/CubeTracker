@@ -90,7 +90,7 @@ private fun Color.times(k: Float) = Color(red * k, green * k, blue * k, alpha)
  * flat sticker, all under one lamp. [middlesOnly] greys the rest, to point at a side by its centre.
  */
 @Composable
-fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: Float = -28f, yaw: Float = -36f, letters: Map<String, String>? = null, marked: String? = null, middlesOnly: Boolean = false) {
+fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: Float = -28f, yaw: Float = -36f, letters: Map<String, String>? = null, marked: String? = null, middlesOnly: Boolean = false, previewSize: Int = 3) {
     val blank = palette.faint; val mark = palette.solid; val onMark = palette.onSolid
     val colours = Stickers.of(vivid)
     val measurer = rememberTextMeasurer(cacheSize = 64)
@@ -117,6 +117,27 @@ fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: F
                     place(x, y, z)
                 }
                 if (facing(q)) { path.rewind(); path.rounded(q, .03f); drawPath(path, Simple.groove); drawPath(path, Simple.groove, style = Stroke(size.minDimension * .012f, join = StrokeJoin.Round)) }
+            }
+            if (previewSize != 3) {
+                val step = 3f / previewSize
+                for (face in Face.entries) {
+                    val lit = light[face.ordinal]
+                    val paint = colours.getValue(pose.faces[face.ordinal * 9 + 4]).times(.80f + .20f * lit)
+                    for (row in 0 until previewSize) for (col in 0 until previewSize) {
+                        fun patch(half: Float, radius: Float, colour: Color) {
+                            val q = Array(4) { i ->
+                                val u = (col + .5f + if (i == 0 || i == 3) -half else half) * step - 1.5f
+                                val v = (row + .5f + if (i < 2) -half else half) * step - 1.5f
+                                val n = face.normal; val r = face.right; val d = face.down
+                                place(n.x * 1.5f + r.x * u + d.x * v, n.y * 1.5f + r.y * u + d.y * v, n.z * 1.5f + r.z * u + d.z * v)
+                            }
+                            if (facing(q)) { path.rewind(); path.rounded(q, radius); drawPath(path, colour) }
+                        }
+                        patch(Simple.PIECE, Simple.PIECE_ROUND, Simple.plastic.times(.34f + .66f * lit))
+                        patch(Simple.STICKER, Simple.STICKER_ROUND, paint)
+                    }
+                }
+                continue
             }
             for (s in Spot.all) {
                 if (layer != null && (s.cubie dot turn!!.axis) != layer) continue

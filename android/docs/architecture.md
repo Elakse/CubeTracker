@@ -1,5 +1,7 @@
 # Architecture
 
+[Even-size Appearance previews](../../CT/docs/even-cube-previews.md) covers the shared geometry and Android asset export.
+
 ```
 core/   pure Kotlin, no Android. The rules of cubing and of the library. Tested.
 haptics/ the vibration engine (Tacto, in Java), copied from Uaverse. Knows nothing about cubes.

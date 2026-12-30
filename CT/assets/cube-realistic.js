@@ -1,5 +1,7 @@
 /* Optional, on-demand renderer. All geometry, textures and studio light are local. */
 import * as T from "./vendor/three.module.js";
+import { capVariants, clippedBody, dot, restPoses } from "./piece-mould.js";
+import { evenMould } from "./even-cubes.js";
 import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
 import { prepareEnvironment } from "./vendor/rgbe-loader.js";
 // The manifest ships as a classic script (app.js cannot import), so it is read
@@ -748,19 +750,7 @@ function capPlan(model, settings, wear) {
     : capVariants().slice(0, spread).map(v => ({ shift: v.shift, chip: v.chip }));
   return { cells, spread, variants };
 }
-function capVariants() {
-  // One entry per cap: its texture offset and tiny moulding-colour variation.
-  // Deterministic, so a cube looks the same every time it is built.
-  let seed = 991;
-  const next = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
-  return Array.from({ length: 54 }, (_, index) => {
-    const shift = [next(), next()];
-    const tint = [1 + (next() - .5) * .035, 1 + (next() - .5) * .035, 1 + (next() - .5) * .035];
-    // Unique film outlines without changing the scratch/tint random sequence.
-    const chip = index;
-    return { shift, tint, chip, cell: index % 9 };
-  });
-}
+
 
 function softboxMap(size = 128) {
   // A diffusion panel has a bright center and feathered edges. A solid white
@@ -1243,9 +1233,6 @@ function pieceBodyGeometry(model, p, quality) {
 function buildPieceBodyGeometry(model, p, quality) {
   const body = BODY[model] ?? BODY.speedcube;
   const samples = quality === "low" ? 64 : quality === "balanced" ? 96 : 144;
-  const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
-  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-  const unit = a => { const length = Math.hypot(...a); return a.map(v => v / length); };
   const planes = [];
   const addPlane = (n, d) => {
     if (!planes.some(plane => dot(plane.n, n) > 1 - 1e-10 && Math.abs(plane.d - d) < 1e-8)) planes.push({ n, d });
@@ -1266,66 +1253,7 @@ function buildPieceBodyGeometry(model, p, quality) {
       addPlane(face.right.map((v, axis) => v * nx + face.up[axis] * ny), nx * a[0] + ny * a[1] - body.inset);
     }
   }
-  const positions = [], normals = [], uvs = [], indices = [];
-  for (const plane of planes) {
-    const n = plane.n;
-    const reference = Math.abs(n[2]) < .9 ? [0, 0, 1] : [0, 1, 0];
-    const u = unit(cross(reference, n)), v = cross(n, u);
-    let polygon = [[-2,-2],[2,-2],[2,2],[-2,2]].map(([x,y]) => n.map((value, axis) => value * plane.d + u[axis]*x + v[axis]*y));
-    for (const other of planes) {
-      if (other === plane) continue;
-      const clipped = [];
-      for (let i = 0; i < polygon.length; i++) {
-        const a = polygon[i], b = polygon[(i+1) % polygon.length];
-        const da = dot(other.n, a) - other.d, db = dot(other.n, b) - other.d;
-        if (da <= 1e-9) clipped.push(a);
-        if ((da < -1e-9 && db > 1e-9) || (da > 1e-9 && db < -1e-9)) {
-          const t = da / (da-db);
-          clipped.push(a.map((value, axis) => value + (b[axis]-value)*t));
-        }
-      }
-      polygon = clipped;
-      if (polygon.length < 3) break;
-    }
-    if (polygon.length < 3) continue;
-    const start = positions.length / 3;
-    // A genuine 2D surface parameterization: both wall direction and depth
-    // vary, so normal-map scratches never collapse into stretched streaks.
-    for (const point of polygon) {
-      positions.push(...point);
-      normals.push(...n);
-      uvs.push(dot(point, u)/.9 + .5, dot(point, v)/.9 + .5);
-    }
-    for (let i = 1; i < polygon.length-1; i++) {
-      const a = polygon[i].map((value, axis) => value-polygon[0][axis]);
-      const b = polygon[i+1].map((value, axis) => value-polygon[0][axis]);
-      if (Math.hypot(...cross(a,b)) > 1e-7) indices.push(start, start+i, start+i+1);
-    }
-  }
-  // Smooth only the shallow contour facets. The cap/side and intersecting
-  // prism boundaries retain their hard normals and their exact right angles.
-  const coincident = new Map();
-  for (let i = 0; i < positions.length; i += 3) {
-    const key = positions.slice(i, i+3).map(value => Math.round(value * 1e7)).join(",");
-    if (!coincident.has(key)) coincident.set(key, []);
-    coincident.get(key).push(i);
-  }
-  const flatNormals = normals.slice();
-  for (const vertices of coincident.values()) for (const i of vertices) {
-    const normal = flatNormals.slice(i, i+3), sum = [0,0,0];
-    for (const j of vertices) {
-      const adjacent = flatNormals.slice(j, j+3);
-      if (dot(normal, adjacent) > .97) for (let axis = 0; axis < 3; axis++) sum[axis] += adjacent[axis];
-    }
-    const smooth = unit(sum);
-    for (let axis = 0; axis < 3; axis++) normals[i+axis] = smooth[axis];
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  return geometry;
+  return clippedBody(planes);
 }
 
 export class RealisticCube {
@@ -1905,14 +1833,9 @@ export class RealisticCube {
     this.scratch = new T.Vector3();
     this.basis = new T.Matrix4();
     this.base = new T.Quaternion();
-    let seed = 20260907;
-    const next = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 2147483648 - 1; };
-    const radians = tilt * Math.PI / 180;
+    const nextPose = restPoses(offset, tilt);
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
-      this.jitter.set(`${x},${y},${z}`, {
-        offset: new T.Vector3(next() * offset, next() * offset, next() * offset),
-        rotation: new T.Quaternion().setFromEuler(new T.Euler(next() * radians, next() * radians, next() * radians)),
-      });
+      this.jitter.set(`${x},${y},${z}`, nextPose());
     }
   }
   pieceJitter(p) { return this.jitter?.get(`${p[0] | 0},${p[1] | 0},${p[2] | 0}`); }
@@ -2631,6 +2554,34 @@ export class RealisticCube {
     if (this.markMaterial && coated) this.markMaterial.envMapIntensity = env;
     this.render();
   }
+  // Appearance uses the normal Speedcube shader, including its separate ABS
+  // material, environment, shadows and wear. Park the 3x3 meshes for reuse.
+  showSample(size) {
+    if (this.sample?.size === size) return;
+    if (this.sample) {
+      this.sample.group.removeFromParent();
+      this.sample.geometry.forEach(g => g.dispose());
+      this.sample = null;
+      this.mark?.scale.setScalar(1);
+    }
+    this.faces.forEach(mesh => mesh.visible = !size);
+    this.bodies.forEach(({mesh}) => mesh.visible = !size);
+    if (!size) return;
+    if (this.mark) this.mark.visible = false;
+    const group = new T.Group(), { facesByName, bodies, seat, logoFrame } = evenMould(size);
+    const add = (geometry, material) => {
+      const mesh = new T.Mesh(geometry, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    for (const [face, caps] of facesByName) {
+      for (const cap of caps) add(cap, this.faceMaterials[face]);
+    }
+    for (const body of bodies) add(body, this.shellMaterial);
+    add(seat, this.shellMaterial);
+    this.sample = { size, group, logoFrame, geometry: group.children.map(mesh => mesh.geometry) };
+    this.root.add(group);
+  }
   draw(stickers, spec, fraction, separation = null) {
     if (this.disposed) return;
     this.lastDraw = [stickers, spec, fraction, separation];
@@ -2648,6 +2599,26 @@ export class RealisticCube {
         material.needsUpdate = true;
       }
       this.canvas.dataset.surfaceExplosion = String(exploded);
+    }
+    const sampleSize = stickers[0]?.sampleSize;
+    if (sampleSize || this.sample) this.showSample(sampleSize);
+    if (sampleSize) {
+      const { right, down, n } = stickers[0]; // U is the first face
+      const frame = new T.Matrix4().makeBasis(vector(right), vector(n), vector(down));
+      this.sample.group.quaternion.setFromRotationMatrix(frame);
+      if (spec) this.sample.group.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(vector(spec.axis), spec.angle * fraction));
+      if (this.mark) {
+        const offset = sampleSize === 2 ? .75 : .348;
+        this.mark.visible = LOGOS;
+        this.mark.scale.setScalar(offset * 2);
+        this.mark.position.setFromMatrixPosition(this.sample.logoFrame).applyQuaternion(this.sample.group.quaternion);
+        this.mark.quaternion.setFromRotationMatrix(this.sample.logoFrame).premultiply(this.sample.group.quaternion);
+        this.mark.rotateX(-Math.PI / 2);
+        if (this.markRoll) this.mark.quaternion.multiply(this.markRoll);
+      }
+      this.invalidateShadow();
+      this.render();
+      return;
     }
     const q = spec ? new T.Quaternion().setFromAxisAngle(vector(spec.axis), spec.angle * fraction) : null;
     for (const { mesh, p } of this.bodies) {
@@ -2962,6 +2933,7 @@ export class RealisticCube {
     if (this.slot && STUDIO.get(this.slot) === this) STUDIO.delete(this.slot);
     this.observer?.disconnect();
     this.canvas?.removeEventListener("webglcontextlost", this.onLost);
+    this.sample?.geometry.forEach(g => g.dispose());
     this.geometries.forEach(g => g.dispose());
     this.materials.forEach(m => m.dispose());
     this.scene?.traverse(o => o.shadow?.dispose());

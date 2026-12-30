@@ -2817,7 +2817,18 @@ ${rankCard(status, true)}
     const css = (v) => [v[0], -v[1], v[2]];
     return `matrix3d(${[...css(right), 0, ...css(down), 0, ...css(normal), 0, ...css(at), 1].map((v) => (Math.abs(v) < 1e-9 ? 0 : v)).join(",")})`;
   }
+  // Solved display pieces, kept out of the timer and moves engine.
+  function sampleStickers(sampleSize) {
+    return Object.entries(C.FACES).flatMap(([face, basis]) =>
+      Array.from({ length: sampleSize ** 2 }, (_, cell) => ({ ...basis, face, cell, sampleSize, p: basis.n })));
+  }
   function stickerMatrix(s, separation = null) {
+    if (s.sampleSize) {
+      const size = s.sampleSize, width = 3 / size, mid = (size - 1) / 2;
+      const x = s.cell % size - mid, y = Math.floor(s.cell / size) - mid;
+      const at = s.n.map((v, i) => v * CUBE_PLANE + width * CUBE_STEP * (x * s.right[i] + y * s.down[i]));
+      return planeMatrix(s.right, s.down, s.n, at) + ` scale(${width})`;
+    }
     const step = CUBE_STEP + (separation ?? 0) * .52,
       plane = CUBE_PLANE + (separation ?? 0) * 1.05;
     return planeMatrix(s.right, s.down, s.n, s.p.map((v, j) => v * step + s.n[j] * (plane - step)));
@@ -2921,6 +2932,8 @@ ${rankCard(status, true)}
       }
       // innerHTML wipes any throbber the caller mounted for the loading shell;
       // keep the same node so its compositor animation never restarts.
+      this.sampleSize = options.sampleSize;
+      if (this.sampleSize) this.cube = { stickers: sampleStickers(this.sampleSize) };
       const pendingThrobber = mount.querySelector(":scope > .cube-throbber");
       mount.innerHTML = `<div class="cube-stage" data-mode="3d" tabindex="0" role="img" aria-label="3 by 3 cube, white up and green front. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset."><div class="cube-world"></div></div>`;
       if (pendingThrobber) mount.append(pendingThrobber);
@@ -3019,7 +3032,9 @@ ${rankCard(status, true)}
       const colors = CUBE_PALETTES[this.appearance.cubePalette].colors;
       this.elements.forEach((el, i) => { el.style.setProperty("--tile", colors[this.cube.stickers[i].face]); });
       if (this.mode === "net") this.drawNet();
-      this.stage.setAttribute("aria-label", "3 by 3 cube. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset.");
+      this.stage.setAttribute("aria-label", this.sampleSize
+        ? `${this.sampleSize} by ${this.sampleSize} preview. Drag or use arrow keys to rotate, Home to reset.`
+        : "3 by 3 cube. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset.");
       this.realisticWanted = this.appearance.cubeFinish !== "standard";
       // A model, quality, environment, wear or core change rebuilds the whole
       // renderer and blocks the main thread. Only that path earns the loading
@@ -3283,6 +3298,7 @@ ${rankCard(status, true)}
       );
     }
     toggleMode() {
+      if (this.sampleSize) return;
       const next = this.mode === "net" ? "3d" : "net";
       this.setMode(next);
       if (this === scene) {
@@ -5277,6 +5293,28 @@ ${rankCard(status, true)}
       }, 0));
     });
   }
+  let previewSize = 3, previewFinish = "standard";
+  const previewModels = ["standard", "speedcube"];
+  const previewLook = () => previewSize === 3 ? null : { ...pref, cubeFinish: previewFinish };
+  function previewHeader() {
+    const finish = previewSize === 3 ? pref.cubeFinish : previewFinish;
+    const models = previewSize === 3 ? Object.keys(CUBE_MODELS) : previewModels;
+    $(".cube-carousel").dataset.model = finish;
+    $("#cube-model-name").textContent = CUBE_MODELS[finish].label;
+    $(".cube-carousel-dots").innerHTML = models.map(key =>
+      `<i data-cube-dot="${key}" class="${key === finish ? "on" : ""}"></i>`).join("");
+    document.querySelectorAll("[data-preview-size]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.previewSize) === previewSize)));
+    $(".cube-studio-launch").hidden = previewSize !== 3;
+  }
+  function selectPreview(size) {
+    clearTimeout(cubeApplyTimer);
+    if (previewSize === 3) previewFinish = pref.cubeFinish === "standard" ? "standard" : "speedcube";
+    previewSize = size;
+    appearanceScene?.destroy();
+    appearanceScene = null;
+    previewHeader();
+    loadAppearanceCube();
+  }
   function loadAppearanceCube() {
     const token = ++appearanceLoadToken,
       mount = $("#appearance-cube");
@@ -5287,8 +5325,8 @@ ${rankCard(status, true)}
     requestAnimationFrame(() => requestAnimationFrame(() => {
       appearanceSuspension.then(() => setTimeout(() => {
         if (token !== appearanceLoadToken || !mount.isConnected || !$("#dialog").open) return;
-        appearanceScene = new CubeScene(mount, "R R'", null, { zoom: .8 });
-        if (pref.cubeFinish === "standard") {
+        appearanceScene = new CubeScene(mount, "R R'", previewLook(), { zoom: .8, studio: false, sampleSize: previewSize === 3 ? undefined : previewSize });
+        if (appearanceScene.appearance.cubeFinish === "standard") {
           appearanceScene.yaw = -42;
           appearanceScene.orbit();
         }
@@ -5296,6 +5334,7 @@ ${rankCard(status, true)}
     }));
   }
   function appearance() {
+    previewSize = 3;
     appearanceSuspension = suspendMainCubeForAppearance();
     const modes = [
         ["system", "System"],
@@ -5316,9 +5355,10 @@ ${rankCard(status, true)}
     // setting under a small preview.
     showDialog(
       "Appearance",
-      `<div class="appearance-layout"><div class="appearance-scroll"><div class="appearance-section"><h3 class="group-label">Display mode</h3><div class="mode-options">${modes.map(([value, label]) => `<button class="mode-choice ${pref.theme === value ? "active" : ""}" data-theme-choice="${value}"><span class="mode-preview mode-preview-${value}"><i></i><i></i><i></i></span><strong>${label}</strong></button>`).join("")}</div></div><div class="appearance-section"><h3 class="group-label">Color theme<span class="group-value" data-accent-name>${accents.find(([value]) => value === pref.accent)[1]}</span></h3><div class="accent-options">${accents.map(([value, label]) => `<button class="accent-choice ${pref.accent === value ? "active" : ""}" data-accent-choice="${value}" aria-label="${label}" title="${label}"><i class="accent-swatch"></i>${icon("check")}</button>`).join("")}</div></div></div><div class="appearance-divider" aria-hidden="true"></div><div class="appearance-cube-pane"><div class="cube-pane-head"><h3 class="group-label">Cube</h3><button class="btn btn-quiet cube-studio-launch" data-action="lighting-studio">${icon("expand")}Lighting studio</button></div><div class="cube-workspace"><div class="cube-preview-column"><div class="cube-carousel" role="region" aria-roledescription="carousel" aria-label="Cube models" data-model="${pref.cubeFinish}"><div class="cube-carousel-frame"><div class="cube-carousel-track"><div id="appearance-cube"></div><div class="cube-carousel-caption"><strong id="cube-model-name">${model.label}</strong></div></div><button class="cube-nav cube-nav-prev" data-cube-step="-1" aria-label="Previous cube">${icon("left")}</button><button class="cube-nav cube-nav-next" data-cube-step="1" aria-label="Next cube">${icon("chevron")}</button></div><div class="cube-carousel-dots" aria-hidden="true">${Object.keys(CUBE_MODELS).map(value => `<i data-cube-dot="${value}"${value === pref.cubeFinish ? ` class="on"` : ""}></i>`).join("")}</div></div>${crossSetting}</div><div class="cube-controls"><div class="cube-setting cube-color-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("cube", pref.cubePalette)}</div><div class="cube-setting cube-core-setting"><h3 class="group-label">Core</h3><div class="cube-core-row">${coreChoices("cube", pref.cubeCore)}${toggleRow("cube-floor-shadow", pref.cubeFloorShadow, "Floor shadow", "", "cube-floor-shadow-toggle")}</div></div><div class="cube-setting cube-wear-setting">${toggleRow("cube-wear", pref.cubeWear, "Surface wear")}${LOGOS_AVAILABLE ? toggleRow("cube-logos", pref.cubeLogos, "Cube logos") : ""}</div><div class="cube-settings-row">${cubeSelect("cube-quality", "Graphics quality", CUBE_QUALITY, pref.cubeQuality)}${cubeSelect("cube-environment", "Environment", CUBE_ENVIRONMENTS, pref.cubeEnvironment)}</div></div></div></div></div><p id="cube-finish-status" class="cube-finish-status" role="status"></p>`,
+      `<div class="appearance-layout"><div class="appearance-scroll"><div class="appearance-section"><h3 class="group-label">Display mode</h3><div class="mode-options">${modes.map(([value, label]) => `<button class="mode-choice ${pref.theme === value ? "active" : ""}" data-theme-choice="${value}"><span class="mode-preview mode-preview-${value}"><i></i><i></i><i></i></span><strong>${label}</strong></button>`).join("")}</div></div><div class="appearance-section"><h3 class="group-label">Color theme<span class="group-value" data-accent-name>${accents.find(([value]) => value === pref.accent)[1]}</span></h3><div class="accent-options">${accents.map(([value, label]) => `<button class="accent-choice ${pref.accent === value ? "active" : ""}" data-accent-choice="${value}" aria-label="${label}" title="${label}"><i class="accent-swatch"></i>${icon("check")}</button>`).join("")}</div></div></div><div class="appearance-divider" aria-hidden="true"></div><div class="appearance-cube-pane"><div class="cube-pane-head"><div class="preview-sizes" role="group" aria-label="Preview size">${[2,3,4].map(n => `<button data-preview-size="${n}" title="Preview ${n}×${n}">${n}×${n}</button>`).join("")}</div><button class="btn btn-quiet cube-studio-launch" data-action="lighting-studio">${icon("expand")}Lighting studio</button></div><div class="cube-workspace"><div class="cube-preview-column"><div class="cube-carousel" role="region" aria-roledescription="carousel" aria-label="Cube models" data-model="${pref.cubeFinish}"><div class="cube-carousel-frame"><div class="cube-carousel-track"><div id="appearance-cube"></div><div class="cube-carousel-caption"><strong id="cube-model-name">${model.label}</strong></div></div><button class="cube-nav cube-nav-prev" data-cube-step="-1" aria-label="Previous cube">${icon("left")}</button><button class="cube-nav cube-nav-next" data-cube-step="1" aria-label="Next cube">${icon("chevron")}</button></div><div class="cube-carousel-dots" aria-hidden="true">${Object.keys(CUBE_MODELS).map(value => `<i data-cube-dot="${value}"${value === pref.cubeFinish ? ` class="on"` : ""}></i>`).join("")}</div></div>${crossSetting}</div><div class="cube-controls"><div class="cube-setting cube-color-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("cube", pref.cubePalette)}</div><div class="cube-setting cube-core-setting"><h3 class="group-label">Core</h3><div class="cube-core-row">${coreChoices("cube", pref.cubeCore)}${toggleRow("cube-floor-shadow", pref.cubeFloorShadow, "Floor shadow", "", "cube-floor-shadow-toggle")}</div></div><div class="cube-setting cube-wear-setting">${toggleRow("cube-wear", pref.cubeWear, "Surface wear")}${LOGOS_AVAILABLE ? toggleRow("cube-logos", pref.cubeLogos, "Cube logos") : ""}</div><div class="cube-settings-row">${cubeSelect("cube-quality", "Graphics quality", CUBE_QUALITY, pref.cubeQuality)}${cubeSelect("cube-environment", "Environment", CUBE_ENVIRONMENTS, pref.cubeEnvironment)}</div></div></div></div></div><p id="cube-finish-status" class="cube-finish-status" role="status"></p>`,
       "appearance-dialog",
     );
+    previewHeader();
     loadAppearanceCube();
   }
   const tuningText = (key, value) => Number(value).toFixed(key === "glossRough" ? 3 : 2);
@@ -5466,6 +5506,10 @@ ${rankCard(status, true)}
   function applyCubeSelection(crossFrom = null) {
     playCtl?.refresh();
     updateCubeSelectionUI();
+    if (previewSize !== 3 && $("#appearance-cube")) {
+      previewHeader();
+      if (appearanceScene) appearanceScene.appearance = previewLook();
+    }
     scene?.setAppearance();
     drawerScene?.setAppearance();
     if (crossFrom && crossFrom !== pref.cubeCross) appearanceScene?.animateCross(crossFrom, pref.cubeCross);
@@ -5477,6 +5521,11 @@ ${rankCard(status, true)}
   // Navigation always responds immediately. Coalesce rapid presses before
   // preparing the selected model; the loading shell stays still throughout.
   function stepCubeModel(direction) {
+    if (previewSize !== 3) {
+      previewFinish = previewModels[1 - previewModels.indexOf(previewFinish)];
+      selectPreview(previewSize);
+      return;
+    }
     const models = Object.keys(CUBE_MODELS);
     pref.cubeFinish = models[(models.indexOf(pref.cubeFinish) + direction + models.length) % models.length];
     updateCubeSelectionUI();
@@ -5839,6 +5888,11 @@ ${rankCard(status, true)}
       );
       if ($("#trend-name")) $("#trend-name").textContent = pref.trend;
       mountTrend();
+      return;
+    }
+    if (b.dataset.previewSize) {
+      const size = Number(b.dataset.previewSize);
+      if (size !== previewSize) selectPreview(size);
       return;
     }
     if (b.dataset.cubeStep) {

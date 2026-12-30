@@ -2553,7 +2553,11 @@ dialog.solve-detail .dialog-body label.field {
 .appearance-cube-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; padding-top: 4px; }
 .cube-pane-head, .appearance-section > .group-label { align-items: center; min-height: 28px; margin-bottom: 0; }
 .cube-pane-head { display: flex; justify-content: space-between; gap: 12px; }
-.cube-pane-head .group-label { margin: 0; }
+.preview-sizes { display: flex; gap: 4px; }
+.preview-sizes button { padding: 6px 9px; font-weight: 650; color: var(--muted); border-bottom: 2px solid transparent; transition: color .18s, border-color .18s; }
+.preview-sizes button:hover, .preview-sizes button[aria-pressed=true] { color: var(--green); }
+.preview-sizes button[aria-pressed=true] { border-color: currentColor; }
+.cube-pane-head .cube-studio-launch[hidden] { display: none; }
 .cube-studio-launch { flex: none; padding: 5px 11px; }
 .cube-studio-launch svg { width: 13px; height: 13px; }
 .cube-workspace { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 36px; min-width: 0; min-height: 0; align-items: stretch; }
