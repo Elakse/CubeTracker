@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.elakse.cube.core.Alg
+import com.elakse.cube.core.Board
 import com.elakse.cube.core.Cube
 import com.elakse.cube.core.Face
 import com.elakse.cube.core.Spot
@@ -71,12 +72,14 @@ fun Lens.pick(at: Offset): Spot? {
         facing(q) && (0..3).all { i -> val a = q[i]; val b = q[(i + 1) % 4]; (b.x - a.x) * (at.y - a.y) - (b.y - a.y) * (at.x - a.x) >= 0 }
     }
 }
+/** How wide a piece is: a cube of any size takes three units. */
+private fun step(board: Board) = 3f / board.size
 /** The corners of a square on a sticker's place, [half] as wide as a piece. */
 private fun corners(s: Spot, half: Float, place: (Float, Float, Float) -> Offset): Array<Offset> {
-    val n = s.face.normal; val r = s.face.right; val d = s.face.down; val p = s.cubie; val h = .5f
+    val n = s.face.normal; val r = s.face.right; val d = s.face.down; val p = s.cubie; val wide = step(s.board); val k = wide / s.board.unit; val h = wide / 2
     fun one(i: Int): Triple<Float, Float, Float> {
-        val a = if (i == 0 || i == 3) -half else half; val b = if (i < 2) -half else half
-        return Triple(p.x + n.x * h + r.x * a + d.x * b, p.y + n.y * h + r.y * a + d.y * b, p.z + n.z * h + r.z * a + d.z * b)
+        val a = (if (i == 0 || i == 3) -half else half) * wide; val b = (if (i < 2) -half else half) * wide
+        return Triple(p.x * k + n.x * h + r.x * a + d.x * b, p.y * k + n.y * h + r.y * a + d.y * b, p.z * k + n.z * h + r.z * a + d.z * b)
     }
     return Array(4) { val (x, y, z) = one(it); place(x, y, z) }
 }
@@ -87,10 +90,10 @@ private fun Color.times(k: Float) = Color(red * k, green * k, blue * k, alpha)
 
 /**
  * The simple cube, drawn directly: crisp at any size and able to carry letters. Dark pieces with a groove between them, each with a
- * flat sticker, all under one lamp. [middlesOnly] greys the rest, to point at a side by its centre.
+ * flat sticker, all under one lamp. Every size takes the same room. [middlesOnly] greys the rest, to point at a side by its centre.
  */
 @Composable
-fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: Float = -28f, yaw: Float = -36f, letters: Map<String, String>? = null, marked: String? = null, middlesOnly: Boolean = false, previewSize: Int = 3) {
+fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: Float = -28f, yaw: Float = -36f, letters: Map<String, String>? = null, marked: String? = null, middlesOnly: Boolean = false) {
     val blank = palette.faint; val mark = palette.solid; val onMark = palette.onSolid
     val colours = Stickers.of(vivid)
     val measurer = rememberTextMeasurer(cacheSize = 64)
@@ -98,9 +101,10 @@ fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: F
     Canvas(modifier) {
         val lens = Lens(pitch, yaw, size)
         val turn = pose.turn
-        val layers: List<Int?> = if (turn == null) listOf(null) else if (lens.depth(turn.axis) < 0) listOf(1, 0, -1) else listOf(-1, 0, 1)
+        val board = pose.board; val reach = step(board) / board.unit; val thick = step(board) / 2
+        val layers: List<Int?> = if (turn == null) listOf(null) else if (lens.depth(turn.axis) < 0) board.layers.toList().reversed() else board.layers.toList()
         for (layer in layers) {
-            val spin = turn != null && turn.moves(turn.axis * layer!!)
+            val spin = turn != null && turn.carries(layer!!)
             val co = cos(pose.angle); val si = sin(pose.angle)
             fun carried(x: Float, y: Float, z: Float): P3 {
                 if (!spin) return P3(x, y, z)
@@ -113,33 +117,12 @@ fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: F
                 val q = Array(4) { i ->
                     val a = if (i == 0 || i == 3) -1.5f else 1.5f; val b = if (i < 2) -1.5f else 1.5f
                     var x = face.normal.x * 1.5f + face.right.x * a + face.down.x * b; var y = face.normal.y * 1.5f + face.right.y * a + face.down.y * b; var z = face.normal.z * 1.5f + face.right.z * a + face.down.z * b
-                    if (layer != null) { val ax = turn!!.axis; val h = ax.x * x + ax.y * y + ax.z * z; val to = (if (h > 0) layer + .5f else layer - .5f) - h; x += ax.x * to; y += ax.y * to; z += ax.z * to }
+                    if (layer != null) { val ax = turn!!.axis; val h = ax.x * x + ax.y * y + ax.z * z; val to = layer * reach + (if (h > 0) thick else -thick) - h; x += ax.x * to; y += ax.y * to; z += ax.z * to }
                     place(x, y, z)
                 }
                 if (facing(q)) { path.rewind(); path.rounded(q, .03f); drawPath(path, Simple.groove); drawPath(path, Simple.groove, style = Stroke(size.minDimension * .012f, join = StrokeJoin.Round)) }
             }
-            if (previewSize != 3) {
-                val step = 3f / previewSize
-                for (face in Face.entries) {
-                    val lit = light[face.ordinal]
-                    val paint = colours.getValue(pose.faces[face.ordinal * 9 + 4]).times(.80f + .20f * lit)
-                    for (row in 0 until previewSize) for (col in 0 until previewSize) {
-                        fun patch(half: Float, radius: Float, colour: Color) {
-                            val q = Array(4) { i ->
-                                val u = (col + .5f + if (i == 0 || i == 3) -half else half) * step - 1.5f
-                                val v = (row + .5f + if (i < 2) -half else half) * step - 1.5f
-                                val n = face.normal; val r = face.right; val d = face.down
-                                place(n.x * 1.5f + r.x * u + d.x * v, n.y * 1.5f + r.y * u + d.y * v, n.z * 1.5f + r.z * u + d.z * v)
-                            }
-                            if (facing(q)) { path.rewind(); path.rounded(q, radius); drawPath(path, colour) }
-                        }
-                        patch(Simple.PIECE, Simple.PIECE_ROUND, Simple.plastic.times(.34f + .66f * lit))
-                        patch(Simple.STICKER, Simple.STICKER_ROUND, paint)
-                    }
-                }
-                continue
-            }
-            for (s in Spot.all) {
+            for (s in board.spots) {
                 if (layer != null && (s.cubie dot turn!!.axis) != layer) continue
                 val piece = corners(s, Simple.PIECE, place = ::place)
                 if (!facing(piece)) continue
@@ -166,10 +149,11 @@ private fun DrawScope.letter(measurer: TextMeasurer, text: String, q: Array<Offs
     withTransform({ transform(m) }) { drawText(l, topLeft = Offset(-l.size.width / 2f, -l.size.height / 2f)) }
 }
 
-private val NET = mapOf(Face.U to (3 to 0), Face.L to (0 to 3), Face.F to (3 to 3), Face.R to (6 to 3), Face.B to (9 to 3), Face.D to (3 to 6))
+/** Where each side is on the net, in sides. */
+private val NET = mapOf(Face.U to (1 to 0), Face.L to (0 to 1), Face.F to (1 to 1), Face.R to (2 to 1), Face.B to (3 to 1), Face.D to (1 to 2))
 
-/** Where a net cell is, as a fraction of the net's box (12 x 9 cells). */
-fun netCell(s: Spot): Pair<Int, Int> { val (x, y) = NET.getValue(s.face); return x + s.cell % 3 to y + s.cell / 3 }
+/** Which cell of the net a sticker is: four sides across and three down. */
+fun netCell(s: Spot): Pair<Int, Int> { val (x, y) = NET.getValue(s.face); val n = s.board.size; return x * n + s.cell % n to y * n + s.cell / n }
 fun pickNet(at: Offset, size: Size): Spot? {
     val cell = minOf(size.width / 12, size.height / 9)
     val x = ((at.x - (size.width - cell * 12) / 2) / cell).toInt(); val y = ((at.y - (size.height - cell * 9) / 2) / cell).toInt()
@@ -181,9 +165,9 @@ fun CubeNet(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, letters: 
     val colours = Stickers.of(vivid); val mark = palette.solid; val onMark = palette.onSolid
     val measurer = rememberTextMeasurer(cacheSize = 64)
     Canvas(modifier) {
-        val cell = minOf(size.width / 12, size.height / 9)
-        val left = (size.width - cell * 12) / 2; val top = (size.height - cell * 9) / 2; val gap = cell * .06f
-        for (s in Spot.all) {
+        val across = pose.size * 4; val down = pose.size * 3; val cell = minOf(size.width / across, size.height / down)
+        val left = (size.width - cell * across) / 2; val top = (size.height - cell * down) / 2; val gap = cell * .06f
+        for (s in pose.board.spots) {
             val (x, y) = netCell(s)
             val at = Offset(left + x * cell + gap, top + y * cell + gap); val side = Size(cell - 2 * gap, cell - 2 * gap)
             drawRoundRect(if (s.name == marked) mark else colours.getValue(pose.faces[s.index]), at, side, CornerRadius(cell * .2f))

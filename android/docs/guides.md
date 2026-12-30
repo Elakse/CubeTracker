@@ -8,7 +8,7 @@
 
 **Add an icon.** An entry in `Glyph` (`design/Icons.kt`): an SVG path on a 24-unit grid, drawn as a 1.9 stroke.
 
-**Change or add a rank.** Thresholds are `LADDER` and materials `MATERIAL`, in the same order, in `core/Titles.kt`; the colours of
+**Change or add a rank.** Thresholds are the `ladder` of each `Puzzle` (`core/Model.kt`), equal to the web's, and materials `MATERIAL`, in the same order, in `core/Titles.kt`; the colours of
 its words are a line in `DYES` (`reward/RankLook.kt`), copied from `CT/assets/rank-cards.css`. What it adds when it unlocks is in `reward/RankWorlds.kt`, after `CT/assets/reward-ranks.js`. Its pictures are rendered by the
 web project (`CT/tools/ranks/README.md`) and named after the material. Look at it with the routes `stats-<level>`,
 `stats-<level>-rusty`, `ranks-<level>` and `reward-unlock-<level>`.
@@ -27,8 +27,8 @@ and its icon in `EFFECTS` (`settings/DebugPage.kt`).
 **Add a debug tool.** A line in `TOOLS` (`settings/DebugPage.kt`) with its name and content.
 
 **Add a kind of cube.** An entry in `Puzzle` (`core/Model.kt`) and its scrambles in `data/Scrambles.kt`; the type choice
-and its virtual library appear on their own. `Cube`, `Turn`, `Solver`, `Reading` and the renderers still assume a 3x3 and
-have to be generalized for it. The web app ignores types it does not know on ordinary libraries.
+appears on its own, and the engine, the simple cube and the net take any size (`Pose.size` goes up to 4). Speedcube needs its mould, exported from the web. The virtual cube, `Solver`, `Reading`, the Trainer
+and Blind are for a 3x3 only. Do the same on the web (`CT/docs/puzzles.md`), which ignores types it does not know. See it with `stats-<level>-4x4`.
 
 **Change an accent.** `Accent` (`data/Prefs.kt`) and its colour in `tinted` (`design/Theme.kt`). A stored name that
 disappears needs a line in `Prefs.accent`.

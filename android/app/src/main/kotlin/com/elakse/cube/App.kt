@@ -25,7 +25,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        prefs = Prefs(this); store = Store(this, prefs); scrambles = Scrambles(); videos = VideoFiles(this); sync = Sync(this, store, prefs); cloud = Cloud(this, store, prefs, videos); sync.paused = { cloud.on }
+        prefs = Prefs(this); store = Store(this, prefs); scrambles = Scrambles(this); videos = VideoFiles(this); sync = Sync(this, store, prefs); cloud = Cloud(this, store, prefs, videos); sync.paused = { cloud.on }
         CoroutineScope(Dispatchers.IO).launch { val space = store.state.first { it.ready }; val alive = space.histories.flatMapTo(HashSet()) { h -> h.solves.map { it.id } }; if (alive.isNotEmpty()) videos.prune(alive) }
     }
 }

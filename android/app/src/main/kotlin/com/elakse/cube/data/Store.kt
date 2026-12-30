@@ -74,7 +74,7 @@ class Store(context: Context, private val prefs: Prefs) {
     /** The phone's virtual cube always has its library, after all the others. */
     private fun builtIn() {
         val here = database.categories().mapTo(HashSet()) { it.id }
-        for (puzzle in Puzzle.entries) Category.virtualId(puzzle).let { if (it !in here) database.putCategory(it, "Virtual ${puzzle.label}", LAST + puzzle.ordinal, dirty = false, synced = false, Kind.Phone, puzzle) }
+        for (puzzle in Puzzle.entries.filter { it.virtual }) Category.virtualId(puzzle).let { if (it !in here) database.putCategory(it, "Virtual ${puzzle.label}", LAST + puzzle.ordinal, dirty = false, synced = false, Kind.Phone, puzzle) }
     }
 
     private fun write(block: Database.() -> Unit) { scope.launch(disk) { database.block(); listeners.forEach { it() } } }
@@ -168,7 +168,7 @@ class Store(context: Context, private val prefs: Prefs) {
         reload()
         added
     }
-    suspend fun importCsv(text: String, name: String, puzzle: Puzzle): Int {
+    suspend fun importCsv(text: String, name: String, puzzle: Puzzle = Puzzle.named(name)): Int {
         val solves = withContext(Dispatchers.Default) { Csv.read(text).solves }
         createCategory(name, puzzle, solves)
         return solves.size

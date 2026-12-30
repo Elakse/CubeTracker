@@ -79,17 +79,32 @@ function Gradle([string]$tasks) {
 # ---- Emulator (never a connected phone) ----
 function Adb([string]$arguments, [int]$seconds = 60, [switch]$Quiet) { Run "$sdk\platform-tools\adb.exe" $arguments $seconds -Quiet:$Quiet }
 function Emulator-Serial {
-    $devices = Adb 'devices' 30 -Quiet
-    $match = [regex]::Match($devices, '(emulator-\d+)\s+device')
-    if ($match.Success) { return $match.Groups[1].Value } else { return $null }
+    # Only this app's own one: another project may have its virtual phone open.
+    foreach ($match in [regex]::Matches((Adb 'devices' 30 -Quiet), '(emulator-\d+)\s+device')) {
+        $serial = $match.Groups[1].Value
+        if ((Adb "-s $serial emu avd name" 20 -Quiet) -match "^$avd\b") { return $serial }
+    }
+    return $null
+}
+# A virtual phone for this app alone, kept with its other work files and set up like the first one on this computer.
+$avd = 'QBo_Phone'
+$env:ANDROID_AVD_HOME = "$work\avd"
+function Need-Avd {
+    $folder = "$env:ANDROID_AVD_HOME\$avd.avd"
+    if (Test-Path "$folder\config.ini") { return }
+    $like = Get-ChildItem "$env:USERPROFILE\.android\avd\*.avd\config.ini" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $like) { throw 'There is no virtual phone (AVD) on this computer to copy the settings of.' }
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    $settings = Get-Content $like.FullName | Where-Object { $_ -notmatch '^(AvdId|avd\.ini\.displayname|avd\.id|avd\.name|hw\.sdCard|sdcard\.|snapshot|firstboot)' }
+    [IO.File]::WriteAllLines("$folder\config.ini", [string[]](@("AvdId=$avd", "avd.ini.displayname=$avd", 'hw.sdCard=no') + $settings))
+    [IO.File]::WriteAllLines("$env:ANDROID_AVD_HOME\$avd.ini", [string[]]@('avd.ini.encoding=UTF-8', "path=$folder"))
 }
 function Need-Emulator {
     $serial = Emulator-Serial
     if ($serial) { return $serial }
     $emulator = "$sdk\emulator\emulator.exe"
     if (-not (Test-Path $emulator)) { throw 'The Android emulator is not installed.' }
-    $avd = (Run $emulator '-list-avds' 60 -Quiet) -split "`r?`n" | Where-Object { $_ -match '^[\w.-]+$' } | Select-Object -First 1
-    if (-not $avd) { throw 'There is no virtual phone (AVD) on this computer.' }
+    Need-Avd
     Say "Starting emulator $avd"
     $running = Start-Process $emulator -PassThru -ArgumentList "-avd $avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect" -WindowStyle Hidden -RedirectStandardOutput "$loop\emulator.log" -RedirectStandardError "$loop\emulator.err"
     for ($i = 0; $i -lt 200; $i++) {
@@ -215,9 +230,7 @@ $Steps = [ordered]@{
         Say (Get-Content "$loop\bridge.log" -Raw)
     }
     stopbridge = { foreach ($p in 4193, 4194) { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | ForEach-Object { if ((Get-Process -Id $_.OwningProcess).ProcessName -eq 'node') { Stop-Process -Id $_.OwningProcess } } } }
-    stopemu = {   # also one that hangs and shows as offline
-        $match = [regex]::Match((Adb 'devices' 30 -Quiet), 'emulator-\d+'); if ($match.Success) { Adb "-s $($match.Value) emu kill" 30 | Out-Null; Start-Sleep 5 }
-    }
+    stopemu = { $serial = Emulator-Serial; if ($serial) { Adb "-s $serial emu kill" 30 | Out-Null; Start-Sleep 5 } }
 }
 function Do-Steps([string[]]$names) {
     [IO.File]::WriteAllText($log, "START $(Get-Date -Format s) $($names -join ' ')`n", $utf8)

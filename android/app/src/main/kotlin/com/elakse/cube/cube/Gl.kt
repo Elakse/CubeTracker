@@ -35,7 +35,7 @@ internal class Program(assets: AssetManager, vertex: String, fragment: String) {
     fun unit(name: String, unit: Int) = glUniform1i(this[name], unit)
 }
 
-/** A cube's shapes: 54 caps, 9 sticker holders, 26 bodies and the core, in one buffer. */
+/** A cube's shapes in one buffer: 54 caps, 9 sticker holders, 26 bodies and the core on a 3x3; on the even ones a cap for each sticker, a body for each piece and the core. */
 internal class Shape(assets: AssetManager, file: String) {
     class Part(val first: Int, val count: Int)
     val parts: List<Part>

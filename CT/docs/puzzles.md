@@ -42,6 +42,6 @@ Its entry in `PUZZLES`, ranks included; its turns in `RANDOM_TURNS` or a generat
 
 ## The phone
 
-Android still knows the 3×3 only: it lists these categories and their times, draws a 3×3 and calls them 3×3 when it syncs back. `kindOfCube` in `data-store.mjs` keeps the kind chosen here.
+Android does the same from version 1.6, with the same kinds, ladders and solvers written in Kotlin (`Puzzle`, `Pocket`, `ThreePhase` in `android/core`): a change to a ladder or a scramble goes in both places. An older phone calls every library a 3×3 when it syncs back; `kindOfCube` in `data-store.mjs` keeps the kind chosen here.
 
 Checks: `node --test tests/puzzles.test.cjs` and `node tests/puzzles-interface.cjs`.

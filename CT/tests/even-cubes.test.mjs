@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { evenMould } from "../assets/even-cubes.js";
+import { evenMould, evenParts } from "../assets/even-cubes.js";
 
 
 import { Vector3 } from "../assets/vendor/three.module.js";
@@ -59,14 +59,16 @@ for (const size of [2, 4]) test(`Speedcube ${size} mould and Android shape`, asy
     assert.equal(new Set(keys).size, caps.length);
   }
   const bytes = await readFile(new URL(`../../android/app/src/main/assets/cube/speedcube-${size}.bin`,import.meta.url));
-  const words = Array.from({length:17},(_,i)=>bytes.readUInt32LE(4*i));
-  assert.equal(words[0],7);
+  const parts = evenParts(size), count = 6 * size ** 2 + size ** 3 - (size - 2) ** 3 + 1;
+  assert.equal(parts.length, count);
+  const words = Array.from({length:3+2*count},(_,i)=>bytes.readUInt32LE(4*i));
+  assert.equal(words[0],count);
   let cursor = 0;
-  for (const [i, batch] of [...facesByName.values(),[...bodies,seat]].entries()) {
-    const count = batch.reduce((n,g)=>n+(g.index?.count ?? g.attributes.position.count),0);
-    assert.deepEqual(words.slice(3+2*i,5+2*i), [cursor,count]);
-    cursor += count;
+  for (const [i, part] of parts.entries()) {
+    const n = part.index?.count ?? part.attributes.position.count;
+    assert.deepEqual(words.slice(3+2*i,5+2*i), [cursor,n]);
+    cursor += n;
   }
   assert.equal(words[2],cursor);
-  assert.equal(bytes.length,68 + 32*words[1] + 4*words[2]);
+  assert.equal(bytes.length,12 + 8*count + 32*words[1] + 4*words[2]);
 });

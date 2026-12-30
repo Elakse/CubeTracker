@@ -14,7 +14,7 @@ import com.elakse.cube.core.Titles
 /** One category in memory: its solves, oldest first, and what is derived from them. Never modified, only replaced. */
 class History(val id: String, val name: String, val solves: List<Solve>, val seqs: LongArray, val kind: Kind = Kind.Physical, val puzzle: Puzzle = Puzzle.Three, known: Profile? = null) {
     val values: DoubleArray = DoubleArray(solves.size) { solves[it].value }
-    val profile: Profile by lazy { known ?: Titles.profile(values) }
+    val profile: Profile by lazy { known ?: Titles.profile(values, puzzle) }
     val size get() = solves.size
     val event = Event.of(puzzle, name)
     private val sorted: DoubleArray by lazy { values.filter { it.isFinite() }.toDoubleArray().also { it.sort() } }

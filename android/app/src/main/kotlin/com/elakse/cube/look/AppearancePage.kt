@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.elakse.cube.blind.Swatch
 import com.elakse.cube.core.Cube
 import com.elakse.cube.core.Face
+import com.elakse.cube.core.Puzzle
 import com.elakse.cube.cube.Cross
 import com.elakse.cube.cube.CubePicture
 import com.elakse.cube.cube.Lighting
@@ -95,26 +97,23 @@ fun AppearancePage() {
     fun cube(block: (CubeLook) -> CubeLook) = app.prefs.update { it.copy(cube = block(it.cube)) }
     var light by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }
     BackHandler(light) { light = false }
-    var previewSize by remember { mutableStateOf(3) }
-    val sample = previewSize != 3
-    val models = if (sample) listOf(Model.Standard, Model.Speedcube) else Model.entries
-    // Keep sample choices local. Returning to 3x3 restores its active finish.
-    val pager = androidx.compose.runtime.key(sample) {
-        rememberPagerState(if (sample) (if (look.model == Model.Standard) 0 else 1) else look.model.ordinal) { models.size }
-    }
+    // The cube being timed is the one that shows first; the even ones share a finish of their own.
+    var puzzle by remember { mutableStateOf(app.store.state.value.active?.puzzle ?: Puzzle.Three) }; val size = puzzle.size
+    val models = CubeLook.models(size)
+    val pager = key(models) { rememberPagerState(models.indexOf(look.on(size).model)) { models.size } }
     LaunchedEffect(pager, pager.settledPage) {
-        if (!sample && pager.settledPage != look.model.ordinal) cube { it.copy(model = models[pager.settledPage]) }
+        if (look.on(size).model != models[pager.settledPage]) cube { it.with(models[pager.settledPage], size) }
     }
-    val pose = remember(look.cross) { Pose.of(Cube().apply("$SAMPLE ${Cross.turns[look.cross].orEmpty()}")) }
+    val pose = remember(look.cross, size) { Pose.of(Cube(size).apply("$SAMPLE ${if (size > 3) "Uw Rw2 Fw' Uw2" else ""} ${Cross.turns[look.cross].orEmpty()}")) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopRow(models[pager.currentPage].label, state::back) { IconKey(Glyph.Bulb, "Light", color = if (light) p.accent else p.muted) { light = !light } }
-            TextSegments(listOf("2×2", "3×3", "4×4"), previewSize - 2, { previewSize = it + 2 }, Modifier.width(216.dp), 15.sp)
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().steady(), beyondViewportPageCount = 1, key = { previewSize * 10 + it }) { i ->
+            TextSegments(Puzzle.entries.map { it.label }, puzzle.ordinal, { puzzle = Puzzle.entries[it] }, Modifier.width(216.dp), 15.sp)
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().steady(), beyondViewportPageCount = 1, key = { size * 10 + it }) { i ->
                 val away = ((pager.currentPage - i) + pager.currentPageOffsetFraction)
                 Box(Modifier.fillMaxSize().graphicsLayer { val k = 1f - away.absoluteValue.coerceAtMost(1f) * .4f; scaleX = k; scaleY = k; rotationZ = -away * 9f; alpha = 1f - away.absoluteValue.coerceAtMost(1f) * .7f }, Alignment.Center) {
-                    CubePicture(pose, look.copy(model = models[i]), remember { Orbit() }, Modifier.fillMaxHeight().aspectRatio(1.02f), previewSize = previewSize)
+                    CubePicture(pose, look.with(models[i], size), remember { Orbit() }, Modifier.fillMaxHeight().aspectRatio(1.02f))
                 }
             }
             Row(Modifier.padding(top = 6.dp, bottom = 18.dp)) {

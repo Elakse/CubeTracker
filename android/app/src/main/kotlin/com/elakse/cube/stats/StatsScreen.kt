@@ -147,7 +147,7 @@ fun RankHeader(status: TitleStatus, modifier: Modifier = Modifier.padding(bottom
     BoxWithConstraints(modifier.fillMaxWidth().height(top + STAGE).press("Rank", onClick = onOpen).clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))) {
         RankArt(status.level, Modifier.fillMaxSize(), status.rusty, status.count.coerceAtMost(Titles.WINDOW), top = top, shift = NUDGE)
         val room = maxWidth - RankStage.taken(STAGE, NUDGE) - Grid.margin - 14.dp; val now = if (status.current.isFinite()) status.current else status.best; val value = if (status.ready) Times.format(now) else "${status.count}"
-        val aim = if (status.rusty) status.threshold!! + status.step!! to "to shine again" else Titles.LADDER.getOrNull(status.level)?.let { it to "to sub ${Titles.label(it)}" }
+        val aim = if (status.rusty) status.threshold!! + status.step!! to "to shine again" else status.next?.let { it to "to sub ${Titles.label(it)}" }
         Column(Modifier.align(Alignment.BottomStart).padding(start = Grid.margin, bottom = 28.dp).width(room), Arrangement.spacedBy(2.dp)) {
             if (status.threshold != null) Label("Sub ${Titles.label(status.threshold!!)}", 20.sp, weight = 800, color = look.accent, tight = true)
             Label(value, minOf(68f, room.value / (value.length.coerceAtLeast(3) * .56f)).sp, weight = 700, color = look.ink)

@@ -138,19 +138,19 @@ private fun Rank(f: Figures, history: History, onRanks: () -> Unit) {
         val left = x > size.width * .62f; val edge = x + (if (left) -24 else 24).dp.toPx()
         words(m, one(cap.toDouble()), Offset(edge, 13.dp.toPx()), p.ink, 20.sp, if (left) 1f else 0f, 700); words(m, if (over > 0) "$over over" else "none over", Offset(edge, 33.dp.toPx()), p.muted, 13.sp, if (left) 1f else 0f)
     }
-    Ladder(mean, status.level, Modifier.padding(top = 30.dp).press("All ranks", onClick = onRanks).padding(horizontal = Grid.margin))
+    Ladder(status.puzzle.ladder, mean, status.level, Modifier.padding(top = 30.dp).press("All ranks", onClick = onRanks).padding(horizontal = Grid.margin))
 }
 
 /** Every rank along a rail: those won, the one held, and how far [mean] reaches. */
 @Composable
-private fun Ladder(mean: Double, level: Int, modifier: Modifier) {
-    val p = palette; val m = rememberTextMeasurer(); val all = Titles.LADDER
+private fun Ladder(all: List<Double>, mean: Double, level: Int, modifier: Modifier) {
+    val p = palette; val m = rememberTextMeasurer()
     val to = all.indexOfFirst { mean >= it }.let { i -> if (i < 0) 1f else { val above = if (i > 0) all[i - 1] else all[0] * 1.5; ((i + .5 - ((mean - all[i]) / (above - all[i])).coerceIn(0.0, 1.0)) / all.size).toFloat().coerceIn(0f, 1f) } }
     val reach by animateFloatAsState(to, spring(.9f, 260f), label = "reach")
     Canvas(modifier.fillMaxWidth().height(56.dp)) {
-        val y = 14.dp.toPx(); val w = size.width / all.size
+        val y = 14.dp.toPx(); val w = size.width / all.size; val letters = if (all[0] > 60) 11.sp else 13.sp
         drawLine(p.faint, Offset(0f, y), Offset(size.width, y), 4.dp.toPx(), StrokeCap.Round); if (reach > 0f) drawLine(p.accent, Offset(0f, y), Offset(size.width * reach, y), 4.dp.toPx(), StrokeCap.Round)
-        all.forEachIndexed { i, t -> val x = (i + .5f) * w; val mine = i == level - 1; if (mine) drawCircle(p.bg, 13.dp.toPx(), Offset(x, y)); drawCircle(if (i < level) p.accent else p.faint, (if (mine) 9 else 5).dp.toPx(), Offset(x, y)); words(m, Titles.label(t), Offset(x, 42.dp.toPx()), if (mine) p.ink else p.muted, 13.sp, weight = if (mine) 700 else 500) }
+        all.forEachIndexed { i, t -> val x = (i + .5f) * w; val mine = i == level - 1; if (mine) drawCircle(p.bg, 13.dp.toPx(), Offset(x, y)); drawCircle(if (i < level) p.accent else p.faint, (if (mine) 9 else 5).dp.toPx(), Offset(x, y)); words(m, Titles.label(t), Offset(x, 42.dp.toPx()), if (mine) p.ink else p.muted, letters, weight = if (mine) 700 else 500) }
     }
 }
 

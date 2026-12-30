@@ -2,6 +2,7 @@ package com.elakse.cube.cube
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import com.elakse.cube.core.Board
 import com.elakse.cube.core.Cube
 import com.elakse.cube.core.Face
 import com.elakse.cube.core.Stance
@@ -9,10 +10,13 @@ import com.elakse.cube.core.Turn
 
 /**
  * One picture of a cube: what each position shows and, mid-turn, which layer is moving and how far. [pieces] says how each
- * piece is held, by [Cube.HOMES]; without it (colours that may not be a real cube) every place is drawn as if its piece had never moved.
+ * piece is held, by [Board.homes]; without it (colours that may not be a real cube) every place is drawn as if its piece had never moved.
  */
 @Immutable
 class Pose(val faces: List<Face>, val turn: Turn? = null, val progress: Float = 0f, val pieces: List<Stance>? = null) {
+    /** How many pieces wide it is. */
+    val size = (2..4).first { it * it * 6 == faces.size }
+    val board get() = Board.of(size)
     /** Radians, counter-clockwise around the turn's axis. */
     val angle get() = turn?.let { (-Math.PI / 2 * it.quarters * progress).toFloat() } ?: 0f
     /** The same cube with a layer on its way. */

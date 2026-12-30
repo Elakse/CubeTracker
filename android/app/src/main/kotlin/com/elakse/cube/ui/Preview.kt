@@ -33,8 +33,8 @@ object Preview {
         if (route.startsWith("reward-")) state.demo = detail.substringAfter('-', "").toIntOrNull()?.let(Titles::rankUp) ?: Samples.of(Effect.entries.first { it.name.equals(detail, true) })
         // "intro" plays it; "intro-1500" stops it after that many milliseconds.
         if (page == "intro") { state.intro = true; state.introAt = detail.toFloatOrNull()?.div(1000) }
-        // "stats-6", "ranks-6": a made-up library at that level; "stats-6-rusty" has been neglected and "stats-0" is on its way.
-        if (page == "stats" || page == "ranks") detail.substringBefore('-').toIntOrNull()?.let { example(app, it, detail.endsWith("rusty")) }
+        // "stats-6", "ranks-6": a made-up library at that level; "stats-6-rusty" has been neglected and "stats-0" is on its way. "stats-6-4x4" is of another cube.
+        if (page == "stats" || page == "ranks") detail.substringBefore('-').toIntOrNull()?.let { example(app, it, detail.endsWith("rusty"), Puzzle.named(detail.substringAfter('-', ""))) }
         when (route) {
             "settings" -> state.open(Page.Settings)
             "appearance" -> state.open(Page.Appearance)
@@ -58,10 +58,11 @@ object Preview {
         return state
     }
 
-    private fun example(app: App, level: Int, rusty: Boolean) {
-        fun solves(count: Int, seconds: Double) = List(count) { Solve(((seconds + (it % 7 - 3) * .1) * 1000).toInt(), Penalty.None, "R U", System.currentTimeMillis() - (count - it) * 60_000L) }
-        val name = "Level $level${if (rusty) " rusty" else ""}"; val edge = if (level == 0) 70.0 else Titles.LADDER[level - 1]
+    private val SCRAMBLES = mapOf(Puzzle.Two to "R2 U F' R U2 F R' U R2 F2 U'", Puzzle.Three to "R U", Puzzle.Four to "B2 Rw2 U' F Uw2 L2 D Fw R' U2 Rw F2 Uw B' R2 Fw2 D' L U Rw' F D2 Uw' L B2 Rw U2 Fw' R D")
+    private fun example(app: App, level: Int, rusty: Boolean, puzzle: Puzzle) {
+        fun solves(count: Int, seconds: Double) = List(count) { Solve(((seconds + (it % 7 - 3) * .1) * 1000).toInt(), Penalty.None, SCRAMBLES.getValue(puzzle), System.currentTimeMillis() - (count - it) * 60_000L) }
+        val name = "Level $level${if (rusty) " rusty" else ""}${if (puzzle == Puzzle.Three) "" else " ${puzzle.label}"}"; val edge = if (level == 0) puzzle.ladder[0] * 1.15 else puzzle.ladder[level - 1]
         val known = app.store.state.value.histories.firstOrNull { it.name == name }
-        if (known != null) app.store.select(known.id) else app.store.createCategory(name, Puzzle.Three, if (level == 0) solves(137, edge) else solves(Titles.WINDOW, edge - .45) + if (rusty) solves(Titles.WINDOW, edge * 1.3) else emptyList())
+        if (known != null) app.store.select(known.id) else app.store.createCategory(name, puzzle, if (level == 0) solves(137, edge) else solves(Titles.WINDOW, edge - .45) + if (rusty) solves(Titles.WINDOW, edge * 1.3) else emptyList())
     }
 }

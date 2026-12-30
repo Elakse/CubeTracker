@@ -9,8 +9,19 @@ import org.junit.Test
 
 class RankTest {
     @Test fun `the ladder and its materials are the web's`() {
-        assertEquals(listOf(60.0, 45.0, 30.0, 25.0, 20.0, 15.0, 12.0, 10.0, 8.0, 7.0, 6.0, 5.0), Titles.LADDER)
+        assertEquals(listOf(60.0, 45.0, 30.0, 25.0, 20.0, 15.0, 12.0, 10.0, 8.0, 7.0, 6.0, 5.0), Puzzle.Three.ladder)
         assertEquals(listOf("clay", "stone", "bronze", "steel", "gold", "ember", "obsidian", "sapphire", "prism", "aurora", "nebula", "eclipse"), (1..12).map(Titles::material))
+    }
+
+    @Test fun `each cube has its own ladder and its own idea of an accident`() {
+        for (p in Puzzle.entries) { assertEquals(12, p.ladder.size); assertEquals(p.ladder.sortedDescending(), p.ladder) }
+        fun level(p: Puzzle, seconds: Double) = Titles.profile(DoubleArray(500) { seconds }, p).status.level
+        assertEquals(6, level(Puzzle.Three, 14.0)); assertEquals(1, level(Puzzle.Two, 14.0)); assertEquals(5, level(Puzzle.Four, 48.0)); assertEquals(1, level(Puzzle.Three, 48.0))
+        fun effect(p: Puzzle, usual: Double, time: Double): Effect { val v = DoubleArray(20) { usual }; val before = Titles.profile(v, p); val next = v + time; return Titles.reward(Titles.moment(before, next, Titles.append(before, next))).effect }
+        assertEquals(Effect.Accident, effect(Puzzle.Three, 12.0, 2.0)); assertEquals(Effect.Shatter, effect(Puzzle.Two, 4.0, 2.0)); assertEquals(Effect.Accident, effect(Puzzle.Four, 50.0, 8.0))
+        // Kept solve by solve, the ladder stays the cube's own.
+        val v = DoubleArray(500) { 4.8 }; assertEquals("Sub 5", Titles.reward(Titles.moment(Titles.profile(v.copyOf(499), Puzzle.Two), v, Titles.append(Titles.profile(v.copyOf(499), Puzzle.Two), v))).hero)
+        assertEquals(listOf("1.75", "8", "60", "1:10", "1:30", "2:00"), listOf(1.75, 8.0, 60.0, 70.0, 90.0, 120.0).map(Titles::label))
     }
 
     @Test fun `a title is earned by 500 solves and celebrated once`() {

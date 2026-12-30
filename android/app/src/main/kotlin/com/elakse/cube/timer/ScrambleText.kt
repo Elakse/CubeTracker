@@ -37,9 +37,9 @@ fun columns(count: Int, most: Int = 8): Int { if (count == 0) return most; val l
  */
 @Composable
 fun ScrambleText(scramble: String, modifier: Modifier = Modifier, large: Boolean = true, onClick: (() -> Unit)? = null) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val top = if (large) 22f else 20f; val room = constraints.maxWidth; val density = LocalDensity.current; val measurer = rememberTextMeasurer()
+    val long = scramble.count { it == ' ' } >= LONG; val top = if (long) 18f else if (large) 22f else 20f; val room = constraints.maxWidth; val density = LocalDensity.current; val measurer = rememberTextMeasurer()
     AnimatedContent(scramble, Modifier.fillMaxWidth().heightIn(min = (top * LINE * 2).dp).then(if (onClick != null) Modifier.press("New scramble", onClick = onClick) else Modifier), { (fadeIn(tween(200)) + slideInVertically { it / 8 }) togetherWith fadeOut(tween(120)) }, label = "scramble") { text ->
-        val moves = text.split(' ').filter { it.isNotEmpty() }; val lines = moves.chunked(columns(moves.size, ACROSS))
+        val moves = text.split(' ').filter { it.isNotEmpty() }; val lines = moves.chunked(columns(moves.size, if (long) 12 else ACROSS))
         val size = remember(text, room, top) {
             val style = TextStyle(fontSize = top.sp, fontWeight = FontWeight(500), fontFamily = Inter, fontFeatureSettings = "tnum")
             fun widest(size: Float) = lines.maxOfOrNull { line -> line.sumOf { measurer.measure(it, style.copy(fontSize = size.sp)).size.width } + with(density) { (size * GAP).dp.roundToPx() } * (line.size - 1) } ?: 0
@@ -52,6 +52,9 @@ fun ScrambleText(scramble: String, modifier: Modifier = Modifier, large: Boolean
         }
     }
 }
+
+/** A scramble of more moves than these, like a 4x4's, is written smaller. */
+const val LONG = 24
 
 /** Moves in a line; the space between two and the height of a line, for the size of the letters. */
 private const val ACROSS = 11; private const val GAP = .54f; const val LINE = 1.44f

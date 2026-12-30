@@ -67,10 +67,10 @@ fun CategorySheet() {
             } else Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
                 val old = space.histories.firstOrNull { it.id == id }
                 var name by remember { mutableStateOf(old?.name.orEmpty()) }
-                // With a single kind of cube there is nothing to decide, but it is still shown.
-                var puzzle by remember { mutableStateOf(old?.puzzle ?: Puzzle.entries.singleOrNull()) }
-                val valid = name.isNotBlank() && puzzle != null && space.histories.none { it.id != id && it.name.equals(name.trim(), true) }
-                fun save() { val type = puzzle; if (!valid || type == null) return; if (old == null) app.store.createCategory(name, type) else app.store.renameCategory(old.id, name); if (old == null) close() else editing = null }
+                // Until a cube is chosen, it is the one the name speaks of.
+                var chosen by remember { mutableStateOf(old?.puzzle) }; val puzzle = chosen ?: Puzzle.named(name)
+                val valid = name.isNotBlank() && space.histories.none { it.id != id && it.name.equals(name.trim(), true) }
+                fun save() { if (!valid) return; if (old == null) app.store.createCategory(name, puzzle) else app.store.renameCategory(old.id, name); if (old == null) close() else editing = null }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Field(name, { name = it.take(40) }, "Name", Modifier.weight(1f), focus = true, onDone = ::save)
                     if (old != null && (old.kind == Kind.Computer || space.histories.count { it.kind == Kind.Physical } > 1)) BarKey(Glyph.Trash, "Delete library") { state.undo.action = app.store.removeCategory(old.id); close() }
@@ -79,7 +79,7 @@ fun CategorySheet() {
                 // The cube is chosen once: its solves would make no sense on another.
                 if (old == null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                     Icon(Glyph.Cube, Modifier.padding(start = 16.dp), 22.dp, palette.muted)
-                    Segments<Puzzle?>(Puzzle.entries, puzzle, { puzzle = it }, Modifier.weight(1f), { it?.label.orEmpty() }) { p, color -> Label(p?.label.orEmpty(), 16.sp, weight = 600, color = color) }
+                    Segments(Puzzle.entries, puzzle, { chosen = it }, Modifier.weight(1f), { it.label }) { p, color -> Label(p.label, 16.sp, weight = 600, color = color) }
                 }
                 Gap(0.dp)
             }

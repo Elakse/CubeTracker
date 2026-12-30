@@ -1,30 +1,26 @@
 // Bake the same moulds for Android's Shape loader (Gl.kt). Run from CT.
 import {writeFile} from "node:fs/promises";
 import {DataUtils} from "../assets/vendor/three.module.js";
-import {evenMould} from "../assets/even-cubes.js";
+import {evenParts} from "../assets/even-cubes.js";
 
 for (const size of [2,4]) {
-  const {facesByName,bodies,seat} = evenMould(size);
-  // Six unique painted faces plus the ABS assembly. Pose is baked per piece.
   const vertices = [], indices = [], parts = [];
-  for (const batch of [...facesByName.values(),[...bodies,seat]]) {
+  for (const geometry of evenParts(size)) {
     const start = indices.length;
-    for (const geometry of batch) {
-      const {position,normal,color,uv} = geometry.attributes;
-      const seen = new Map();
-      for (let j = 0; j < (geometry.index?.count ?? position.count); j++) {
-        const i = geometry.index?.getX(j) ?? j;
-        const v = Buffer.alloc(32);
-        for (let axis = 0; axis < 3; axis++) {
-          v.writeFloatLE(position.getComponent(i,axis),axis*4);
-          v.writeInt8(Math.round(127*normal.getComponent(i,axis)),12+axis);
-          v[16+axis] = color ? Math.round(250*color.getComponent(i,axis)) : 255;
-        }
-        for (let k = 0; k < 6; k++) v.writeUInt16LE(DataUtils.toHalfFloat(uv.getComponent(i,k%2)),20+k*2);
-        const key = v.toString("hex");
-        if (!seen.has(key)) { seen.set(key,vertices.length); vertices.push(v); }
-        indices.push(seen.get(key));
+    const {position,normal,color,uv} = geometry.attributes;
+    const seen = new Map();
+    for (let j = 0; j < (geometry.index?.count ?? position.count); j++) {
+      const i = geometry.index?.getX(j) ?? j;
+      const v = Buffer.alloc(32);
+      for (let axis = 0; axis < 3; axis++) {
+        v.writeFloatLE(position.getComponent(i,axis),axis*4);
+        v.writeInt8(Math.round(127*normal.getComponent(i,axis)),12+axis);
+        v[16+axis] = color ? Math.round(250*color.getComponent(i,axis)) : 255;
       }
+      for (let k = 0; k < 6; k++) v.writeUInt16LE(DataUtils.toHalfFloat(uv.getComponent(i,k%2)),20+k*2);
+      const key = v.toString("hex");
+      if (!seen.has(key)) { seen.set(key,vertices.length); vertices.push(v); }
+      indices.push(seen.get(key));
     }
     parts.push(start,indices.length-start);
   }

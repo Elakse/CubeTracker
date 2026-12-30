@@ -2,9 +2,10 @@ package com.elakse.cube.cube
 
 import android.content.res.AssetManager
 import android.opengl.GLES30.*
-import com.elakse.cube.core.Cube
+import com.elakse.cube.core.Board
 import com.elakse.cube.core.Face
 import com.elakse.cube.core.Spot
+import com.elakse.cube.core.Stance
 import com.elakse.cube.core.V3
 import com.elakse.cube.data.Core
 import com.elakse.cube.data.CubeLook
@@ -15,7 +16,7 @@ import kotlin.math.max
 import kotlin.math.pow
 
 /** What to draw: a pose, how it is held and how it looks. */
-class Scene(val pose: Pose, val look: CubeLook, val pitch: Float, val yaw: Float, val zoom: Float = 1f, val previewSize: Int = 3)
+class Scene(val pose: Pose, val look: CubeLook, val pitch: Float, val yaw: Float, val zoom: Float = 1f)
 
 /** Draws the realistic cubes. Lives on the drawing thread; keeps what it has loaded so changing cube is instant. */
 internal class CubePainter(private val assets: AssetManager) {
@@ -33,7 +34,7 @@ internal class CubePainter(private val assets: AssetManager) {
         val p = line.split(' '); val (x, y, z) = p[0].split(',').map(String::toInt)
         V3(x, y, z) to M.rest(FloatArray(7) { p[it + 1].toFloat() })
     }
-    private val pieces = Cube.HOMES
+    private val pieces = Board.of(3).homes
     private val order = pieces.withIndex().associate { it.value to it.index }
 
     private class Item(val part: Shape.Part, val model: FloatArray, val kind: Int, val face: Face?)
@@ -56,9 +57,9 @@ internal class CubePainter(private val assets: AssetManager) {
         val look = scene.look; val model = look.model
         val vinyl = model == Model.Stickers || model == Model.Og; val sculpted = model == Model.Speedcube || model == Model.Uv || model == Model.Og; val coated = model == Model.Uv
         val worn = look.worn
-        val sample = scene.previewSize != 3
+        val board = scene.pose.board; val even = board.size % 2 == 0
         val file = when {
-            sample -> "speedcube-" + scene.previewSize
+            even -> "speedcube-" + board.size
             vinyl && worn -> model.file + "-worn"
             else -> model.file
         }
@@ -71,21 +72,20 @@ internal class CubePainter(private val assets: AssetManager) {
         val root = M.mul(M.mul(M.spin(1f, 0f, 0f, Math.toRadians(-scene.pitch - 25.0).toFloat()), M.spin(0f, 1f, 0f, Math.toRadians(scene.yaw.toDouble()).toFloat())), M.scale(scene.zoom))
         val turn = scene.pose.turn
         val spin = turn?.let { M.spin(it.axis.x.toFloat(), it.axis.y.toFloat(), it.axis.z.toFloat(), scene.pose.angle) }
-        // Everything is laid out where the piece lives when solved and then carried, whole, to where it is now.
-        fun place(home: V3, m: FloatArray): FloatArray {
-            val stance = scene.pose.pieces?.get(order.getValue(home))
-            val own = M.mul(M.move(home.x.toFloat(), home.y.toFloat(), home.z.toFloat()), if (sculpted) M.mul(rest.getValue(home), m) else m)
-            val at = if (stance != null) M.mul(M.stance(stance), own) else own
+        // Everything is laid out where the piece lives when solved ([own]) and then carried, whole, to where it is now.
+        fun carried(home: V3, stance: Stance?, own: FloatArray?): FloatArray {
+            val held = stance?.let(M::stance); val at = if (held == null) own ?: M.identity() else if (own == null) held else M.mul(held, own)
             return M.mul(root, if (spin != null && turn.moves(stance?.of(home) ?: home)) M.mul(spin, at) else at)
         }
+        fun place(home: V3, m: FloatArray) = carried(home, scene.pose.pieces?.get(order.getValue(home)), M.mul(M.move(home.x.toFloat(), home.y.toFloat(), home.z.toFloat()), if (sculpted) M.mul(rest.getValue(home), m) else m))
         val cap = if (sculpted) .487f else if (vinyl) .486f else .478f
-        val items = ArrayList<Item>(120)
-        if (sample) {
-            // Keep the same resting pose and wear attached to every colour as the cross changes.
-            fun direction(colour: Face) = Face.entries.first { scene.pose.faces[it.ordinal * 9 + 4] == colour }.normal
-            val held = M.mul(root, M.basis(direction(Face.R), direction(Face.U), direction(Face.F), 0f))
-            for (face in Face.entries) items += Item(shape.parts[face.ordinal], held, CAP, face)
-            items += Item(shape.parts[Face.entries.size], held, BODY, null)
+        val items = ArrayList<Item>(160)
+        if (even) {
+            // Their mould has every piece in place already, resting pose and all: the caps, the bodies and the core.
+            val at = board.homes.mapIndexed { i, home -> carried(home, scene.pose.pieces?.get(i), null) }; val caps = board.spots.size
+            board.pieces.forEachIndexed { i, spots -> for (s in spots) items += Item(shape.parts[s.index], at[i], CAP, if (scene.pose.pieces != null) s.face else scene.pose.faces[s.index]) }
+            at.forEachIndexed { i, m -> items += Item(shape.parts[caps + i], m, BODY, null) }
+            items += Item(shape.parts[caps + at.size], root, BODY, null)
         } else {
             for (spot in Spot.all) {
                 val at = place(spot.cubie, M.basis(spot.face.right, -spot.face.down, spot.face.normal, cap))
@@ -154,7 +154,7 @@ internal class CubePainter(private val assets: AssetManager) {
             if (item.face != null) {
                 val c = colours.getValue(item.face)
                 // The exporter reserves five byte levels for tints above 1.0.
-                val gain = if (sample) 255f / 250f else 1f
+                val gain = if (even) 255f / 250f else 1f
                 cube.set("uBase", linear(c.red) * gain, linear(c.green) * gain, linear(c.blue) * gain)
             }
             cube.set("uModel", item.model); shape.draw(item.part)

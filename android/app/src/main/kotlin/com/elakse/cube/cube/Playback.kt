@@ -29,18 +29,19 @@ import com.elakse.cube.design.Label
 import com.elakse.cube.design.palette
 import com.elakse.cube.design.press
 import com.elakse.cube.feel.Cue
+import com.elakse.cube.timer.LONG
 import com.elakse.cube.timer.columns
 
-/** The moves of a player as cells: tap one to stop there. */
+/** The moves of a player as cells: tap one to stop there. A long scramble is [dense], so it leaves room for the cube. */
 @Composable
-fun MoveGrid(player: Player, modifier: Modifier = Modifier, row: Dp = 36.dp) = Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-    val p = palette; var at = 0; val across = columns(player.moves.size)
+fun MoveGrid(player: Player, modifier: Modifier = Modifier, dense: Boolean = player.moves.size > LONG, row: Dp = if (dense) 30.dp else 36.dp) = Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val p = palette; var at = 0; val across = columns(player.moves.size, if (dense) 9 else 8)
     for (line in player.moves.chunked(across)) Row(Modifier.fillMaxWidth(), if (player.moves.size <= 8) Arrangement.Center else Arrangement.Start) {
         for (move in line) {
             val i = at++; val on = i == player.current
             val back by animateColorAsState(if (on) p.solid else Color.Transparent, label = "move")
             Box(Modifier.weight(1f, fill = true).height(row).press(move, cue = Cue.Select) { player.seek(i + 1) }.clip(RoundedCornerShape(12.dp)).background(back), Alignment.Center) {
-                Label(move, 18.sp, mono = true, color = if (on) p.onSolid else if (i < player.current) p.ink else p.muted)
+                Label(move, if (dense) 16.sp else 18.sp, mono = true, color = if (on) p.onSolid else if (i < player.current) p.ink else p.muted)
             }
         }
         repeat(across - line.size) { Box(Modifier.weight(1f)) }
@@ -52,7 +53,7 @@ fun MoveGrid(player: Player, modifier: Modifier = Modifier, row: Dp = 36.dp) = C
 fun MoveReel(player: Player, modifier: Modifier = Modifier, row: Dp = 36.dp) {
     val scroll = rememberScrollState(); val high = with(LocalDensity.current) { row.roundToPx() }; val across = columns(player.moves.size)
     LaunchedEffect(player.current / across) { scroll.animateScrollTo(((player.current / across - 1) * high).coerceAtLeast(0)) }
-    MoveGrid(player, modifier.height(row * 3.5f).verticalScroll(scroll), row)
+    MoveGrid(player, modifier.height(row * 3.5f).verticalScroll(scroll), false, row)
 }
 
 /** The round play button shared by every player. */

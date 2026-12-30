@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,7 +108,9 @@ fun TimerScreen(model: TimerModel) {
 @Composable
 private fun HandTimer(model: TimerModel, history: History?, kind: Kind) {
     val app = LocalApp.current; val state = LocalState.current; val settings = settings()
-    val scramble by app.scrambles.current(history?.event ?: Event(Puzzle.Three)).collectAsState()
+    val event = history?.event ?: Event(Puzzle.Three)
+    // Its own for each event, so one cube never shows a frame of another's.
+    val scramble by key(event) { app.scrambles.current(event).collectAsState() }
     val engine = model.engine
     val focused = engine.focused
     val manual = settings.manual && kind == Kind.Physical
@@ -145,7 +148,7 @@ private fun HandTimer(model: TimerModel, history: History?, kind: Kind) {
                 if (kind == Kind.Physical) ScrambleText(scramble, Modifier.padding(horizontal = 16.dp).onGloballyPositioned { written = it.boundsInRoot() }.semantics { onClick("New scramble") { model.skip(); true } }, onClick = if (manual) model::skip else null)
             }
             if (kind == Kind.Physical) {
-                Making(model, scramble, orbit, Modifier.onGloballyPositioned { shown = it.boundsInRoot() }.semantics { onClick("Flat net") { flip(); true } }.then(if (manual) Modifier.orbit(orbit) { _, _ -> flip() } else Modifier), Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = around; val s = 1f - .12f * rise; scaleX = s; scaleY = s })
+                Making(model, scramble, event.puzzle.size, orbit, Modifier.onGloballyPositioned { shown = it.boundsInRoot() }.semantics { onClick("Flat net") { flip(); true } }.then(if (manual) Modifier.orbit(orbit) { _, _ -> flip() } else Modifier), Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = around; val s = 1f - .12f * rise; scaleX = s; scaleY = s })
                 if (manual) {
                     Box(Modifier.fillMaxWidth().height(92.dp), Alignment.Center) { Face(model, true) }
                     Keypad(model, Modifier.fillMaxWidth().height(minOf(tall * .36f, 312.dp)).padding(horizontal = 12.dp))
@@ -164,14 +167,14 @@ private fun HandTimer(model: TimerModel, history: History?, kind: Kind) {
 
 /** The cube the scramble makes, to look around by dragging and to flatten with a tap: just as far from the scramble as from the time. A dry remark takes its place for a moment. */
 @Composable
-private fun Making(model: TimerModel, scramble: String, orbit: Orbit, touch: Modifier, modifier: Modifier) = BoxWithConstraints(modifier, Alignment.Center) {
+private fun Making(model: TimerModel, scramble: String, size: Int, orbit: Orbit, touch: Modifier, modifier: Modifier) = BoxWithConstraints(modifier, Alignment.Center) {
     val settings = settings()
     val remark = model.pending?.line ?: model.reward?.takeIf { it.effect == Effect.Thud || it.effect == Effect.Accident }?.line.orEmpty()
     val aside by animateFloatAsState(if (remark.isNotEmpty()) 1f else 0f, tween(260), label = "remark")
     val side = minOf(Fill.side(150.dp), maxHeight)
     // The last line of the scramble has some air of its own below the letters.
     val lift = (LINE - CAP) / 2 * 11
-    ScrambleCube(scramble, settings.cube, settings.net, settings.scrambleAnimation, orbit, Modifier.offset(y = (if (settings.net) 0.dp else -side * Fill.SINK) - lift.dp).size(if (settings.net) side * 1.22f else side, side).then(touch).graphicsLayer { alpha = 1f - .9f * aside })
+    ScrambleCube(scramble, size, settings.cube, settings.net, settings.scrambleAnimation, orbit, Modifier.offset(y = (if (settings.net) 0.dp else -side * Fill.SINK) - lift.dp).size(if (settings.net) side * 1.22f else side, side).then(touch).graphicsLayer { alpha = 1f - .9f * aside })
     // It is still read while it goes.
     var said by remember { mutableStateOf(remark) }; if (remark.isNotEmpty()) said = remark
     if (aside > 0f) Label(said, 27.sp, Modifier.padding(horizontal = 36.dp).graphicsLayer { alpha = aside; translationY = (1f - aside) * 14.dp.toPx() }, weight = 700, color = palette.trend, align = TextAlign.Center, lines = 4, height = 34.sp)

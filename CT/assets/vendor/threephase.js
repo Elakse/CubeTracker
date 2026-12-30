@@ -205,6 +205,9 @@
       for (let i = 0; i < 12; i++) { temp[i] = i; edge[i] = ep[MAP[i] + 12] % 12; }
       for (let i = 0; i < 12; i++) while (edge[i] !== i) { const t = edge[i]; edge[i] = edge[t]; edge[t] = t; const s = temp[i]; temp[i] = temp[t]; temp[t] = s; parity ^= 1; }
       for (let i = 0; i < 12; i++) edge[i] = temp[ep[MAP[i]] % 12];
+      // The partners start square, whatever this object held before (the original leaves them as they were).
+      for (let i = 0; i < 12; i++) this.other[i] = i;
+      this.standard = true;
       return parity;
     }
     move(m) {

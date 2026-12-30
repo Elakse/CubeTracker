@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.elakse.cube.core.Effect
 import com.elakse.cube.core.Reward
 import com.elakse.cube.core.TitleStatus
+import com.elakse.cube.core.Puzzle
 import com.elakse.cube.core.Titles
 import com.elakse.cube.design.Glyph
 import com.elakse.cube.design.Grid
@@ -106,9 +107,9 @@ private fun Mould() {
 private val FILLS = listOf(0, 1, 125, 250, 375, 499)
 
 @Composable
-private fun Ranks(bench: Bench) = Tiles((1..Titles.LADDER.size).toList(), 2, { level ->
-    RankArt(level, Modifier.fillMaxSize(), detail = RankPictures.Detail.List, follow = false); Label(Titles.label(Titles.LADDER[level - 1]), 27.sp, Modifier.align(Alignment.CenterStart).padding(start = 18.dp), weight = 800, color = RankLook.of(level).accent)
-}, { "Sub ${Titles.label(Titles.LADDER[it - 1])}" }) { bench.play(Titles.rankUp(it)) }
+private fun Ranks(bench: Bench) = Tiles((1..Puzzle.Three.ladder.size).toList(), 2, { level ->
+    RankArt(level, Modifier.fillMaxSize(), detail = RankPictures.Detail.List, follow = false); Label(Titles.label(Puzzle.Three.ladder[level - 1]), 27.sp, Modifier.align(Alignment.CenterStart).padding(start = 18.dp), weight = 800, color = RankLook.of(level).accent)
+}, { "Sub ${Titles.label(Puzzle.Three.ladder[it - 1])}" }) { bench.play(Titles.rankUp(it)) }
 
 /** Everything that is not reaching a rank. */
 private val EFFECTS = linkedMapOf(

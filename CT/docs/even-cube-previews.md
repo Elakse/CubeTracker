@@ -1,6 +1,6 @@
-# 2×2 and 4×4 appearance previews
+# The 2×2 and 4×4 moulds
 
-On the web these are real cubes: see [puzzles.md](puzzles.md). On Android they are solved samples: open Appearance, select a size, then swipe or use the dots. The two even sizes offer Standard and Speedcube, and the 3×3 finish keeps its own choice. Palette, core and lighting are shared by every size.
+How they are used is in [puzzles.md](puzzles.md). The two even sizes offer Standard and Speedcube and share that choice; the 3×3 keeps its own. Palette, core and lighting are shared by every size.
 
 ## Shape and materials
 
@@ -13,6 +13,6 @@ On the web these are real cubes: see [puzzles.md](puzzles.md). On Android they a
 
 ## Updating the models
 
-From CT, run `node tools/export-even-cubes.mjs` after changing the moulds. Commit both generated `android/app/src/main/assets/cube/speedcube-{2,4}.bin` files with the source. Each Shape has seven indexed parts in U, R, F, D, L, B order followed by the complete ABS assembly. Rest transforms, tints and texture coordinates are baked. The cap colour scale of 250 is paired with the 255/250 gain in CubePainter to preserve highlights above unity. Cross changes rotate the assembly as a unit. The byte layout belongs to Android's `cube/Gl.kt`.
+From CT, run `node tools/export-even-cubes.mjs` after changing the moulds. Commit both generated `android/app/src/main/assets/cube/speedcube-{2,4}.bin` files with the source. `evenParts` in `even-cubes.js` gives the order of its parts, which `cube/CubePainter.kt` follows: a cap for each sticker (U, R, F, D, L, B, by rows), a body for each piece by its place (x, then y, then z), and the core. Each piece is turned about the centre of the cube from where it rests when solved. Rest transforms, tints and texture coordinates are baked. The cap colour scale of 250 is paired with the 255/250 gain in CubePainter to preserve highlights above unity. The byte layout belongs to Android's `cube/Gl.kt`.
 
 Run `node --test tests/even-cubes.test.mjs tests/core.test.cjs tests/virtual.test.cjs tests/server.test.mjs` and `node tests/even-appearance.cjs`. Set CT_SHOTS to a folder for screenshots. The browser fixture uses an in-memory library. From android, run `.\gradlew.bat :app:assembleDebug`. On a disposable emulator, open the debug route `appearance`, compare both sizes and both finishes, then return to 3×3.

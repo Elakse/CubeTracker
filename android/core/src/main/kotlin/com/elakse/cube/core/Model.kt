@@ -22,10 +22,31 @@ data class Solve(
     val value: Double get() = if (penalty == Penalty.Dnf) Double.POSITIVE_INFINITY else (rawMs + if (penalty == Penalty.Plus2) 2000 else 0) / 1000.0
 }
 
-/** The kinds of cube a library can hold. To add one: its entry here and its scrambles in `data/Scrambles.kt`. */
-enum class Puzzle(val id: String, val label: String) {
-    Three("3x3", "3x3");
-    companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: Three }
+/**
+ * The kinds of cube a library can hold, as in the web app (docs/puzzles.md there). To add one: its entry here, its
+ * scrambles in `data/Scrambles.kt` and its Speedcube mould in `cube/CubePainter.kt`.
+ */
+enum class Puzzle(
+    val id: String, val size: Int,
+    /** A faster solve than this, in seconds, is an accidental touch: never rewarded. */
+    val fastest: Double,
+    /** The sub-X ranks, easiest first. */
+    val ladder: List<Double>,
+) {
+    Two("2x2", 2, .4, listOf(15.0, 12.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.5, 2.0, 1.75, 1.5)),
+    Three("3x3", 3, 2.5, listOf(60.0, 45.0, 30.0, 25.0, 20.0, 15.0, 12.0, 10.0, 8.0, 7.0, 6.0, 5.0)),
+    Four("4x4", 4, 10.0, listOf(120.0, 90.0, 70.0, 60.0, 50.0, 45.0, 40.0, 35.0, 30.0, 27.0, 25.0, 22.0));
+
+    val label get() = id
+    /** Whether the phone's virtual cube can be one of these. */
+    val virtual get() = this == Three
+
+    companion object {
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: Three
+        private val NAMED = Regex("(^|\\D)([234])\\s*[x×]\\s*\\2(\\D|$)", RegexOption.IGNORE_CASE)
+        /** The cube a name speaks of, like "4x4 one-handed". */
+        fun named(name: String): Puzzle = NAMED.find(name)?.let { m -> entries.first { it.size == m.groupValues[2].toInt() } } ?: Three
+    }
 }
 
 /** What a scramble is for: a blindfolded one also turns the whole cube. A library is blindfolded by its name. */
@@ -45,7 +66,7 @@ enum class Kind(val id: String) {
 
 data class Category(val id: String, val name: String, val solves: List<Solve>, val kind: Kind = Kind.Physical, val puzzle: Puzzle = Puzzle.Three) {
     companion object {
-        /** The library of the phone's own virtual cube: always there, one for each puzzle. */
+        /** The library of the phone's own virtual cube: always there, one for each [Puzzle.virtual]. */
         fun virtualId(puzzle: Puzzle) = "phone-virtual-${puzzle.id}"
     }
 }

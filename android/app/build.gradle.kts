@@ -15,8 +15,8 @@ android {
         applicationId = "com.elakse.cube"
         minSdk = 33
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
         // Where the cloud is (cloud/README.md). Empty, the app shows no trace of accounts: gradlew -PqboCloud=https://...
         buildConfigField("String", "CLOUD", "\"${providers.gradleProperty("qboCloud").getOrElse("")}\"")
     }

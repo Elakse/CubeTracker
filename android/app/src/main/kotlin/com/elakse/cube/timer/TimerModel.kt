@@ -66,12 +66,12 @@ class TimerModel(private val app: App, scope: CoroutineScope, private val feel: 
         else save(history, Solve(rawMs, penalty, scramble, System.currentTimeMillis()), engine.touch)
     }
 
-    private fun accident(history: History, rawMs: Int) = Titles.moment(history.profile, history.values + minOf(rawMs / 1000.0, 1.0), history.profile)
+    private fun accident(history: History, rawMs: Int) = Titles.moment(history.profile, history.values + minOf(rawMs / 1000.0, history.puzzle.fastest / 2), history.profile)
 
     /** Below this a time is taken for an accidental touch. */
     private fun shortest(history: History): Double {
         val valid = history.values.filter { it.isFinite() }
-        return if (valid.size < 5) 1.0 else minOf(Titles.ACCIDENT, valid.takeLast(100).average() * 0.35)
+        return if (valid.size < 5) minOf(1.0, history.puzzle.fastest) else minOf(history.puzzle.fastest, valid.takeLast(100).average() * 0.35)
     }
 
     private fun save(history: History, solve: Solve, from: Offset? = null) {

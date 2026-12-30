@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elakse.cube.core.Csv
 import com.elakse.cube.core.Cube
-import com.elakse.cube.core.Puzzle
 import com.elakse.cube.cube.Cross
 import com.elakse.cube.cube.CubePicture
 import com.elakse.cube.cube.Orbit
@@ -103,7 +102,7 @@ fun SettingsPage() {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) work {
             val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
-            val added = withContext(Dispatchers.IO) { LibraryFile.open(context.contentResolver.openInputStream(uri)!!).use { input -> if (name.endsWith(".csv", true)) app.store.importCsv(input.readText(), name.dropLast(4).ifBlank { "Imported" }, Puzzle.Three) else app.store.importLibrary(input) } }
+            val added = withContext(Dispatchers.IO) { LibraryFile.open(context.contentResolver.openInputStream(uri)!!).use { input -> if (name.endsWith(".csv", true)) app.store.importCsv(input.readText(), name.dropLast(4).ifBlank { "Imported" }) else app.store.importLibrary(input) } }
             "+${Fmt.count(added)}"
         }
     }

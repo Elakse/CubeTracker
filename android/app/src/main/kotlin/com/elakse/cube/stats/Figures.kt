@@ -86,7 +86,7 @@ class Figures(val history: History, val range: Int) {
     val spoilt = latest.count { !it.isFinite() }
     val rankBins = Stats.distribution(latest, BARS)
     val goal: Goal? = history.profile.status.let { s ->
-        if (s.rusty) Goal(s.threshold!! + s.step!!, "to shine again", "It shines again") else Titles.LADDER.getOrNull(s.level)?.let { Goal(it, "to sub ${Titles.label(it)}", "Sub ${Titles.label(it)}") }
+        if (s.rusty) Goal(s.threshold!! + s.step!!, "to shine again", "It shines again") else s.next?.let { Goal(it, "to sub ${Titles.label(it)}", "Sub ${Titles.label(it)}") }
     }
 
     init {

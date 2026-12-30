@@ -28,6 +28,6 @@ Keep these files true: a change that makes a sentence here false includes fixing
 - The ranks are rendered pictures shared with the web app. New ones there reach the phone with the next build.
 - The phone has a virtual cube of its own, turned by touch. Its library is built in and stays on the phone: the
   web app's saver accepts a single virtual library. The computer's virtual solves are shown as another one, never mixed.
-- Every library has a cube type. 3x3 is the only one so far (`Puzzle` in `core/Model.kt`).
+- Every library is for one kind of cube: 2x2, 3x3 or 4x4 (`Puzzle` in `core/Model.kt`), each with its own ranks. The virtual cube, the Trainer and Blind are a 3x3.
 - Videos stay on the device that filmed them, and leave the app only with the time and the logo in the picture (`video/Exporter.kt`).
 - The cubes carry no brand logos.

@@ -110,36 +110,37 @@ object Fill {
     val watched = side(272.dp)
 }
 
-/** The cube as chosen in Appearance: a realistic model, or the simple one. */
+/** The cube as chosen in Appearance for its size: a realistic model, or the simple one. */
 @Composable
-fun CubePicture(pose: Pose, look: CubeLook, orbit: Orbit, modifier: Modifier = Modifier, zoom: Float = 1f, previewSize: Int = 3) {
+fun CubePicture(pose: Pose, look: CubeLook, orbit: Orbit, modifier: Modifier = Modifier, zoom: Float = 1f) {
     val shade = if (palette.dark) .55f else .20f
     val held = if (!look.shadow) modifier else modifier.drawBehind {
         // A soft shadow on the ground under it.
         val c = Offset(size.width / 2, size.height * .95f)
         scale(1f, .17f, c) { drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = shade), .55f to Color.Black.copy(alpha = shade * .45f), 1f to Color.Transparent, center = c, radius = size.width * .42f), size.width * .42f, c) }
     }
-    if (look.flat) FlatCube(pose, look.vivid, held, FLAT_PITCH + orbit.pitch, FLAT_YAW + orbit.yaw, previewSize = previewSize)
-    else CubeStage(Scene(pose, look, REAL_PITCH + orbit.pitch, REAL_YAW + orbit.yaw, zoom, previewSize), held)
+    val own = look.on(pose.size)
+    if (own.flat) FlatCube(pose, look.vivid, held, FLAT_PITCH + orbit.pitch, FLAT_YAW + orbit.yaw)
+    else CubeStage(Scene(pose, own, REAL_PITCH + orbit.pitch, REAL_YAW + orbit.yaw, zoom), held)
 }
 
 /** Plays a sequence of moves over a starting position. [made] are the turns the cube makes and [moves] how they are written, which differ when the cube is held turned. */
 @Stable
-class Player(start: Cube, private val made: List<String>, val moves: List<String> = made) {
-    /** The cube at rest after each move, worked out once: a frame only adds the angle of the layer that is turning. */
-    private val rests: List<Pose> = buildList { var c = start; add(Pose.of(c)); for (m in made) { c = c.copy().turn(Turn.of(m)); add(Pose.of(c)) } }
+class Player(private val start: Cube, private val made: List<String>, val moves: List<String> = made) {
+    /** The cube at rest after each move, worked out once and only if it is seen: a frame just adds the angle of the layer that is turning. */
+    private val rests: List<Lazy<Pose>> = made.runningFold(start) { c, m -> c.copy().turn(Turn.of(m, start.size)) }.map { lazy(LazyThreadSafetyMode.NONE) { Pose.of(it) } }
     var step by mutableIntStateOf(0); private set
     private var part by mutableFloatStateOf(0f)
     var playing by mutableStateOf(false); private set
     /** Turns finished by playing, not by moving through it. */
     var turned by mutableIntStateOf(0); private set
     val pose: Pose get() {
-        if (step >= moves.size || part == 0f) return rests[step]
+        if (step >= moves.size || part == 0f) return rests[step].value
         val eased = part * part * (3 - 2 * part)
-        return rests[step].turning(Turn.of(made[step]), eased)
+        return rests[step].value.turning(Turn.of(made[step], start.size), eased)
     }
     /** The position after every move. */
-    val end = rests.last()
+    val end get() = rests.last().value
     /** The move being made, or the last one made. It changes once a move, not once a frame, for whoever reads it. */
     val current by derivedStateOf { if (part > 0f) step else step - 1 }
     /** Position from 0 to 1, for a slider. */
@@ -184,11 +185,11 @@ fun rememberPlayer(setup: String, moves: String): Player = remember(setup, moves
 
 /** A scramble is always done white up, green in front; the cube is then shown held with the chosen cross below. */
 @Composable
-fun rememberScramble(scramble: String, cross: String): Player = remember(scramble, cross) {
+fun rememberScramble(scramble: String, cross: String, size: Int = 3): Player = remember(scramble, cross, size) {
     val hold = Cross.turns[cross].orEmpty()
     val moves = runCatching { Alg.tokens(scramble) }.getOrElse { emptyList() }
     val made = Alg.held(scramble, hold)
-    if (made.size == moves.size) Player(Cube().apply(hold), made, moves) else Player(Cube(), moves)
+    if (made.size == moves.size) Player(Cube(size).apply(hold), made, moves) else Player(Cube(size), moves)
 }
 
 /** A virtual solve as it was turned, from the scramble on. */
@@ -196,11 +197,14 @@ fun rememberScramble(scramble: String, cross: String): Player = remember(scrambl
 fun rememberReplay(scramble: String, replay: String): Player = remember(scramble, replay) { val r = Replay.of(replay); safely { Player(Cube().apply(scramble).apply(r.orientation), r.moves) } }
 private inline fun safely(make: () -> Player) = runCatching(make).getOrElse { Player(Cube(), emptyList()) }
 
+/** However long a scramble is, the cube never takes more than this to turn through it, in seconds. */
+private const val LONGEST = 1.2f
+
 /** The scramble preview, always white up and green in front, as it is scrambled by hand: the cube turns through the scramble when it changes. Its touches are its owner's business. */
 @Composable
-fun ScrambleCube(scramble: String, look: CubeLook, net: Boolean, animate: Boolean, orbit: Orbit, modifier: Modifier = Modifier) {
-    val player = rememberScramble(scramble, "D")
+fun ScrambleCube(scramble: String, size: Int, look: CubeLook, net: Boolean, animate: Boolean, orbit: Orbit, modifier: Modifier = Modifier) {
+    val player = rememberScramble(scramble, "D", size)
     LaunchedEffect(player, net) { if (animate && !net && player.step == 0) player.restart() else player.seek(player.moves.size) }
-    Drive(player, felt = false) { 26f }
+    Drive(player, felt = false) { maxOf(26f, player.moves.size / LONGEST) }
     Box(modifier) { if (net) CubeNet(player.end, look.vivid, Modifier.fillMaxSize()) else CubePicture(player.pose, look, orbit, Modifier.fillMaxSize()) }
 }

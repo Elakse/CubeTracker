@@ -43,7 +43,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun RanksPage() {
     val state = LocalState.current; val status = workspace().active?.profile?.status ?: return
-    val levels = (Titles.LADDER.size downTo 1).toList(); val list = rememberLazyListState((levels.size - status.level - 2).coerceIn(0, levels.lastIndex))
+    val levels = (status.puzzle.ladder.size downTo 1).toList(); val list = rememberLazyListState((levels.size - status.level - 2).coerceIn(0, levels.lastIndex))
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopRow("Ranks", state::back)
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -55,7 +55,7 @@ fun RanksPage() {
                 Box(Modifier.arrive(i - list.firstVisibleItemIndex).fillMaxWidth().height(if (mine) 168.dp else 124.dp).clip(RoundedCornerShape(30.dp))) {
                     RankArt(level, Modifier.fillMaxSize(), mine && status.rusty, detail = if (mine) RankPictures.Detail.Full else RankPictures.Detail.List, shift = 12.dp, follow = awake && LocalMotion.current)
                     Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp)) {
-                        Label("Sub ${Titles.label(Titles.LADDER[level - 1])}", if (mine) 36.sp else 28.sp, weight = 800, color = look.accent, tight = true)
+                        Label("Sub ${Titles.label(status.puzzle.ladder[level - 1])}", if (mine) 36.sp else 28.sp, weight = 800, color = look.accent, tight = true)
                         if (mine) Label(Times.format(status.best), 18.sp, weight = 600, color = look.sub)
                     }
                 }

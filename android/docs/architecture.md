@@ -1,6 +1,6 @@
 # Architecture
 
-[Even-size Appearance previews](../../CT/docs/even-cube-previews.md) covers the shared geometry and Android asset export.
+The kinds of cube, their scrambles and ranks are in [puzzles.md](../../CT/docs/puzzles.md), and the moulds of the even ones in [even-cube-previews.md](../../CT/docs/even-cube-previews.md).
 
 ```
 core/   pure Kotlin, no Android. The rules of cubing and of the library. Tested.
@@ -15,9 +15,9 @@ tools/  what runs on the computer: the build loop and the phone link.
 
 | File | Holds |
 |---|---|
-| `Cube.kt`, `Alg.kt` | The cube, turns, notation, setups for a case |
-| `Solver.kt` | Two-phase solver; random-state scrambles |
-| `Model.kt` | Solve, category with its kind and cube type, algorithm set, case, library |
+| `Cube.kt`, `Alg.kt` | The cube of any size (`Board` is its places), turns, notation, setups for a case |
+| `Solver.kt`, `Pocket.kt`, `ThreePhase.kt` | Solvers and random-state scrambles of the 3x3, the 2x2 and the 4x4 |
+| `Model.kt` | The kinds of cube with their ranks (`Puzzle`), solve, category with its kind and cube type, algorithm set, case, library |
 | `Virtual.kt` | A virtual solve: its rules, its record of moves, and which layer a finger grabs |
 | `Ratchet.kt` | How a layer follows the finger: every quarter turn catches, the starting one included when a partial turn is taken back; it rests there and goes on with the finger |
 | `Reading.kt` | From six photographs to a cube: colours, impossible cubes, holding still, moves in plain words |
@@ -64,9 +64,9 @@ rewards and recordings. The Trainer uses the same engine with other events.
 
 ### Libraries
 
-A library (`Category`, `History`) has a `Puzzle` and a `Kind`: `Physical`, `Phone` (this phone's virtual cube, one per
-puzzle, made by `Store.builtIn` and never removed) or `Computer` (the web app's, which can be looked at and judged but not
-added to). The Timer shows a different pane for each kind. Scrambles come per event from `Scrambles`: a library named 3BLD or similar also gets a random orientation.
+A library (`Category`, `History`) has a `Puzzle` and a `Kind`: `Physical`, `Phone` (this phone's virtual cube, a 3x3
+only, made by `Store.builtIn` and never removed) or `Computer` (the web app's, which can be looked at and judged but not
+added to). The Timer shows a different pane for each kind. Scrambles come per event from `Scrambles`: a library named 3BLD or similar also gets a random orientation. Those not used are kept for the next start, because the 4x4's solver takes seconds to be ready.
 
 ### The tabs
 

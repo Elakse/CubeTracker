@@ -8,8 +8,10 @@ import kotlin.random.Random
 /** Where a category stands on the ladder of sub-X titles, earned with the best mean of 500 in a row. */
 data class TitleStatus(
     val count: Int, val best: Double, val current: Double,
-    val threshold: Double?, val step: Double?, val level: Int, val rusty: Boolean,
+    val threshold: Double?, val step: Double?, val level: Int, val rusty: Boolean, val puzzle: Puzzle = Puzzle.Three,
 ) {
+    /** The next rank to earn, or null past the last one. */
+    val next: Double? get() = puzzle.ladder.getOrNull(level)
     val ready get() = count >= Titles.WINDOW
 }
 
@@ -40,9 +42,6 @@ data class Reward(
 
 object Titles {
     const val WINDOW = 500
-    /** A faster solve than this is an accidental touch: never rewarded. */
-    const val ACCIDENT = 2.5
-    val LADDER = listOf(60.0, 45.0, 30.0, 25.0, 20.0, 15.0, 12.0, 10.0, 8.0, 7.0, 6.0, 5.0)
     /** What the piece of each level is made of, from the ground through fire and crystal to the sky. Its pictures carry the same name. */
     private val MATERIAL = listOf("clay", "stone", "bronze", "steel", "gold", "ember", "obsidian", "sapphire", "prism", "aurora", "nebula", "eclipse")
     private val RUST = listOf("Your lookahead called.", "Not a fidget toy. Turn it.", "Peanut butter lube?", "Your PB looks like an alibi.")
@@ -52,10 +51,15 @@ object Titles {
     private const val NEAR = 1e-9
 
     fun material(level: Int) = MATERIAL[level - 1]
-    fun label(seconds: Double): String = (Math.round(seconds * 1000) / 1000.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+    /** A threshold as it is said: 8, 1.75, 60, 1:30. */
+    fun label(seconds: Double): String {
+        val s = Math.round(seconds * 1000) / 1000.0; fun plain(v: Double) = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+        return if (s <= 60) plain(s) else plain(Math.round(s % 60 * 1000) / 1000.0).let { "${(s / 60).toInt()}:${if (s % 60 < 10) "0" else ""}$it" }
+    }
 
     /** Distance between ordinary barriers, and the slack before rust, for someone averaging [mean]. */
-    fun interval(mean: Double): Double = when {
+    fun interval(mean: Double, puzzle: Puzzle = Puzzle.Three): Double = when {
+        puzzle == Puzzle.Two && mean < 10 -> 0.25   // there half a second is a whole rank
         mean < 20 -> 0.5
         mean < 30 -> 1.0
         mean < 120 -> 5.0
@@ -63,14 +67,14 @@ object Titles {
         else -> { val raw = mean / 30; val power = 10.0.pow(floor(log10(raw))); listOf(1, 2, 5, 10).first { it * power >= raw - NEAR } * power }
     }
 
-    private fun status(count: Int, best: Double, current: Double): TitleStatus {
-        val threshold = LADDER.lastOrNull { best < it - NEAR }
-        val step = threshold?.let(::interval)
+    private fun status(puzzle: Puzzle, count: Int, best: Double, current: Double): TitleStatus {
+        val threshold = puzzle.ladder.lastOrNull { best < it - NEAR }
+        val step = threshold?.let { interval(it, puzzle) }
         val rusty = threshold != null && step != null && current.isFinite() && current > threshold + step + NEAR
-        return TitleStatus(count, best, current, threshold, step, if (threshold == null) 0 else LADDER.indexOf(threshold) + 1, rusty)
+        return TitleStatus(count, best, current, threshold, step, if (threshold == null) 0 else puzzle.ladder.indexOf(threshold) + 1, rusty, puzzle)
     }
 
-    fun status(values: DoubleArray): TitleStatus {
+    fun status(values: DoubleArray, puzzle: Puzzle = Puzzle.Three): TitleStatus {
         var sum = 0.0; var dnfs = 0
         var best = Double.POSITIVE_INFINITY; var current = Double.POSITIVE_INFINITY
         for (i in values.indices) {
@@ -78,14 +82,14 @@ object Titles {
             if (i >= WINDOW) { val old = values[i - WINDOW]; if (old.isFinite()) sum -= old else dnfs-- }
             if (i >= WINDOW - 1) { current = if (dnfs > 0) Double.POSITIVE_INFINITY else sum / WINDOW; best = minOf(best, current) }
         }
-        return status(values.size, best, current)
+        return status(puzzle, values.size, best, current)
     }
 
-    fun profile(values: DoubleArray): Profile {
+    fun profile(values: DoubleArray, puzzle: Puzzle = Puzzle.Three): Profile {
         val finite = values.filter { it.isFinite() }
         return Profile(
             finite.minOrNull() ?: Double.POSITIVE_INFINITY, finite.maxOrNull() ?: Double.NEGATIVE_INFINITY, finite.sum(), finite.size,
-            AVERAGES.associateWith { Stats.best(Stats.rolling(values, it)) ?: Double.POSITIVE_INFINITY }, status(values),
+            AVERAGES.associateWith { Stats.best(Stats.rolling(values, it)) ?: Double.POSITIVE_INFINITY }, status(values, puzzle),
         )
     }
 
@@ -98,7 +102,7 @@ object Titles {
         return Profile(
             minOf(before.best, v), if (ok) maxOf(before.worst, v) else before.worst, before.sum + if (ok) v else 0.0, before.valid + if (ok) 1 else 0,
             before.averages.mapValues { (n, best) -> minOf(best, Stats.average(values, n) ?: Double.POSITIVE_INFINITY) },
-            status(values.size, minOf(before.status.best, current), current),
+            status(before.status.puzzle, values.size, minOf(before.status.best, current), current),
         )
     }
 
@@ -114,7 +118,7 @@ object Titles {
             }
         }
         val now = after.status; val was = before.status
-        val step = interval(if (after.valid > 0) after.sum / after.valid else Double.POSITIVE_INFINITY)
+        val step = interval(if (after.valid > 0) after.sum / after.valid else Double.POSITIVE_INFINITY, now.puzzle)
         var barrier: Double? = null; var up = false
         if (now.ready && was.ready && now.current.isFinite() && was.current.isFinite()) {
             if (now.current < was.current) {
@@ -132,14 +136,14 @@ object Titles {
     }
 
     /** Reaching a rank. */
-    fun rankUp(level: Int) = Reward(Effect.Unlock, "Sub ${label(LADDER[level - 1])}", level = level, big = true)
+    fun rankUp(level: Int, puzzle: Puzzle = Puzzle.Three) = Reward(Effect.Unlock, "Sub ${label(puzzle.ladder[level - 1])}", level = level, big = true)
 
     /** Priority: accident, title, records, rust, recovery, barrier, slowest, ordinary. */
     fun reward(m: Moment, random: Random = Random): Reward {
         val f = Times::format
         return when {
-            m.time.isFinite() && m.time < ACCIDENT -> Reward(Effect.Accident, line = accidents.random(random))
-            m.title != null -> rankUp(LADDER.indexOf(m.title) + 1)
+            m.time.isFinite() && m.time < m.status.puzzle.fastest -> Reward(Effect.Accident, line = accidents.random(random))
+            m.title != null -> rankUp(m.status.level, m.status.puzzle)
             m.records.size > 1 -> Reward(Effect.Prism, "×${m.records.size}", big = true, records = m.records.map { (if (it.window == 1) "single" else "ao${it.window}") to f(it.value, 2) })
             m.records.size == 1 -> m.records[0].let { r ->
                 val old = f(r.value + r.improvement, 2)

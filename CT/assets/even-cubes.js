@@ -148,3 +148,11 @@ export function evenMould(size) {
   const seat = new T.SphereGeometry(1.31, 32, 20);
   return { facesByName, bodies, seat, pieces, logoFrame, logoPiece: logo };
 }
+
+/* The parts of the Android shape, in the order its painter expects (Board and CubePainter.kt): a cap for each
+   sticker, a body for each piece by its place (x, then y, then z), and the core. Each is where it rests when solved. */
+export function evenParts(size) {
+  const { facesByName, pieces, seat } = evenMould(size);
+  const inOrder = [...pieces.values()].sort((a, b) => a.grid[0] - b.grid[0] || a.grid[1] - b.grid[1] || a.grid[2] - b.grid[2]);
+  return [...[...facesByName.values()].flat(), ...inOrder.map((piece) => piece.body), seat];
+}

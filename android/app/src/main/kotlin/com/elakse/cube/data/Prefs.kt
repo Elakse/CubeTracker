@@ -27,7 +27,18 @@ data class CubeLook(
     val environment: String = "cabin", val quality: Quality = Quality.High, val worn: Boolean = false, val shadow: Boolean = true,
     /** Lighting changes by name; anything absent uses the model's own calibration. */
     val tuning: Map<String, Float> = emptyMap(),
-)
+    /** The model of the 2x2 and the 4x4, one of [EVEN]; until one is chosen it follows [model]. */
+    val even: Model? = null,
+) {
+    /** This look on a cube [size] wide. */
+    fun on(size: Int) = if (size % 2 == 0) copy(model = even ?: if (model == Model.Standard) model else Model.Speedcube) else this
+    /** With [model] for the cubes [size] wide. */
+    fun with(model: Model, size: Int) = if (size % 2 == 0) copy(even = model) else copy(model = model)
+    companion object {
+        val EVEN = listOf(Model.Standard, Model.Speedcube)
+        fun models(size: Int): List<Model> = if (size % 2 == 0) EVEN else Model.entries
+    }
+}
 
 data class Settings(
     val mode: Mode = Mode.System, val accent: Accent = Accent.Qbo, val cube: CubeLook = CubeLook(),
@@ -70,7 +81,7 @@ class Prefs(context: Context) {
         return Settings(
             pick("mode", d.mode), accent(d.accent),
             CubeLook(pick("model", c.model), file.getBoolean("vivid", c.vivid), pick("core", c.core), file.getString("cross", c.cross)!!, file.getString("environment", c.environment)!!,
-                pick("quality", c.quality), file.getBoolean("worn", c.worn), file.getBoolean("shadow", c.shadow), map("tuning")),
+                pick("quality", c.quality), file.getBoolean("worn", c.worn), file.getBoolean("shadow", c.shadow), map("tuning"), Model.entries.firstOrNull { it.name == file.getString("evenModel", null) }),
             file.getInt("accentColor", d.accentColor),
             file.getBoolean("inspection", d.inspection), file.getBoolean("voice", d.voice), file.getBoolean("tapToStart", d.tapToStart), file.getBoolean("hideTime", d.hideTime),
             file.getBoolean("manual", d.manual), file.getBoolean("effects", d.effects), file.getBoolean("scrambleAnimation", d.scrambleAnimation), file.getBoolean("net", d.net),
@@ -85,7 +96,7 @@ class Prefs(context: Context) {
     }
     private fun write(s: Settings) = file.edit().apply {
         putString("mode", s.mode.name); putString("accent", s.accent.name); putInt("accentColor", s.accentColor)
-        with(s.cube) { putString("model", model.name); putBoolean("vivid", vivid); putString("core", core.name); putString("cross", cross); putString("environment", environment); putString("quality", quality.name); putBoolean("worn", worn); putBoolean("shadow", shadow); putString("tuning", text(tuning)) }
+        with(s.cube) { putString("model", model.name); putString("evenModel", even?.name); putBoolean("vivid", vivid); putString("core", core.name); putString("cross", cross); putString("environment", environment); putString("quality", quality.name); putBoolean("worn", worn); putBoolean("shadow", shadow); putString("tuning", text(tuning)) }
         putBoolean("inspection", s.inspection); putBoolean("voice", s.voice); putBoolean("tapToStart", s.tapToStart); putBoolean("hideTime", s.hideTime); putBoolean("manual", s.manual)
         putBoolean("effects", s.effects); putBoolean("scrambleAnimation", s.scrambleAnimation); putBoolean("net", s.net)
         putBoolean("video", s.video); putInt("videoHeight", s.videoHeight); putInt("videoFps", s.videoFps); putBoolean("videoInspection", s.videoInspection); putBoolean("videoFront", s.videoFront); putInt("videoMax", s.videoMax)
@@ -98,5 +109,5 @@ class Prefs(context: Context) {
     }.apply()
 
     /** Raised when the phone starts keeping more of the computer's library, so the next sync reads it whole. */
-    private companion object { const val FORMAT = 2 }
+    private companion object { const val FORMAT = 3 }
 }

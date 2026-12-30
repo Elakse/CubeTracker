@@ -72,7 +72,7 @@ fun SolvePage(category: String, id: String) {
     val time = Times.format(solve.value) + if (solve.penalty == Penalty.Plus2) "+" else ""; val name = listOfNotNull("QBo", time.replace(':', 'm'), solve.date?.let { Fmt.day(it).toString() }).joinToString(" ")
     var sending by remember(id) { mutableStateOf(false) }; val feel = LocalFeel.current; var removing by remember(id) { mutableStateOf(false) }
     val replay = solve.replay
-    val player = if (replay != null) rememberReplay(solve.scramble, replay) else rememberScramble(solve.scramble, settings.cube.cross); val orbit = remember { Orbit() }
+    val player = if (replay != null) rememberReplay(solve.scramble, replay) else rememberScramble(solve.scramble, settings.cube.cross, history.puzzle.size); val orbit = remember { Orbit() }
     LaunchedEffect(player) { if (replay == null) player.seek(player.moves.size) }
     Drive(player) { 3.2f }
 
