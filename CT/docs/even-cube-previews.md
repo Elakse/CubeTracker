@@ -1,6 +1,6 @@
 # 2×2 and 4×4 appearance previews
 
-On the web open **Cube** in the rail (Appearance on Android), select a size, then use the arrows on desktop or the dots or swipe on Android. The two even sizes offer Standard and Speedcube. Size and sample finish are local to that dialog. The 3×3 finish and all solve groups retain their identities. Palette, core and lighting preferences remain global. These samples are solved and can be rotated as a whole. Timer puzzles, layer turns, flat nets, training and replay still use the 3×3 engine.
+On the web these are real cubes: see [puzzles.md](puzzles.md). On Android they are solved samples: open Appearance, select a size, then swipe or use the dots. The two even sizes offer Standard and Speedcube, and the 3×3 finish keeps its own choice. Palette, core and lighting are shared by every size.
 
 ## Shape and materials
 
@@ -8,7 +8,7 @@ On the web open **Cube** in the rail (Appearance on Android), select a size, the
 - [MoYu AoSu photo](https://www.atoutcubes.com/18148-thickbox_default/moyu-aosu-wr-m.jpg) informed the wider outer tracks and tighter interior openings on the 4×4. The widths are visual estimates in scene units.
 - `CT/assets/piece-mould.js` provides the same deterministic rest poses, per-cap scratch offsets and tint generator, and closed shell clipping used by the 3×3. The seed stays fixed. Translation scales with piece pitch. The 4×4 uses 90% of the base translation and tilt (±0.54° per axis versus ±0.6° on the 2×2).
 - `CT/assets/even-cubes.js` builds six distinct faces from the cuts and shoulder profiles, plus 8 or 56 individual recessed bodies and a central seat. Each piece intersects its underside contours with a clearance of .006 in scene units. The resulting shell, all its caps and any emblem share the same local transform. The 4×4 has eight corners, 24 wings and 24 centres. The bodies approximate visible plastic. Hidden mechanical parts are outside the preview.
-- `CT/assets/app.js` builds Standard from the existing lit CSS stickers. `CT/assets/cube-realistic.js` binds the existing Speedcube face and shell materials and parks the original meshes. The logo follows a white piece.
+- On the web, Standard comes from the same CSS stickers as the 3×3 (`stickerMatrix`), and `CT/assets/cube-realistic.js` gives each piece the Speedcube materials and turns it about the centre (`drawEven`). The logo follows a white piece.
 - Android sources under `android/app/src/main/kotlin/com/elakse/cube/` use `look/AppearancePage.kt` for selection, `cube/CubePicture.kt` for routing, `cube/FlatCube.kt` for Standard and `cube/CubePainter.kt` for OpenGL. The mobile shader uses the normal Speedcube cap and body passes. Its native renderer has no emblem pass.
 
 ## Updating the models

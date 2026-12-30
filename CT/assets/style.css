@@ -1954,7 +1954,7 @@ body.timing .timer-details {
 }
 .net-face {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--n, 3), 1fr);
   gap: 2px;
   background: var(--sticker-line);
   border: 2px solid var(--sticker-line);

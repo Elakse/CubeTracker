@@ -177,8 +177,9 @@
     const out = (id, card = null, data = {}) => ({ id, card, data: { time, text, ...data } });
     const recordLines = records.map(r => `${r.label} · ${C.format(r.value)} · ${C.format(r.improvement)} faster`);
     const shortName = r => r.label.replace(" PB", "");
-    if (Number.isFinite(time) && time < MIN_REWARD_SOLVE)
-      return out("slip", { skin: "muted", eyebrow: `Under ${MIN_REWARD_SOLVE} s · no reward`, title: pick(COPY.accident), lines: ["Probably an accidental press."], modal: false });
+    const fastest = event.fastest ?? MIN_REWARD_SOLVE;
+    if (Number.isFinite(time) && time < fastest)
+      return out("slip", { skin: "muted", eyebrow: `Under ${fastest} s · no reward`, title: pick(COPY.accident), lines: ["Probably an accidental press."], modal: false });
     if (special) {
       const t = tier(special);
       return out("unlock", { tier: t, eyebrow: TITLES[t - 1], hero: `SUB ${heroLabel(special)}`, title: `You're now sub ${timeLabel(special)}`, lines: [`${last500} · Title earned`, ...recordLines], modal: true, big: true }, { rank: rankId(t) });

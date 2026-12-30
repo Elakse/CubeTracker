@@ -2554,33 +2554,60 @@ export class RealisticCube {
     if (this.markMaterial && coated) this.markMaterial.envMapIntensity = env;
     this.render();
   }
-  // Appearance uses the normal Speedcube shader, including its separate ABS
-  // material, environment, shadows and wear. Park the 3x3 meshes for reuse.
-  showSample(size) {
-    if (this.sample?.size === size) return;
-    if (this.sample) {
-      this.sample.group.removeFromParent();
-      this.sample.geometry.forEach(g => g.dispose());
-      this.sample = null;
+  // The 2x2 and the 4x4 wear the Speedcube's own materials, light, shadows and wear. The 3x3's meshes wait, hidden.
+  showEven(size) {
+    if ((this.even?.size ?? 3) === size) return;
+    if (this.even) {
+      this.even.group.removeFromParent();
+      this.even.geometry.forEach(g => g.dispose());
+      this.even = null;
       this.mark?.scale.setScalar(1);
     }
-    this.faces.forEach(mesh => mesh.visible = !size);
-    this.bodies.forEach(({mesh}) => mesh.visible = !size);
-    if (!size) return;
-    if (this.mark) this.mark.visible = false;
-    const group = new T.Group(), { facesByName, bodies, seat, logoFrame } = evenMould(size);
+    this.faces.forEach(mesh => mesh.visible = size === 3);
+    this.bodies.forEach(({mesh}) => mesh.visible = size === 3);
+    if (size === 3) return;
+    const group = new T.Group(), { facesByName, pieces, seat, logoFrame, logoPiece } = evenMould(size);
     const add = (geometry, material) => {
       const mesh = new T.Mesh(geometry, material);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
+      return mesh;
     };
-    for (const [face, caps] of facesByName) {
-      for (const cap of caps) add(cap, this.faceMaterials[face]);
-    }
-    for (const body of bodies) add(body, this.shellMaterial);
+    // Same order as the engine's stickers: face by face, row by row. A body follows the first of its stickers.
+    const caps = [...facesByName].flatMap(([face, list]) => list.map(geometry => add(geometry, this.faceMaterials[face])));
+    const bodies = [...pieces.values()].map(piece => ({ mesh: add(piece.body, this.shellMaterial), sticker: piece.sticker }));
     add(seat, this.shellMaterial);
-    this.sample = { size, group, logoFrame, geometry: group.children.map(mesh => mesh.geometry) };
+    this.even = { size, group, caps, bodies, logoFrame, logoSticker: logoPiece.sticker, geometry: group.children.map(mesh => mesh.geometry) };
     this.root.add(group);
+  }
+  // Each geometry is baked where its piece sits when solved, so a piece is placed by turning it about the centre.
+  drawEven(stickers, spec, fraction) {
+    const { caps, bodies, logoFrame, logoSticker, size } = this.even;
+    const layer = spec && new T.Quaternion().setFromAxisAngle(vector(spec.axis), spec.angle * fraction);
+    const turned = stickers.map((st, i) => {
+      const home = this.evenHome(i, size), now = new T.Matrix4().makeBasis(vector(st.right), vector(st.down.map(v => -v)), vector(st.n));
+      const q = new T.Quaternion().setFromRotationMatrix(now).multiply(home);
+      return spec && spec.select(st.p) ? q.premultiply(layer) : q;
+    });
+    caps.forEach((mesh, i) => { mesh.quaternion.copy(turned[i]); mesh.material = this.faceMaterials[stickers[i].face]; });
+    bodies.forEach(({ mesh, sticker }) => mesh.quaternion.copy(turned[sticker]));
+    if (this.mark) {
+      const q = turned[logoSticker];
+      this.mark.visible = LOGOS;
+      this.mark.scale.setScalar(size === 2 ? 1.5 : .696);
+      this.mark.position.setFromMatrixPosition(logoFrame).applyQuaternion(q);
+      this.mark.quaternion.setFromRotationMatrix(logoFrame).premultiply(q);
+      this.mark.rotateX(-Math.PI / 2);
+      if (this.markRoll) this.mark.quaternion.multiply(this.markRoll);
+    }
+    this.invalidateShadow();
+    this.render();
+  }
+  // The solved orientation of a sticker's face, undone.
+  evenHome(index, size) {
+    this.homes ||= Object.values(CT.FACES).map(({ right, down, n }) =>
+      new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(vector(right), vector(down.map(v => -v)), vector(n))).invert());
+    return this.homes[Math.floor(index / (size * size))];
   }
   draw(stickers, spec, fraction, separation = null) {
     if (this.disposed) return;
@@ -2600,26 +2627,9 @@ export class RealisticCube {
       }
       this.canvas.dataset.surfaceExplosion = String(exploded);
     }
-    const sampleSize = stickers[0]?.sampleSize;
-    if (sampleSize || this.sample) this.showSample(sampleSize);
-    if (sampleSize) {
-      const { right, down, n } = stickers[0]; // U is the first face
-      const frame = new T.Matrix4().makeBasis(vector(right), vector(n), vector(down));
-      this.sample.group.quaternion.setFromRotationMatrix(frame);
-      if (spec) this.sample.group.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(vector(spec.axis), spec.angle * fraction));
-      if (this.mark) {
-        const offset = sampleSize === 2 ? .75 : .348;
-        this.mark.visible = LOGOS;
-        this.mark.scale.setScalar(offset * 2);
-        this.mark.position.setFromMatrixPosition(this.sample.logoFrame).applyQuaternion(this.sample.group.quaternion);
-        this.mark.quaternion.setFromRotationMatrix(this.sample.logoFrame).premultiply(this.sample.group.quaternion);
-        this.mark.rotateX(-Math.PI / 2);
-        if (this.markRoll) this.mark.quaternion.multiply(this.markRoll);
-      }
-      this.invalidateShadow();
-      this.render();
-      return;
-    }
+    const size = Math.round(Math.sqrt(stickers.length / 6));
+    this.showEven(size);
+    if (this.even) { this.drawEven(stickers, spec, fraction); return; }
     const q = spec ? new T.Quaternion().setFromAxisAngle(vector(spec.axis), spec.angle * fraction) : null;
     for (const { mesh, p } of this.bodies) {
       const moving = spec && spec.select(p);
@@ -2933,7 +2943,7 @@ export class RealisticCube {
     if (this.slot && STUDIO.get(this.slot) === this) STUDIO.delete(this.slot);
     this.observer?.disconnect();
     this.canvas?.removeEventListener("webglcontextlost", this.onLost);
-    this.sample?.geometry.forEach(g => g.dispose());
+    this.even?.geometry.forEach(g => g.dispose());
     this.geometries.forEach(g => g.dispose());
     this.materials.forEach(m => m.dispose());
     this.scene?.traverse(o => o.shadow?.dispose());

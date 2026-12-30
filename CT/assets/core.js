@@ -45,15 +45,23 @@
         return t.replace("2'", "2");
       });
   }
-  function moveSpec(token) {
+  /* The kinds of cube a category can be. A piece's coordinates are centred on the cube, so its outer layer is at
+     (size - 1) / 2: whole numbers on a 3x3, halves on the even ones. Under `fastest` seconds a solve is taken for a slip. */
+  const PUZZLES = { "2x2": { size: 2, fastest: .4 }, "3x3": { size: 3, fastest: 2.5 }, "4x4": { size: 4, fastest: 10 } };
+  const sizeOf = (puzzle) => PUZZLES[puzzle]?.size ?? 3;
+  /* The cube a name speaks of: "4x4 slow", "2×2"; a 3x3 when it says nothing. */
+  const puzzleNamed = (name) => Object.keys(PUZZLES).find((id) => new RegExp(`(^|\\D)${id[0]}\\s*[x×]\\s*${id[0]}(\\D|$)`, "i").test(name || "")) ?? "3x3";
+  const snap = (v) => Math.round(v * 2) / 2;
+  function moveSpec(token, size = 3) {
+    const edge = (size - 1) / 2;
     const key = token.replace(/[2']/g, "");
     let axis, select;
     if (FACES[key]) {
       axis = FACES[key].n;
-      select = (p) => dot(p, axis) === 1;
+      select = (p) => dot(p, axis) === edge;
     } else if (/[urfdlb]/.test(key[0]) || key.endsWith("w")) {
       axis = FACES[key[0].toUpperCase()].n;
-      select = (p) => dot(p, axis) >= 0;
+      select = (p) => dot(p, axis) >= edge - 1;
     } else if ("MES".includes(key)) {
       axis = FACES[{ M: "L", E: "D", S: "F" }[key]].n;
       select = (p) => dot(p, axis) === 0;
@@ -70,16 +78,18 @@
     };
   }
   class Cube {
-    constructor() {
+    constructor(size = 3) {
+      const middle = (size - 1) / 2;
+      this.size = size;
       this.stickers = [];
       for (const [face, f] of Object.entries(FACES))
-        for (let row = 0; row < 3; row++)
-          for (let col = 0; col < 3; col++) {
+        for (let row = 0; row < size; row++)
+          for (let col = 0; col < size; col++) {
             this.stickers.push({
               face,
-              id: face + (row * 3 + col),
+              id: face + (row * size + col),
               p: f.n.map(
-                (v, i) => v + (col - 1) * f.right[i] + (row - 1) * f.down[i],
+                (v, i) => v * middle + (col - middle) * f.right[i] + (row - middle) * f.down[i],
               ),
               n: [...f.n],
               right: [...f.right],
@@ -89,11 +99,11 @@
     }
     move(token) {
       tokens(token);
-      const { axis, select, angle } = moveSpec(token);
+      const { axis, select, angle } = moveSpec(token, this.size);
       for (const sticker of this.stickers)
         if (select(sticker.p))
           for (const key of ["p", "n", "right", "down"])
-            sticker[key] = rotate(sticker[key], axis, angle).map(Math.round);
+            sticker[key] = rotate(sticker[key], axis, angle).map(snap);
       return this;
     }
     apply(alg) {
@@ -101,12 +111,12 @@
       return this;
     }
     facelets() {
-      const result = {};
+      const result = {}, { size } = this, middle = (size - 1) / 2;
       for (const [face, f] of Object.entries(FACES)) {
-        result[face] = Array(9);
+        result[face] = Array(size * size);
         for (const s of this.stickers)
           if (dot(s.n, f.n) === 1)
-            result[face][(dot(s.p, f.down) + 1) * 3 + dot(s.p, f.right) + 1] =
+            result[face][(dot(s.p, f.down) + middle) * size + dot(s.p, f.right) + middle] =
               s.face;
       }
       return result;
@@ -151,6 +161,21 @@
       axis = Math.floor(f / 2);
     }
     return seq.join(" ");
+  }
+  /* Random turns for the cubes without a random-state generator, or without one at hand. Turns along one axis
+     never repeat a layer, so none undoes another. A 2x2 needs three faces only; a 4x4 adds its two-layer turns. */
+  const RANDOM_TURNS = { 2: { faces: ["U", "R", "F"], length: 11 }, 4: { faces: ["U", "D", "R", "L", "F", "B", "Uw", "Rw", "Fw"], length: 40 } };
+  function randomTurns(size, random = secureRandom) {
+    const { faces, length } = RANDOM_TURNS[size], axisOf = (face) => "UDRLFB".indexOf(face[0]) >> 1, out = [];
+    let axis = -1, used = new Set();
+    while (out.length < length) {
+      const face = faces[Math.floor(random() * faces.length)];
+      if (axisOf(face) !== axis) { axis = axisOf(face); used = new Set(); }
+      else if (used.has(face)) continue;
+      used.add(face);
+      out.push(face + ["", "'", "2"][Math.floor(random() * 3)]);
+    }
+    return out.join(" ");
   }
   function csvRows(text) {
     text = text.replace(/^\uFEFF/, "");
@@ -578,6 +603,11 @@
   }
   const api = {
     Cube,
+    PUZZLES,
+    sizeOf,
+    puzzleNamed,
+    snap,
+    randomTurns,
     FACES,
     rotate,
     moveSpec,

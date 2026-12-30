@@ -254,7 +254,7 @@
         <span class="ao">${ao}</span>
         <span class="when">${whenCell(s, grouped)}</span>
         <span class="tools-r">${ctx.penalty(s)}<button class="mini" data-act="copy" aria-label="Copy scramble" title="Copy scramble" tabindex="-1">${ctx.icon("copy")}</button><button class="mini del" data-act="del" aria-label="Delete solve" title="Delete" tabindex="-1">${ctx.icon("trash")}</button></span>
-        <span class="scr" title="${esc(s.scramble || "")}"><span class="s">${hl(s.scramble || "No scramble recorded", q)}</span>${note}</span>
+        <span class="scr" title="${esc(s.scramble || "")}"><span class="s${(s.scramble || "").length > 75 ? " long" : ""}">${hl(s.scramble || "No scramble recorded", q)}</span>${note}</span>
       </div>`;
     }
     function listItems() {

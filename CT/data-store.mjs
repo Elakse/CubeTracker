@@ -391,6 +391,8 @@ function confirmed({ db }, records) {
   const gone = db.prepare("UPDATE removed SET rev = 0 WHERE type = ? AND category = ? AND id = ? AND updated = ?");
   for (const { type, id, category = "", updated, removed } of records) if (removed) gone.run(type, category, id, updated); else seen[type].run(id, category, updated);
 }
+/* A phone that knows no other cube calls every category a 3x3: that never undoes what was chosen here. */
+const kindOfCube = (mine, theirs) => (mine && (theirs ?? "3x3") === "3x3" ? mine : theirs ?? null);
 function mergeRecords(base, records, check) {
   const { db } = base; let changed = false;
   const here = { category: db.prepare("SELECT updated FROM categories WHERE id = ?1 AND ?2 = ?2"), solve: db.prepare("SELECT updated FROM solves WHERE id = ?1 AND category = ?2"), doc: db.prepare("SELECT updated FROM docs WHERE key = ?1 AND ?2 = ?2") };
@@ -406,14 +408,14 @@ function mergeRecords(base, records, check) {
       changed = true; continue;
     }
     if (type === "category") {
-      const row = db.prepare("SELECT file, archived FROM categories WHERE id = ?").get(id);
+      const row = db.prepare("SELECT file, archived, puzzle FROM categories WHERE id = ?").get(id);
       let archived = row ? row.archived : data.archived || data.device ? 1 : 0;   // the phone's own virtual solves are kept, out of sight
       if (!row) for (const twin of db.prepare("SELECT id, name, (SELECT count(*) FROM solves WHERE category = c.id) AS size FROM categories c WHERE kind = ? AND coalesce(puzzle, '3x3') = ? AND device IS NULL AND archived = 0 AND rev > 0").all(data.kind, data.puzzle ?? "3x3")) {
         const same = data.kind === "virtual" ? !data.device : twin.name.toLowerCase() === data.name.toLowerCase();
         if (same && !twin.size) db.prepare("DELETE FROM categories WHERE id = ?").run(twin.id);   // the empty one a new installation starts with
         else if (same && data.kind === "virtual") archived = 1;                                     // the page shows one virtual library
       }
-      base.putCategory({ id, name: data.name, pos: data.pos ?? 0, kind: data.kind, puzzle: data.puzzle ?? null, file: row?.file ?? check.fileName(id, data.name), archived, device: data.device ?? null }, updated, 0);
+      base.putCategory({ id, name: data.name, pos: data.pos ?? 0, kind: data.kind, puzzle: kindOfCube(row?.puzzle, data.puzzle), file: row?.file ?? check.fileName(id, data.name), archived, device: data.device ?? null }, updated, 0);
     } else if (type === "solve") {
       const home = owner.get(category);
       if (!home) continue;   // its category was removed

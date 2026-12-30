@@ -115,6 +115,12 @@
   // What the internals are moulded from, seen through the gaps and while a
   // layer turns. Colour only: the plastic's finish belongs to the renderer,
   // which keys CORE_FINISH off these same ids.
+  // The 2x2 and the 4x4 come in two of the models. Until one is chosen for them, they follow the 3x3.
+  const EVEN_MODELS = ["standard", "speedcube"];
+  const evenFinish = () => pref.evenFinish ?? (pref.cubeFinish === "standard" ? "standard" : "speedcube");
+  const modelsFor = (size) => (size === 3 ? Object.keys(CUBE_MODELS) : EVEN_MODELS);
+  const finishFor = (size) => (size === 3 ? pref.cubeFinish : evenFinish());
+  const setFinish = (size, model) => { pref[size === 3 ? "cubeFinish" : "evenFinish"] = model; };
   const CUBE_CORES = {
     white: { label: "White", swatch: "#4a4d50" },
     black: { label: "Black", swatch: "#16181b" },
@@ -137,7 +143,7 @@
     const token = CUBE_CROSSES[face]?.rotation;
     if (!token) return [...vector];
     const spec = C.moveSpec(token);
-    return C.rotate(vector, spec.axis, spec.angle * (inverse ? -1 : 1)).map(Math.round);
+    return C.rotate(vector, spec.axis, spec.angle * (inverse ? -1 : 1)).map(C.snap);
   }
   function orientedStickers(stickers, face) {
     if (!CUBE_CROSSES[face]?.rotation) return stickers;
@@ -157,12 +163,12 @@
     };
   }
   function faceletsFromStickers(stickers) {
-    const result = {};
+    const result = {}, size = Math.sqrt(stickers.length / 6), middle = (size - 1) / 2;
     for (const [face, basis] of Object.entries(C.FACES)) {
-      result[face] = Array(9);
+      result[face] = Array(size * size);
       for (const sticker of stickers)
         if (vectorDot(sticker.n, basis.n) === 1)
-          result[face][(vectorDot(sticker.p, basis.down) + 1) * 3 + vectorDot(sticker.p, basis.right) + 1] = sticker.face;
+          result[face][(vectorDot(sticker.p, basis.down) + middle) * size + vectorDot(sticker.p, basis.right) + middle] = sticker.face;
     }
     return result;
   }
@@ -237,6 +243,7 @@
       cubeMode: "3d",
       cubePalette: "classic",
       cubeFinish: "standard",
+      evenFinish: null,
       cubeQuality: "auto",
       cubeEnvironment: "cabin",
       cubeWear: false,
@@ -330,9 +337,9 @@
   const TIMER_RESTART_COOLDOWN_MS = 1000;
   let currentScramble = C.scramble(),
     scrambleSource = "practice",
+    currentPuzzle = "3x3",
     scramblePending = false,
     scrambleWorker = null,
-    scrambleQueue = [],
     scrambleRefreshing = false,
     timer = {
       phase: "idle",
@@ -393,6 +400,7 @@
   if (!Object.hasOwn(CUBE_PALETTES, pref.cubePalette)) pref.cubePalette = "classic";
   if (pref.cubeFinish === "realistic") pref.cubeFinish = "tiles";
   if (!Object.hasOwn(CUBE_MODELS, pref.cubeFinish)) pref.cubeFinish = "standard";
+  if (!EVEN_MODELS.includes(pref.evenFinish)) pref.evenFinish = null;
   if (!Object.hasOwn(CUBE_ENVIRONMENTS, pref.cubeEnvironment)) pref.cubeEnvironment = "cabin";
   if (typeof pref.cubeWear !== "boolean") pref.cubeWear = false;
   if (typeof pref.cubeFloorShadow !== "boolean") pref.cubeFloorShadow = true;
@@ -1298,7 +1306,7 @@ ${rankCard(status, true)}
       sceneIdleHandle = 0;
       if (view !== "timer" || timerBusy() || scramblePending || !$("#cube-mount")) return;
       scene?.destroy();
-      scene = new CubeScene($("#cube-mount"), currentScramble);
+      scene = new CubeScene($("#cube-mount"), currentScramble, null, { size: C.sizeOf(currentPuzzle) });
       if (pref.cubeMode === "net") scene.setMode("net");
     };
     if (typeof requestIdleCallback === "function") sceneIdleHandle = requestIdleCallback(refresh, { timeout: 900 });
@@ -2616,9 +2624,9 @@ ${rankCard(status, true)}
   // Practice scrambles come from the same random-state queue as the timer, without
   // taking the timer's current scramble.
   function drawScramble() {
-    if (scrambleWorker && scrambleQueue.length) {
-      const next = scrambleQueue.shift();
-      scrambleWorker.postMessage({ generate: true });
+    if (scrambleWorker && queueOf("3x3").length) {
+      const next = queueOf("3x3").shift();
+      askScrambles("3x3", QUEUE_SIZE);
       return next;
     }
     return C.scramble();
@@ -2658,7 +2666,7 @@ ${rankCard(status, true)}
     cancelPanelRefresh();
     if (!preserveEffects) cancelAnimationFrame(demoRaf);
     if (!timerBusy() && !preserveEffects) motion?.clear();
-    if (!timerBusy() && !scramblePending) fitScramble();
+    if (!timerBusy()) fitScramble();
     playCtl?.destroy();
     playCtl = null;
     scene?.destroy();
@@ -2724,7 +2732,7 @@ ${rankCard(status, true)}
       () => Rank.mount($("#main")),
       () => {
         if (!$("#cube-mount")) return;
-        scene = new CubeScene($("#cube-mount"), currentScramble);
+        scene = new CubeScene($("#cube-mount"), currentScramble, null, { size: C.sizeOf(currentPuzzle) });
         scene.onChange = updateNotation;
         if (pref.cubeMode === "net") scene.setMode("net");
         updateNotation();
@@ -2809,7 +2817,7 @@ ${rankCard(status, true)}
     if (demoEffect === "startup") { motion?.clear(); QBoIntro.play({ again: true }); return; }
     if (demoEffect === "entrance") {
       motion?.clear();
-      scene?.destroy(); scene = new CubeScene($("#cube-mount"), currentScramble);
+      scene?.destroy(); scene = new CubeScene($("#cube-mount"), currentScramble, null, { size: C.sizeOf(currentPuzzle) });
       if (pref.cubeMode === "net") scene.setMode("net");
       revealScramble(); return;
     }
@@ -2837,21 +2845,12 @@ ${rankCard(status, true)}
     const css = (v) => [v[0], -v[1], v[2]];
     return `matrix3d(${[...css(right), 0, ...css(down), 0, ...css(normal), 0, ...css(at), 1].map((v) => (Math.abs(v) < 1e-9 ? 0 : v)).join(",")})`;
   }
-  // Solved display pieces, kept out of the timer and moves engine.
-  function sampleStickers(sampleSize) {
-    return Object.entries(C.FACES).flatMap(([face, basis]) =>
-      Array.from({ length: sampleSize ** 2 }, (_, cell) => ({ ...basis, face, cell, sampleSize, p: basis.n })));
-  }
-  function stickerMatrix(s, separation = null) {
-    if (s.sampleSize) {
-      const size = s.sampleSize, width = 3 / size, mid = (size - 1) / 2;
-      const x = s.cell % size - mid, y = Math.floor(s.cell / size) - mid;
-      const at = s.n.map((v, i) => v * CUBE_PLANE + width * CUBE_STEP * (x * s.right[i] + y * s.down[i]));
-      return planeMatrix(s.right, s.down, s.n, at) + ` scale(${width})`;
-    }
-    const step = CUBE_STEP + (separation ?? 0) * .52,
+  // Every size fills the same space: a piece of a 4x4 is three quarters of one of a 3x3.
+  function stickerMatrix(s, separation = null, size = 3) {
+    const width = 3 / size, edge = (size - 1) / 2,
+      step = CUBE_STEP * width + (separation ?? 0) * .52,
       plane = CUBE_PLANE + (separation ?? 0) * 1.05;
-    return planeMatrix(s.right, s.down, s.n, s.p.map((v, j) => v * step + s.n[j] * (plane - step)));
+    return planeMatrix(s.right, s.down, s.n, s.p.map((v, j) => v * step + s.n[j] * (plane - edge * step))) + (width === 1 ? "" : ` scale(${width})`);
   }
   // The throbber is a 96px window over a sprite sheet; its <i> is translated
   // frame by frame. Transform animations run on the compositor, so the cube
@@ -2917,8 +2916,9 @@ ${rankCard(status, true)}
         (view === "effects" || (view === "timer" && pref.scrambleAnimation)));
       this.moves = [];
       this.index = 0;
-      this.cube = new C.Cube();
-      const orbit = this.appearance.cubeFinish === "standard" ? CUBE_ORBITS.standard : CUBE_ORBITS.threeD;
+      this.size = options.size || 3;
+      this.cube = new C.Cube(this.size);
+      const orbit = this.finish === "standard" ? CUBE_ORBITS.standard : CUBE_ORBITS.threeD;
       this.pitch = orbit.pitch;
       this.yaw = orbit.yaw;
       this.defaultZoom = options.zoom ?? 1;
@@ -2952,17 +2952,15 @@ ${rankCard(status, true)}
       }
       // innerHTML wipes any throbber the caller mounted for the loading shell;
       // keep the same node so its compositor animation never restarts.
-      this.sampleSize = options.sampleSize;
-      if (this.sampleSize) this.cube = { stickers: sampleStickers(this.sampleSize) };
       const pendingThrobber = mount.querySelector(":scope > .cube-throbber");
-      mount.innerHTML = `<div class="cube-stage" data-mode="3d" tabindex="0" role="img" aria-label="3 by 3 cube, white up and green front. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset."><div class="cube-world"></div></div>`;
+      mount.innerHTML = `<div class="cube-stage" data-mode="3d" tabindex="0" role="img" aria-label="${this.size} by ${this.size} cube, white up and green front. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset."><div class="cube-world"></div></div>`;
       if (pendingThrobber) mount.append(pendingThrobber);
       this.stage = $(".cube-stage", mount);
       // Which renderer this cube uses is known now, so the stage is marked
       // before its first paint. Deciding it only after the async renderer
       // resolved is what let the standard cube flash on screen first.
       this.slot = options.slot || mount.id || "cube-mount";
-      this.realisticWanted = this.appearance.cubeFinish !== "standard";
+      this.realisticWanted = this.finish !== "standard";
       if (this.realisticWanted) this.stage.classList.add("cube-realistic");
       // Spawning is independent of the scramble entrance: with the scramble
       // animation off the cube still materializes, it just appears already
@@ -3004,6 +3002,8 @@ ${rankCard(status, true)}
       // finally blocked the main thread.
       this.setAppearance();
     }
+    // The model in use. The even sizes have their own choice, among fewer models.
+    get finish() { return this.size === 3 ? this.appearance.cubeFinish : evenFinish(); }
     // The cube's first frame is on the stage: fade the loading shell out and
     // materialize the cube. A rebuild (a different model, quality or
     // environment) materializes again; palette-only changes leave it still.
@@ -3052,20 +3052,18 @@ ${rankCard(status, true)}
       const colors = CUBE_PALETTES[this.appearance.cubePalette].colors;
       this.elements.forEach((el, i) => { el.style.setProperty("--tile", colors[this.cube.stickers[i].face]); });
       if (this.mode === "net") this.drawNet();
-      this.stage.setAttribute("aria-label", this.sampleSize
-        ? `${this.sampleSize} by ${this.sampleSize} preview. Drag or use arrow keys to rotate, Home to reset.`
-        : "3 by 3 cube. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset.");
-      this.realisticWanted = this.appearance.cubeFinish !== "standard";
+      this.stage.setAttribute("aria-label", `${this.size} by ${this.size} cube. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset.`);
+      this.realisticWanted = this.finish !== "standard";
       // A model, quality, environment, wear or core change rebuilds the whole
       // renderer and blocks the main thread. Only that path earns the loading
       // shell; palette or cross tweaks adopt the live cube and stay instant.
-      const identity = [this.appearance.cubeFinish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear ? 1 : 0, this.appearance.cubeCore ?? pref.cubeCore].join("|");
+      const identity = [this.finish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear ? 1 : 0, this.appearance.cubeCore ?? pref.cubeCore].join("|");
       const rebuild = identity !== this.realisticIdentity || !this.realistic || this.realistic.disposed;
       this.realisticIdentity = identity;
       if (!this.realisticWanted) {
         // Only the 3D cube that is really no longer wanted is given up. One parked for the
         // carousel, or while Blind shows its lettered cube, comes back as it was.
-        if (this.slot === "appearance-cube" || pref.cubeFinish !== "standard") cubeStudio?.releaseCube(this.slot);
+        if (this.slot === "appearance-cube" || (this.size === 3 && pref.cubeFinish !== "standard")) cubeStudio?.releaseCube(this.slot);
         else cubeStudio?.discardCube(this.slot);
         this.realistic = null;
         this.stage.classList.remove("cube-realistic");
@@ -3083,7 +3081,7 @@ ${rankCard(status, true)}
         applyCubeSwitches(studio);
         phase = "render";
         if (this.disposed || request !== this.appearanceRequest) return;
-        const warm = this.slot === "appearance-cube" && studio.isAppearanceWarm(this.appearance.cubeFinish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
+        const warm = this.slot === "appearance-cube" && studio.isAppearanceWarm(this.finish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
         if (rebuild && !warm && (this.started || this.mount.classList.contains("cube-loading"))) {
           // Show the throbber and let it paint before the build blocks the
           // thread; the transform animation then rides the compositor.
@@ -3097,10 +3095,10 @@ ${rankCard(status, true)}
         // what makes a new scramble cost a resize instead of a WebGL context and
         // a shader compile.
         const current = () => !this.disposed && request === this.appearanceRequest;
-        this.realistic = studio.acquireCube(this.slot, this.stage, () => { if (current()) this.fallbackAppearance(); }, this.appearance.cubeFinish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore, () => { if (current()) this.finishLoad(); });
+        this.realistic = studio.acquireCube(this.slot, this.stage, () => { if (current()) this.fallbackAppearance(); }, this.finish, this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore, () => { if (current()) this.finishLoad(); });
         // The Appearance carousel parks one cube per model; build the rest in the
         // background so swiping between them only swaps canvases.
-        if (this.slot === "appearance-cube") studio.prewarmAppearance(neighbourModels(this.appearance.cubeFinish), this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
+        if (this.slot === "appearance-cube" && this.size === 3) studio.prewarmAppearance(neighbourModels(this.finish), this.appearance.cubeQuality, this.appearance.cubeEnvironment, this.appearance.cubeWear, this.appearance.cubeCore ?? pref.cubeCore);
         this.realistic.setPalette(CUBE_PALETTES[this.appearance.cubePalette].colors);
         if (this.isStudio && this.appearance.values) this.realistic.setTuning(this.appearance.values);
         this.draw();
@@ -3154,7 +3152,7 @@ ${rankCard(status, true)}
           for (const k of ["p", "n", "right", "down"])
             s[k] = C.rotate(st[k], shownSpec.axis, shownSpec.angle * fraction);
         }
-        this.elements[i].style.transform = stickerMatrix(s, this.gameplay && (!this.gameplay.useAppCube || this.gameplay.explodeAppCube) ? this.gameplay.separation : null) + (this.sharp > 1 ? ` scale(${1 / this.sharp})` : "");
+        this.elements[i].style.transform = stickerMatrix(s, this.gameplay && (!this.gameplay.useAppCube || this.gameplay.explodeAppCube) ? this.gameplay.separation : null, this.size) + (this.sharp > 1 ? ` scale(${1 / this.sharp})` : "");
         this.held[i] = s;
       });
       this.drawCuts(shownSpec, fraction);
@@ -3167,11 +3165,12 @@ ${rankCard(status, true)}
       if (spec && this.solid) {
         const { axis } = spec, side = Math.abs(axis[1]) > .5 ? [1, 0, 0] : [0, 1, 0],
           down = [axis[1] * side[2] - axis[2] * side[1], axis[2] * side[0] - axis[0] * side[2], axis[0] * side[1] - axis[1] * side[0]],
-          moves = [-1, 0, 1].map((k) => Boolean(spec.select(axis.map((v) => v * k))));
-        for (const k of [0, 1]) if (moves[k] !== moves[k + 1]) for (const turning of [false, true]) {
+          step = CUBE_STEP * 3 / this.size, edge = (this.size - 1) / 2,
+          moves = Array.from({ length: this.size }, (_, k) => Boolean(spec.select(axis.map((v) => v * (k - edge)))));
+        for (let k = 0; k < this.size - 1; k++) if (moves[k] !== moves[k + 1]) for (const turning of [false, true]) {
           const spin = (v) => (turning ? C.rotate(v, axis, spec.angle * fraction) : v), el = this.cuts[used++];
           // A hair apart, so neither flickers through the other.
-          const at = (k - .5) * CUBE_STEP + (turning === moves[k + 1] ? .25 : -.25);
+          const at = (k + .5 - edge) * step + (turning === moves[k + 1] ? .25 : -.25);
           el.hidden = false;
           el.style.transform = planeMatrix(spin(side), spin(down), axis, axis.map((v) => v * at));
         }
@@ -3219,6 +3218,7 @@ ${rankCard(status, true)}
       if (!net) {
         net = document.createElement("div");
         net.className = "cube-net";
+        net.style.setProperty("--n", this.size);
         this.stage.append(net);
       }
       const coords = {
@@ -3268,12 +3268,13 @@ ${rankCard(status, true)}
       const s = this.cube.stickers[index],
         face = Object.keys(C.FACES).find(k => vectorDot(s.n, C.FACES[k].n) === 1),
         b = C.FACES[face];
-      return face + ((vectorDot(s.p, b.down) + 1) * 3 + vectorDot(s.p, b.right) + 1);
+      const middle = (this.size - 1) / 2;
+      return face + ((vectorDot(s.p, b.down) + middle) * this.size + vectorDot(s.p, b.right) + middle);
     }
     // Paints any state, given as the color (home face letter) at each position, on a solved frame.
     paintFacelets(colorAt) {
       if (this.invalid || this.disposed) return;
-      this.cube = new C.Cube();
+      this.cube = new C.Cube(this.size);
       for (const s of this.cube.stickers) s.face = colorAt(s.id);
       this.moves = [];
       this.index = 0;
@@ -3318,7 +3319,6 @@ ${rankCard(status, true)}
       );
     }
     toggleMode() {
-      if (this.sampleSize) return;
       const next = this.mode === "net" ? "3d" : "net";
       this.setMode(next);
       if (this === scene) {
@@ -3423,7 +3423,7 @@ ${rankCard(status, true)}
         e.preventDefault();
         e.stopPropagation();
         if (e.key === "Home") {
-          const orbit = this.appearance.cubeFinish === "standard" ? CUBE_ORBITS.standard : CUBE_ORBITS.threeD;
+          const orbit = this.finish === "standard" ? CUBE_ORBITS.standard : CUBE_ORBITS.threeD;
           this.pitch = orbit.pitch;
           this.yaw = orbit.yaw;
           this.zoom = this.defaultZoom;
@@ -3457,7 +3457,7 @@ ${rankCard(status, true)}
           direction > 0
             ? this.moves[this.index]
             : C.inverse(this.moves[this.index - 1]),
-        spec = C.moveSpec(token),
+        spec = C.moveSpec(token, this.size),
         start = performance.now(),
         duration = reduced ? 0 : this.moveDuration;
       await new Promise((resolve) => {
@@ -3487,7 +3487,7 @@ ${rankCard(status, true)}
       if (this.invalid || this.busy) return;
       this.playing = false;
       this.index = Math.max(0, Math.min(this.moves.length, index));
-      this.cube = new C.Cube().apply(
+      this.cube = new C.Cube(this.size).apply(
         [this.base, this.moves.slice(0, this.index).join(" ")]
           .filter(Boolean)
           .join(" "),
@@ -4318,11 +4318,13 @@ ${rankCard(status, true)}
     refreshTimerAfterRecord(s);
     effects()?.start("expiry");
     if (before && typeof CTEffects !== "undefined") {
-      const event = CTEffects.achievements(before, solves(), after || recordProfile());
+      const event = achieved(before, after || recordProfile());
       if (event.rusty) effects()?.celebrate(event);
     }
     toast("Inspection ran out. Saved as DNF.");
   }
+  // What the last solve earned, measured against what its cube allows.
+  const achieved = (before, after) => ({ ...CTEffects.achievements(before, solves(), after), fastest: C.PUZZLES[activePuzzle()].fastest });
   function finishSolve() {
     if (timer.phase !== "running") return;
     if (view === "training") {
@@ -4390,7 +4392,7 @@ ${rankCard(status, true)}
     takeScramble();
     refreshTimerAfterRecord(s);
     if (before && typeof CTEffects !== "undefined") {
-      const event = CTEffects.achievements(before, solves(), after || recordProfile());
+      const event = achieved(before, after || recordProfile());
       effects()?.celebrate(event);
     } else effects()?.start("stop");
   }
@@ -4616,27 +4618,47 @@ ${rankCard(status, true)}
     return `<p class="scramble-warning${className ? ` ${className}` : ""}" role="status">${icon("warning")}<span>Random-state generator unavailable. This scramble is not valid for records and the solve will be saved flagged.</span></p>`;
   }
   // A blindfolded category adds a random orientation to the scramble; leaving it takes it off again.
+  const activePuzzle = () => (V.isVirtual(active()) || !Object.hasOwn(C.PUZZLES, active()?.puzzle) ? "3x3" : active().puzzle);
+  const withoutTurns = (scramble) => scramble.split(" ").filter((move) => !/^[RFU]w/.test(move)).join(" ");
   let fitted = null;   // the scramble as it was left, so it is only decided once
   function fitScramble() {
+    if (activePuzzle() !== currentPuzzle) {
+      // Another cube: the scramble on the page was not used, so it waits for the next time.
+      if (currentScramble && scrambleSource === "random-state") queueOf(currentPuzzle).unshift(currentPuzzle === "3x3" ? withoutTurns(currentScramble) : currentScramble);
+      takeScramble();
+      return;
+    }
+    if (currentPuzzle !== "3x3") return;
     const blind = C.isBlindfolded(active()?.name) && !V.isVirtual(active());
     if (!currentScramble || (fitted?.scramble === currentScramble && fitted.blind === blind)) return;
-    const plain = currentScramble.split(" ").filter((move) => !/^[RFU]w/.test(move)).join(" ");
+    const plain = withoutTurns(currentScramble);
     currentScramble = blind ? [plain, C.orientationTurns()].filter(Boolean).join(" ") : plain;
     fitted = { scramble: currentScramble, blind };
   }
+  // Scrambles ready to use, and how many are being made, for each kind of cube.
+  const scrambleQueues = {}, scramblesAsked = {}, queueOf = (puzzle) => (scrambleQueues[puzzle] ||= []);
   const RESERVE = "cubetracker.scrambles.v1", RESERVE_SIZE = 3, QUEUE_SIZE = 2;
+  function askScrambles(puzzle, wanted) {
+    for (let have = queueOf(puzzle).length + (scramblesAsked[puzzle] || 0); have < wanted; have++) {
+      scramblesAsked[puzzle] = (scramblesAsked[puzzle] || 0) + 1;
+      scrambleWorker.postMessage({ puzzle });
+    }
+  }
+  const randomTurnScramble = () => (currentPuzzle === "3x3" ? C.scramble() : C.randomTurns(C.sizeOf(currentPuzzle)));
   function takeScramble() {
-    if (scrambleWorker) {
-      if (scrambleQueue.length) {
-        currentScramble = scrambleQueue.shift();
-        scrambleSource = "random-state";
-        scrambleWorker.postMessage({ generate: true });
-      } else {
-        currentScramble = "";
-        scramblePending = true;
-      }
+    currentPuzzle = activePuzzle();
+    scramblePending = false;
+    if (currentPuzzle === "4x4") {
+      // No random-state generator for this one: forty random turns are its normal scramble, not a fallback.
+      currentScramble = randomTurnScramble();
+      scrambleSource = "random-turns";
+    } else if (scrambleWorker) {
+      currentScramble = queueOf(currentPuzzle).shift() || "";
+      scramblePending = !currentScramble;
+      if (currentScramble) scrambleSource = "random-state";
+      askScrambles(currentPuzzle, QUEUE_SIZE + (scramblePending ? 1 : 0));
     } else {
-      currentScramble = C.scramble();
+      currentScramble = randomTurnScramble();
       scrambleSource = "practice";
     }
     fitScramble();
@@ -4649,7 +4671,7 @@ ${rankCard(status, true)}
     if (left.length) try { localStorage.setItem(RESERVE, JSON.stringify(left)); } catch {}
   }
   // Scrambles still waiting when the page closes were never shown, so they are good for next time.
-  window.addEventListener("pagehide", () => scrambleWorker && keepReserve(scrambleQueue));
+  window.addEventListener("pagehide", () => scrambleWorker && keepReserve(queueOf("3x3")));
   function takeReserve() {
     try {
       const saved = JSON.parse(localStorage.getItem(RESERVE) || "[]");
@@ -4664,18 +4686,18 @@ ${rankCard(status, true)}
       return;
     try {
       scrambleWorker = new Worker("assets/scramble-worker.js");
-      scrambleQueue = takeReserve();
+      queueOf("3x3").push(...takeReserve());
       scrambleReserve = [];
-      currentScramble = scrambleQueue.shift() || "";
+      currentScramble = queueOf("3x3").shift() || "";
       scramblePending = !currentScramble;
       if (currentScramble) scrambleSource = "random-state";
       const fallback = () => {
         scrambleWorker?.terminate();
         scrambleWorker = null;
-        scrambleQueue = [];
+        for (const puzzle in scrambleQueues) scrambleQueues[puzzle] = [];
         if (scramblePending) {
           scramblePending = false;
-          currentScramble = C.scramble();
+          currentScramble = randomTurnScramble();
           scrambleSource = "practice";
           if (!virtualTimer()) render(true);
         }
@@ -4690,20 +4712,22 @@ ${rankCard(status, true)}
           fallback();
           return;
         }
-        if (scramblePending) {
+        const { puzzle } = e.data, queue = queueOf(puzzle);
+        scramblesAsked[puzzle]--;
+        if (scramblePending && puzzle === currentPuzzle) {
           currentScramble = e.data.algorithm;
           scrambleSource = "random-state";
           scramblePending = false;
           fitScramble();
           showScramble();
-        } else if (scrambleQueue.length < QUEUE_SIZE) scrambleQueue.push(e.data.algorithm);
-        else if (scrambleReserve.length < RESERVE_SIZE) {
+        } else if (queue.length < QUEUE_SIZE) queue.push(e.data.algorithm);
+        else if (puzzle === "3x3" && scrambleReserve.length < RESERVE_SIZE) {
           scrambleReserve.push(e.data.algorithm);
           keepReserve();
         }
       };
       // One to show, the queue, and the reserve for next time.
-      for (let i = 0; i < 1 + QUEUE_SIZE + RESERVE_SIZE; i++) scrambleWorker.postMessage({ generate: true });
+      askScrambles("3x3", 1 + QUEUE_SIZE + RESERVE_SIZE);
     } catch {
       scrambleWorker = null;
       scramblePending = false;
@@ -4835,7 +4859,8 @@ ${rankCard(status, true)}
         cubeStudio = studio;
         applyCubeSwitches(studio);
         warmOverview();
-        if (pref.cubeFinish !== "standard") return studio.warmModel(pref.cubeFinish, pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear);
+        const finish = finishFor(C.sizeOf(currentPuzzle));
+        if (finish !== "standard") return studio.warmModel(finish, pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear);
       }).catch(() => {});
     };
     if (typeof requestIdleCallback === "function") cubeWarming = requestIdleCallback(run, { timeout: 1500 });
@@ -4949,27 +4974,32 @@ ${rankCard(status, true)}
     )
       closeDialog();
   });
-  function openCategory(
-    message = "Each category keeps its own solve history and CSV file.",
-  ) {
+  // Which cube a category is for: a drawing of its face for each kind.
+  function puzzlePicker(chosen) {
+    const face = (size) => { const cell = 24 / size; return `<svg viewBox="0 0 24 24" aria-hidden="true">${Array.from({ length: size * size }, (_, i) => `<rect x="${(i % size) * cell + .7}" y="${Math.floor(i / size) * cell + .7}" width="${cell - 1.4}" height="${cell - 1.4}" rx="${cell * .22}"/>`).join("")}</svg>`; };
+    return `<div class="puzzle-picker" role="radiogroup" aria-label="Cube">${Object.entries(C.PUZZLES).map(([id, { size }]) => `<label><input type="radio" name="puzzle" value="${id}"${id === chosen ? " checked" : ""}>${face(size)}<span>${size}×${size}</span></label>`).join("")}</div>`;
+  }
+  // A 3x3 is what a category is when nothing is said, here and in the files.
+  const setPuzzle = (category, puzzle) => { if (puzzle && puzzle !== "3x3") category.puzzle = puzzle; else delete category.puzzle; };
+  function openCategory(message = "") {
+    const taken = (name) => state.categories.some((c) => c.name.toLowerCase() === name.toLowerCase()),
+      first = ["3x3", ...Object.keys(C.PUZZLES)].find((id) => !taken(id)) ?? "3x3";
     showDialog(
       "New category",
-      `<p>${esc(message)}</p><form id="category-form"><label class="field">Category name<input name="name" maxlength="80" placeholder="Name" required autofocus autocomplete="off"></label><div class="error-text" id="form-error"></div><div class="dialog-actions"><button type="button" class="btn btn-quiet" data-action="close-dialog">Cancel</button><button class="btn btn-dark" type="submit">Create category ${icon("arrow")}</button></div></form>`,
+      `${message ? `<p>${esc(message)}</p>` : ""}<form id="category-form">${puzzlePicker(first)}<label class="field">Name<input name="name" maxlength="80" placeholder="${first}" autofocus autocomplete="off"></label><div class="error-text" id="form-error"></div><div class="dialog-actions"><button type="button" class="btn btn-quiet" data-action="close-dialog">Cancel</button><button class="btn btn-dark" type="submit">Create category ${icon("arrow")}</button></div></form>`,
     );
+    // Left empty, the category is called after its cube.
+    $("#category-form").onchange = ({ target }) => { if (target.name === "puzzle") $("#category-form").elements.name.placeholder = target.value; };
     $("#category-form").onsubmit = (e) => {
       e.preventDefault();
-      const name = e.target.elements.name.value.trim();
-      if (!name) return;
-      if (
-        state.categories.some(
-          (c) => c.name.toLowerCase() === name.toLowerCase(),
-        )
-      ) {
+      const puzzle = e.target.elements.puzzle.value, name = e.target.elements.name.value.trim() || puzzle;
+      if (taken(name)) {
         $("#form-error").textContent =
           "A category with this name already exists.";
         return;
       }
       const c = { id: uid(), name, type: "physical", solves: [] };
+      setPuzzle(c, puzzle);
       state.categories.push(c);
       pref.active = c.id;
       demo = null;
@@ -5045,6 +5075,7 @@ ${rankCard(status, true)}
             return;
           }
           cat = { id: uid(), name, type: "physical", solves: [] };
+          setPuzzle(cat, C.puzzleNamed(name));
           state.categories.push(cat);
         } else cat = state.categories.find((c) => c.id === dest);
         if (!cat || (incomingVirtual && !V.isVirtual(cat))) { $("#form-error").textContent = "Choose a virtual category for these solves."; return; }
@@ -5114,7 +5145,7 @@ ${rankCard(status, true)}
         takeScramble();
         closeDialog(true);
         render();
-        if (before && typeof CTEffects !== "undefined") effects()?.celebrate(CTEffects.achievements(before, solves(), recordProfile()));
+        if (before && typeof CTEffects !== "undefined") effects()?.celebrate(achieved(before, recordProfile()));
         else toast("Solve recorded.");
       } catch (err) {
         $("#form-error").textContent = err.message;
@@ -5162,7 +5193,7 @@ ${rankCard(status, true)}
     $("#solve-note").value = s.note || "";
     drawerScene = reconstruction
       ? new CubeScene($("#drawer-cube"), reconstruction.moves.map(event => event.move).join(" "), null, { setup: [s.scramble, reconstruction.orientation].filter(Boolean).join(" "), fixedOrientation: true, speed: pref.trainerSpeed })
-      : new CubeScene($("#drawer-cube"), s.scramble);
+      : new CubeScene($("#drawer-cube"), s.scramble, null, { size: C.sizeOf(active().puzzle) });
     drawerScene.reconstructionEvents = reconstruction?.moves;
     drawerScene.reconstructionInspectionCount = reconstruction?.inspectionCount || 0;
     if (pref.cubeMode === "net") drawerScene.setMode("net");
@@ -5307,19 +5338,16 @@ ${rankCard(status, true)}
     requestAnimationFrame(() => {
       Promise.all([appearanceSuspension, cleanup]).then(() => setTimeout(() => {
         if (!mount.isConnected || scene || view === "lighting") return;
-        scene = new CubeScene(mount, currentScramble, null, { entrance: false });
+        scene = new CubeScene(mount, currentScramble, null, { size: C.sizeOf(currentPuzzle), entrance: false });
         scene.onChange = updateNotation;
         if (pref.cubeMode === "net") scene.setMode("net");
         updateNotation();
       }, 0));
     });
   }
-  let previewSize = 3, previewFinish = "standard";
-  const previewModels = ["standard", "speedcube"];
-  const previewLook = () => previewSize === 3 ? null : { ...pref, cubeFinish: previewFinish };
+  let previewSize = 3;
   function previewHeader() {
-    const finish = previewSize === 3 ? pref.cubeFinish : previewFinish;
-    const models = previewSize === 3 ? Object.keys(CUBE_MODELS) : previewModels;
+    const finish = finishFor(previewSize), models = modelsFor(previewSize);
     $(".cube-carousel").dataset.model = finish;
     $("#cube-model-name").textContent = CUBE_MODELS[finish].label;
     $(".cube-carousel-dots").innerHTML = models.map(key =>
@@ -5333,7 +5361,6 @@ ${rankCard(status, true)}
   }
   function selectPreview(size) {
     clearTimeout(cubeApplyTimer);
-    if (previewSize === 3) previewFinish = pref.cubeFinish === "standard" ? "standard" : "speedcube";
     previewSize = size;
     appearanceScene?.destroy();
     appearanceScene = null;
@@ -5350,8 +5377,8 @@ ${rankCard(status, true)}
     requestAnimationFrame(() => requestAnimationFrame(() => {
       appearanceSuspension.then(() => setTimeout(() => {
         if (token !== appearanceLoadToken || !mount.isConnected || !$("#dialog").open) return;
-        appearanceScene = new CubeScene(mount, "R R'", previewLook(), { zoom: .8, studio: false, sampleSize: previewSize === 3 ? undefined : previewSize });
-        if (appearanceScene.appearance.cubeFinish === "standard") {
+        appearanceScene = new CubeScene(mount, "R R'", null, { zoom: .8, size: previewSize });
+        if (appearanceScene.finish === "standard") {
           appearanceScene.yaw = -42;
           appearanceScene.orbit();
         }
@@ -5359,11 +5386,11 @@ ${rankCard(status, true)}
     }));
   }
   function appearance() {
-    previewSize = 3;
+    previewSize = C.sizeOf(currentPuzzle);
     sizeDialogCube();
     appearanceSuspension = suspendMainCubeForAppearance();
     const crossSetting = `<div class="cube-cross-setting"><h3 class="group-label">Cross color</h3>${crossChoices("cube", pref.cubeCross, pref.cubePalette)}</div>`,
-      model = CUBE_MODELS[pref.cubeFinish];
+      model = CUBE_MODELS[finishFor(previewSize)];
     // Only the cube: theme and colour live in Settings.
     showDialog(
       "Cube",
@@ -5495,7 +5522,7 @@ ${rankCard(status, true)}
   function updateCubeSelectionUI() {
     savePref();
     const carousel = $(".cube-carousel");
-    if (carousel) carousel.dataset.model = pref.cubeFinish;
+    if (carousel) carousel.dataset.model = finishFor(previewSize);
     $$("[data-cube-palette]").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.cubePalette === pref.cubePalette)));
     if ($('[data-control="cube-quality"]')) $('[data-control="cube-quality"]').value = pref.cubeQuality;
     if ($('[data-control="cube-environment"]')) $('[data-control="cube-environment"]').value = pref.cubeEnvironment;
@@ -5507,9 +5534,9 @@ ${rankCard(status, true)}
       const swatch = $("i", el);
       if (swatch) swatch.style.background = CUBE_PALETTES[pref.cubePalette].colors[el.dataset.cubeCross];
     });
-    $$("[data-cube-dot]").forEach(el => el.classList.toggle("on", el.dataset.cubeDot === pref.cubeFinish));
+    $$("[data-cube-dot]").forEach(el => el.classList.toggle("on", el.dataset.cubeDot === finishFor(previewSize)));
     if ($("#cube-model-name")) {
-      $("#cube-model-name").textContent = CUBE_MODELS[pref.cubeFinish].label;
+      $("#cube-model-name").textContent = CUBE_MODELS[finishFor(previewSize)].label;
       $("#cube-finish-status").textContent = "";
     }
   }
@@ -5518,10 +5545,6 @@ ${rankCard(status, true)}
   function applyCubeSelection(crossFrom = null) {
     playCtl?.refresh();
     updateCubeSelectionUI();
-    if (previewSize !== 3 && $("#appearance-cube")) {
-      previewHeader();
-      if (appearanceScene) appearanceScene.appearance = previewLook();
-    }
     scene?.setAppearance();
     drawerScene?.setAppearance();
     if (crossFrom && crossFrom !== pref.cubeCross) appearanceScene?.animateCross(crossFrom, pref.cubeCross);
@@ -5533,13 +5556,8 @@ ${rankCard(status, true)}
   // Navigation always responds immediately. Coalesce rapid presses before
   // preparing the selected model; the loading shell stays still throughout.
   function stepCubeModel(direction) {
-    if (previewSize !== 3) {
-      previewFinish = previewModels[1 - previewModels.indexOf(previewFinish)];
-      selectPreview(previewSize);
-      return;
-    }
-    const models = Object.keys(CUBE_MODELS);
-    pref.cubeFinish = models[(models.indexOf(pref.cubeFinish) + direction + models.length) % models.length];
+    const models = modelsFor(previewSize);
+    setFinish(previewSize, models[(models.indexOf(finishFor(previewSize)) + direction + models.length) % models.length]);
     updateCubeSelectionUI();
     const mount = $("#appearance-cube");
     if (!mount) return;
@@ -5552,7 +5570,7 @@ ${rankCard(status, true)}
     }
     // A model that is already built and parked swaps in at once: no loading
     // shell, no debounce. Only a cold model needs the shell and the pause.
-    const warm = pref.cubeFinish === "standard" || cubeStudio?.isAppearanceWarm(pref.cubeFinish, pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear, pref.cubeCore);
+    const finish = finishFor(previewSize), warm = finish === "standard" || cubeStudio?.isAppearanceWarm(finish, pref.cubeQuality, pref.cubeEnvironment, pref.cubeWear, pref.cubeCore);
     if (!warm) beginCubeLoading(mount);
     cubeApplyTimer = setTimeout(() => {
       cubeApplyTimer = 0;
@@ -5568,7 +5586,7 @@ ${rankCard(status, true)}
     const shown = view === "solves" ? libraryItems().length : c.solves.length;
     showDialog(
       "Category",
-      `<form id="manage-form"><label class="field">Category name<input name="name" value="${esc(c.name)}" maxlength="80" required></label><p class="spacer file-status">${c.solves.length.toLocaleString()} solves<br>CSV: <code>${esc(c.file || "Assigned when saved to a folder")}</code></p><p>Renaming keeps the existing filename.</p><div class="error-text" id="form-error"></div><div class="dialog-actions"><button type="button" class="icon-btn danger-btn" data-action="delete-category" aria-label="Delete category" title="Delete category">${icon("trash")}</button><span class="dialog-spacer"></span><button type="button" class="btn btn-quiet" data-action="export">${icon("download")}${shown < c.solves.length ? `Export ${shown.toLocaleString()} shown` : "Export CSV"}</button><button type="submit" class="btn btn-dark">Save name</button></div></form>`,
+      `<form id="manage-form">${V.isVirtual(c) ? "" : puzzlePicker(activePuzzle())}<label class="field">Category name<input name="name" value="${esc(c.name)}" maxlength="80" required></label><p class="spacer file-status">${c.solves.length.toLocaleString()} solves<br>CSV: <code>${esc(c.file || "Assigned when saved to a folder")}</code></p><p>Renaming keeps the existing filename.</p><div class="error-text" id="form-error"></div><div class="dialog-actions"><button type="button" class="icon-btn danger-btn" data-action="delete-category" aria-label="Delete category" title="Delete category">${icon("trash")}</button><span class="dialog-spacer"></span><button type="button" class="btn btn-quiet" data-action="export">${icon("download")}${shown < c.solves.length ? `Export ${shown.toLocaleString()} shown` : "Export CSV"}</button><button type="submit" class="btn btn-dark">Save</button></div></form>`,
     );
     $("#manage-form").onsubmit = (e) => {
       e.preventDefault();
@@ -5583,6 +5601,7 @@ ${rankCard(status, true)}
         return;
       }
       c.name = name;
+      if (!V.isVirtual(c)) setPuzzle(c, e.target.elements.puzzle.value);
       persist();
       closeDialog();
       render();

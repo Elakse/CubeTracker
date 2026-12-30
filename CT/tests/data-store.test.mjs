@@ -148,3 +148,18 @@ test("two devices end with the same library through records, whichever changed l
   assert.equal(one.categories[0].solves[0].note, "newer");
   await b.close(); await rm(dir, { recursive: true }); await a.done();
 });
+
+test("a category keeps its cube, also when a phone that only knows the 3x3 sends it back", async () => {
+  const { dir, own, done } = await filled();
+  await own.replace((old) => ({ ...old, revision: 2, categories: [category([solve("s1")], { name: "4x4", puzzle: "4x4" })] }));
+  assert.equal((await again(dir)).categories[0].puzzle, "4x4");
+  const check = { solve: (s) => s, doc: (key, value) => value, fileName: (id) => `${id}.csv` }, later = Date.now() + 60000;
+  const data = { name: "4x4 slow", pos: 0, kind: "physical", archived: false };
+  await own.merge([{ type: "category", id: "a", updated: later, data: { ...data, puzzle: "3x3" } }], check);
+  let [kept] = (await again(dir)).categories;
+  assert.deepEqual([kept.name, kept.puzzle], ["4x4 slow", "4x4"]);
+  await own.merge([{ type: "category", id: "a", updated: later + 1, data: { ...data, puzzle: "2x2" } }], check);
+  [kept] = (await again(dir)).categories;
+  assert.equal(kept.puzzle, "2x2");
+  await done();
+});

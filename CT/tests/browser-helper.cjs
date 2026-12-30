@@ -28,7 +28,7 @@ function makeSolves(count, { time = (i) => 9000 + (i % 50) * 100, everyHours = 2
     date: new Date(end - (count - i) * everyHours * 3600e3).toISOString(), note: note(i),
   }));
 }
-async function open({ categories, width = 1440, height = 900, theme = 'dark', hash = 'timer', clock = false, cubePlay, prefs } = {}) {
+async function open({ categories, width = 1440, height = 900, theme = 'dark', hash = 'timer', clock = false, cubePlay, prefs, worker = false } = {}) {
   let library = { version: 1, revision: 0, categories: categories || [{ id: 'test', name: 'Test', solves: makeSolves(300) }] };
   const server = http.createServer(async (req, res) => {
     if (req.url === '/api/library') {
@@ -47,7 +47,7 @@ async function open({ categories, width = 1440, height = 900, theme = 'dark', ha
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(({ theme, cubePlay, prefs }) => { window.Worker = undefined; if (!localStorage.getItem('cubetracker.preferences.v2')) localStorage.setItem('cubetracker.preferences.v2', JSON.stringify({ version: 2, theme, accent: 'qbo', ...(prefs || {}), ...(cubePlay ? { cubePlay } : {}) })); }, { theme, cubePlay, prefs });
+  await page.addInitScript(({ theme, cubePlay, prefs, worker }) => { if (!worker) window.Worker = undefined; if (!localStorage.getItem('cubetracker.preferences.v2')) localStorage.setItem('cubetracker.preferences.v2', JSON.stringify({ version: 2, theme, accent: 'qbo', ...(prefs || {}), ...(cubePlay ? { cubePlay } : {}) })); }, { theme, cubePlay, prefs, worker });
   await page.goto(`http://127.0.0.1:${server.address().port}/?t=${Date.now()}#${hash}`);
   await page.waitForTimeout(2500);
   if (clock) await page.clock.install();

@@ -275,7 +275,9 @@ dialog.average-detail:not(.solve-detail-video) :is(#dialog-content, .average-lay
 :root[data-theme="contrast"] :is(dialog, .dd-menu, .lib-pop, .hold-panel, .train-bar) { --surface-2: #000; background: #000; box-shadow: 0 0 0 1px #ffffff1a, 0 0 24px #ffffff12, 0 0 90px #ffffff12; } :root[data-theme="contrast"] dialog.docked { box-shadow: -1px 0 0 #ffffff1a, 0 0 50px #ffffff0f; }
 
 /* the timer's cube in the middle of what is free between the rail and a usual scramble */
-@media (min-width: 961px) { body.timer-view .focus-media { margin-left: var(--rail); width: calc(25vw - var(--rail)); } }
+@media (min-width: 961px) { body.timer-view .focus-media { margin-left: var(--rail); width: calc(25vw - var(--rail)); }
+  /* the net is as wide as the cube's place, so none of its sides is cut */
+  .focus-cube .cube-net { --side: calc((var(--timer-cube-w) - 12px) / 4); transform: none; grid-template-columns: repeat(4, var(--side)); grid-template-rows: repeat(3, var(--side)); } }
 
 /* a row of the panel: the bar leaves, the number and the cross take its place, the time keeps its colour */
 .solve-entry-open { grid-template-columns: 70px minmax(0, 1fr) !important; } .solve-entry-open > :is(.time-bar, .solve-entry-num) { grid-area: 1 / 2; } .solve-entry .time-bar { transition: opacity .18s, transform .3s var(--soft-move); }
@@ -283,6 +285,18 @@ dialog.average-detail:not(.solve-detail-video) :is(#dialog-content, .average-lay
 
 /* blind: icons, letters and the key on one line */
 .memo-field, .memo-field:hover, .memo-field:focus-within { height: 64px; min-height: 0; padding: 0 20px; align-content: center; } .memo-head, .memo-display { align-self: center; min-height: 0; } .memo-kind { display: block; }
+
+/* which cube a category is for */
+.puzzle-picker { display: flex; gap: 10px; margin-bottom: 22px; }
+.puzzle-picker label { flex: 1; display: grid; justify-items: center; gap: 12px; padding: 20px 10px 16px; border-radius: 20px; background: var(--fill); color: var(--muted); font: 600 16px/1 var(--font-ui); cursor: pointer; transition: background .2s, color .2s, transform .45s var(--spring); }
+.puzzle-picker label:hover { color: var(--ink); background: var(--fill-hover); } .puzzle-picker label:active { transform: scale(.96); }
+.puzzle-picker input { position: absolute; opacity: 0; pointer-events: none; } .puzzle-picker svg { width: 46px; height: 46px; fill: currentColor; }
+.puzzle-picker label:has(:checked) { background: var(--accent-soft); color: var(--green); } .puzzle-picker label:has(:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
+/* a 4x4 scramble takes two lines */
+.lib-row .scr .s.long { white-space: normal; font-size: 12px; line-height: 1.4; }
+
+dialog.solve-detail.docked:not(.average-detail):has(#scramble-notation > :nth-child(30)) .detail-grid:not(.has-video) .detail-cube > #drawer-cube { height: clamp(190px, 100dvh - 610px, 330px); }
+.detail-block #scramble-notation:has(> :nth-child(30)) { font-size: 14.5px; line-height: 1.5; }
 
 /* a dialog with many actions puts them on two lines instead of losing one */
 .dialog-actions { flex-wrap: wrap; }

@@ -4,7 +4,7 @@ Formerly CubeTracker: the folder, `Start CubeTracker.cmd` and the saved data kee
 
 A local speedcubing workspace with an interactive 3D cube, timer, algorithm trainer, solve library, and progress analytics.
 
-See [the look of the app](docs/look.md) for the rules every screen follows, and [2×2 and 4×4 cubes](docs/even-cube-previews.md) for the size selector in the Cube dialog.
+See [the look of the app](docs/look.md) for the rules every screen follows, and [2×2, 3×3 and 4×4](docs/puzzles.md) for the kinds of cube a category can be.
 
 ## Open it
 

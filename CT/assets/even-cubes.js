@@ -120,7 +120,7 @@ export function evenMould(size) {
       const key = grid.join(",");
       if (!pieces.has(key)) {
         const pivot = grid.map(i => (cuts[i] + cuts[i + 1]) / 2);
-        pieces.set(key, { grid, pivot, caps: [], pose: nextPose() });
+        pieces.set(key, { grid, pivot, sticker: index, caps: [], pose: nextPose() });
       }
       const piece = pieces.get(key);
       const { geo, perimeter } = cap(mould, col, row, variants[index++]);
@@ -146,5 +146,5 @@ export function evenMould(size) {
   }
   const logoFrame = logo.transform.clone().multiply(new T.Matrix4().makeTranslation(0, 1.501 - logo.pivot[1], 0));
   const seat = new T.SphereGeometry(1.31, 32, 20);
-  return { facesByName, bodies, seat, pieces, logoFrame };
+  return { facesByName, bodies, seat, pieces, logoFrame, logoPiece: logo };
 }
