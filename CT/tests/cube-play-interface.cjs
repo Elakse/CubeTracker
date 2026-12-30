@@ -7,13 +7,13 @@ const path = require('node:path');
 (async () => {
   const app = await open({hash:'play',cubePlay:LEGACY_PLAY}), {page} = app;
   const stage = () => page.locator('#cube-play-mount .cube-stage');
-  const transforms = () => page.locator('#cube-play-mount .sticker').evaluateAll(es => es.map(e => e.style.transform));
+  const transforms = () => page.locator('#cube-play-mount .sticker').evaluateAll(es => es.map(e => e.style.transform.replace(/ scale.*/, '')));
   const settings = async () => { await page.locator('[data-play="settings"]').click(); await page.locator('.play-settings').waitFor(); };
   const close = async () => { await page.locator('.play-settings [data-action="close-dialog"]').last().click(); await page.waitForFunction(() => {const d=document.querySelector('#dialog');return !d.open && !d.classList.contains('closing');}); };
   const set = async (key,value) => page.locator(`[data-play-setting="${key}"]`).evaluate((el,v) => {el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));},value);
   const toggle = key => page.locator(`[data-control="play-${key}"]`).evaluate(el => el.click());
   const check = async (cube,separation=65) => {
-    const actual = (await transforms()).map(m => m.slice(9,-1).split(',').map(Number));
+    const actual = (await transforms()).map(m => m.match(/matrix3d\(([^)]*)\)/)[1].split(',').map(Number));
     const css = v => [v[0],-v[1],v[2]], step=46+separation*.52, plane=69+separation*1.05;
     cube.stickers.forEach((s,i) => {
       const wanted = [...css(s.right),0,...css(s.down),0,...css(s.n),0,...css(s.p.map((v,j) => v*step+s.n[j]*(plane-step))),1];

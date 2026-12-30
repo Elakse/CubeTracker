@@ -12,7 +12,7 @@ Two systems share one set of materials: the **rank card** (Overview, Animation s
 | `assets/reward-stage.js` | `CTStage`: the WebGL canvas. Fills, cells (glass, rubble, gold leaf), sparks, pictures, and text as a texture exactly where the page draws it. Knows nothing about records or ranks. |
 | `assets/ranks/` | The pictures. Per rank: `<id>.webp` (piece), `<id>-banner.webp` (what it lies on), both again with `-rusty`, `<id>-sway.webp` (35 frames of its front, six a row), `<id>-turn.webp` (30 more, the way round behind: together one full turn) and `<id>-rusty-sway.webp` (13 frames, five a row). `mould-banner`, `mould-full` and `mould-order` are the card before the first title. |
 | `assets/rank-cards.css` | The stage: where banner and piece sit, one line of colours per level, the rusty ones, and level 0. |
-| `assets/rank-cards.js` | `CTRank`: motion, and the pellets of level 0. Plays the turns, slowly by themselves or following the pointer. |
+| `assets/rank-cards.js` | `CTRank`: motion, and the pellets of level 0. Turns the piece only as far as the pointer travels over its card; it stays where it was left. |
 | `assets/intro.js` | `QBoIntro`: the startup animation. Not part of the rewards, but it lives in the Animation studio too. |
 | `assets/style.css` (`.timer-achievement`) | Reward label/modal layout, the lift of the timer block, and the `html[data-reward-motion]` switch. |
 
@@ -78,7 +78,7 @@ It is one pure function, `QBoIntro.draw(ctx, width, height, seconds)`; the momen
 
 ## The ranks dialog
 
-Clicking (or pressing Enter on) the Overview rank card opens `ranks()` in `app.js`: all twelve normal cards stacked, Sub 60 first, at the Overview card's 2.3 : 1 proportion and with only their number. Rusty variants are never shown. The rank you hold (`.is-here`) wears a ring and is the only one that moves by itself; the others wake up under the pointer. The list has no scrollbar (soft fades at both ends instead) and opens scrolled to the current rank. `Rank.mount` runs on the dialog and `Rank.unmount` on its `close` event. The card is only a link on Overview (`rankCard(status, true)` adds `.is-link`). `node tests/ranks-dialog.cjs` covers it (Chrome and Playwright).
+Clicking (or pressing Enter on) the Overview rank card opens `ranks()` in `app.js`: all twelve normal cards stacked, Sub 60 first, at the Overview card's 2.3 : 1 proportion and with only their number. Rusty variants are never shown. The rank you hold (`.is-here`) wears a ring; every piece turns only while the pointer moves over its card. The list has no scrollbar (soft fades at both ends instead) and opens scrolled to the current rank. `Rank.mount` runs on the dialog and `Rank.unmount` on its `close` event. The card is only a link on Overview (`rankCard(status, true)` adds `.is-link`). `node tests/ranks-dialog.cjs` covers it (Chrome and Playwright).
 
 ## Where a card goes, how long it stays
 

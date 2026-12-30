@@ -17,7 +17,7 @@
   /* Each sheet holds one turn, left to right; the middle frame is the still, square to you. A rusty piece has less of it. */
   const SHEET = { name: "-sway", cols: 6, frames: 35 }, RUSTY = { name: "-rusty-sway", cols: 5, frames: 13 }, REST = .5;
   const PERIOD = 9, REACH = .5;             /* idle: seconds per turn and back, and how much of the arc it uses */
-  const FOLLOW = 5, KEEP = 3;               /* how fast it chases its target; how many sheets stay in memory */
+  const TRAVEL = 1.6, FOLLOW = 16, KEEP = 3;               /* how fast it chases its target; how many sheets stay in memory */
   const STUCK = .22, SLIP = 16;             /* rust: how far the target must get before the piece gives, and how fast it then does */
   const base = new URL("ranks/", doc?.currentScript?.src || "http://localhost/assets/").href;
   const motionOff = () => doc?.documentElement.dataset.rewardMotion === "off" || Boolean(root.matchMedia?.("(prefers-reduced-motion:reduce)").matches);
@@ -45,31 +45,30 @@
   class Piece {
     constructor(host, card) {
       this.host = host; this.card = card; this.canvas = null; this.rusty = card.classList.contains("is-rusty"); this.sheet = this.rusty ? RUSTY : SHEET; this.id = RANKS[card.dataset.tier] + this.sheet.name;
-      this.at = REST; this.time = 0; this.pointer = null; this.drawn = -1; this.goal = null;
-      /* In a list only the rank you hold moves by itself; the others wake up under the pointer. */
-      this.always = !card.closest(".ranks-scroll") || card.classList.contains("is-here");
+      this.at = REST; this.target = REST; this.drawn = -1; this.goal = null;
       this.gone = new AbortController();
       const on = (type, fn) => card.addEventListener(type, fn, { signal: this.gone.signal, passive: true });
-      on("pointermove", e => { const box = card.getBoundingClientRect(); this.pointer = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)); wake(); });
-      on("pointerleave", () => { this.pointer = null; });
+      /* It turns only as far as the pointer travels over the card. A still pointer, or none, leaves it exactly where it is. */
+      let from = null;
+      on("pointerenter", e => { from = e.clientX; });
+      on("pointermove", e => { if (from != null) this.target = Math.min(1, Math.max(0, this.target + (e.clientX - from) / card.clientWidth * TRAVEL)); from = e.clientX; wake(); });
+      on("pointerleave", () => { from = null; this.target = this.goal ?? this.at; });
     }
-    get awake() { return this.always || this.pointer != null || Math.abs(this.at - REST) > .004; }
+    get awake() { return this.goal != null || Math.abs(this.at - this.target) > .002; }
     get hidden() {
       const dialog = doc.querySelector("dialog[open]");
-      return dialog ? !dialog.contains(this.card) : doc.body.classList.contains("sidebar-open");
+      return !!dialog && !dialog.contains(this.card);
     }
     step(dt) {
       if (!this.awake || this.hidden) return;
       const { img, ready } = sheet(this.id);
       if (!ready) return;
-      if (this.pointer == null && this.always) this.time += dt;
-      const target = this.pointer ?? (this.always ? REST + REACH * linger(this.time / PERIOD) : REST);
-      if (this.rusty) this.creak(target, dt); else this.at += (target - this.at) * (1 - Math.exp(-dt * FOLLOW));
-      if (this.awake) this.draw(img); else this.rest();
+      if (this.rusty) this.creak(this.target, dt); else this.at += (this.target - this.at) * (1 - Math.exp(-dt * FOLLOW));
+      this.draw(img);
     }
     /* Rust: nothing, nothing, then it jumps to where it was being pulled and catches again. */
     creak(target, dt) {
-      if (this.goal == null && Math.abs(target - this.at) > (target === REST ? .03 : STUCK)) this.goal = target;
+      if (this.goal == null && Math.abs(target - this.at) > STUCK) this.goal = target;
       if (this.goal == null) return;
       this.at += (this.goal - this.at) * (1 - Math.exp(-dt * SLIP));
       if (Math.abs(this.goal - this.at) < .008) { this.at = this.goal; this.goal = null; }

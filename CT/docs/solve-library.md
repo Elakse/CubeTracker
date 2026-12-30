@@ -22,7 +22,9 @@ The screen is one component, `assets/library.js` (`window.CTLibrary`), styled by
 - **After a change** to the solves (penalty, delete, undo), the app calls `refreshView()`, which repaints the library in place instead of rebuilding the page.
 - **Export** (in Manage) uses `libraryItems()`, the same list the screen shows, in chronological order.
 
-- **Saving status** (`storageBadge()` in `app.js`) sits in this screen's heading and opens Storage. A failed save also puts a dot on Solve library in the sidebar.
+- **Saving status** (`storageBadge()` in `app.js`) shows in this screen's heading only when something needs attention (`.warn`), and opens Storage; otherwise Storage is in Settings → Data.
+- **Columns:** time (coloured by `grade()` in `app.js`), its bar, ao5, when, actions, scramble. The scramble is never cut on a desktop window.
+- **A solve opens beside the list** (`dialog.docked`, `body.beside`) in windows over 1100px wide, and over the page below that.
 - **Row tools** show on hover and keyboard focus only; opening a solve leaves nothing highlighted.
 
 ## Changing it

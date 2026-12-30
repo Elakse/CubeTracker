@@ -4,7 +4,7 @@ Formerly CubeTracker: the folder, `Start CubeTracker.cmd` and the saved data kee
 
 A local speedcubing workspace with an interactive 3D cube, timer, algorithm trainer, solve library, and progress analytics.
 
-See [2×2 and 4×4 previews](docs/even-cube-previews.md) for the Appearance selector and shared moulds.
+See [the look of the app](docs/look.md) for the rules every screen follows, and [2×2 and 4×4 cubes](docs/even-cube-previews.md) for the size selector in the Cube dialog.
 
 ## Open it
 
@@ -47,17 +47,17 @@ Exports are newest first, matching the original file workflow. The app analyzes 
 
 ## Interface
 
-The sidebar stays out of the way: move the pointer to the left edge of the window and it slides out over a blurred page, then slides back when the pointer leaves, or as soon as you pick a screen (`node tests/sidebar-close.cjs`). On narrow windows it stays as a fixed icon rail.
+An icon rail on the left is always there and leaves only while a solve runs; an icon shows its name on hover (`node tests/navigation-rail.cjs`). The category is the title of each screen: click it to switch, make a new one, or go to **3x3 Virtual**, which is always first.
 
-The theme follows your system setting. The sidebar toggle overrides it and remembers the choice.
+The theme follows your system setting until you choose another in **Settings → Look**.
 
 The timer fills the window and is where the app opens. Between attempts the scramble sits in one line directly above the time, both on the window's centre line, with the 3D cube to their left, the penalty controls below, and every solve in the panel on the right. Click the scramble for a new one, or click the cube to switch between 3D and the flat net. Starting an attempt slides the panel out and fades everything but the time; it all comes back when you stop. With video enabled, the warmed camera begins immediately at inspection start or the initial hold, and its rounded live feed fades onto the stage. Single-press mode begins recording on the initiating release. The camera records video only, without microphone audio.
 
-The solve panel lists times newest first with their solve numbers, and loads more as you scroll with no scrollbar of its own. The four stats sit on the panel itself (best, mean, ao5, ao12; ao5 and ao12 show their PB). Each row has a delete button, and clicking a row opens that solve's details. Averages and the personal best sit above the list.
+The solve panel lists times newest first, each coloured by where it stands in its category with a bar for its length; hovering a row swaps the bar for its number and a cross to delete it. It loads more as you scroll with no scrollbar of its own. The four stats sit on the panel itself (best, mean, ao5, ao12; ao5 and ao12 show their PB). Clicking a row opens that solve's details. Averages and the personal best sit above the list.
 
 Dialogs share one look: grouped switches, no Done button where changes save by themselves, and one dropdown style for every selector in the app. See `docs/dialogs-and-controls.md` for the building blocks and how to add a dialog, switch or dropdown.
 
-There is no top bar: the sidebar holds navigation, categories and three icons at the bottom: Appearance, **Settings** and the guide. Where your solves are saved is shown in the Solve library. Settings carries video capture (480p/720p/1080p and 24/30/60 fps), inspection, single-press starting, the flat-net preview, reward animations on or off, **Manual time input**, CSV import, and storage details. Manual entry is also in the solve library.
+There is no top bar: the bottom of the rail holds **Cube** (model, size, colours, lighting) and **Settings**, with the sections Look, Timer, Scramble, Video, Data and Guide. Where your solves are saved shows in the Solve library only when something needs attention. Settings carries video capture (480p/720p/1080p and 24/30/60 fps), inspection, single-press starting, the flat-net preview, reward animations on or off, **Manual time input**, CSV import, and storage details. Manual entry is also in the solve library.
 
 ## Explore
 
@@ -79,7 +79,7 @@ There is no top bar: the sidebar holds navigation, categories and three icons at
 
 Memo practice for blindfolded solving, in **Blind** in the sidebar. A scramble sits above a large cube; type the edge letters and the corner letters in their two boxes (they split into pairs on their own) and press **Enter** to check. `-` marks the parity algorithm in either box and is shown as a swap icon. The check runs your memo on the scramble rather than comparing it with one answer, so any valid memo counts; a wrong one is still applied and **Your result** shows the cube it leads to, with how many pieces are off and whether parity is missing. **Show a solution** gives one correct memo. **Enter** again brings the next scramble.
 
-- **Hold**: the scramble is applied in WCA orientation (white top, green front), then the cube is held with the cross colour from **Appearance → Cross color** at the bottom. The hold button picks which colour faces you.
+- **Hold**: the scramble is applied in WCA orientation (white top, green front), then the cube is held with the cross colour from **Cube → Cross color** at the bottom. The hold button picks which colour faces you.
 - **Lettering schemes**: Speffz ships with the app. The pencil opens the editor: click a sticker, type its letter and the next sticker is picked; on the 3D cube or the flat net. Each scheme stores its method (Old Pochmann, M2 / OP, 3-style), which sets the buffers. Schemes are saved in `.cubetracker.json`.
 - **Letters**: the Aa switch prints the scheme on the stickers (buffers striped and faded).
 

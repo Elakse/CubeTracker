@@ -29,7 +29,7 @@ Memo practice for blindfolded solving and the lettering-scheme editor. User-faci
 
 ## Hold
 
-The scramble is always applied in WCA orientation (white top, green front). The cube is then held with the app's cross colour (`pref.cubeCross`, Appearance) at the bottom, so the top is its opposite. The front is `pref.blindFront` when it fits that hold, otherwise the cross's own hold (`CUBE_CROSSES[cross].rotation`). `ctx.cross()` / `ctx.crossRotation()` supply these; `applyCubeSelection()` and the lighting studio call `blindCtl.appearanceChanged()` so a new cross, palette or model re-holds and repaints the screen (a new cross also clears the verdict).
+The scramble is always applied in WCA orientation (white top, green front). The cube is then held with the app's cross colour (`pref.cubeCross`, Cube dialog) at the bottom, so the top is its opposite. The front is `pref.blindFront` when it fits that hold, otherwise the cross's own hold (`CUBE_CROSSES[cross].rotation`). `ctx.cross()` / `ctx.crossRotation()` supply these; `applyCubeSelection()` and the lighting studio call `blindCtl.appearanceChanged()` so a new cross, palette or model re-holds and repaints the screen (a new cross also clears the verdict).
 
 ## How to
 
@@ -42,7 +42,7 @@ The scramble is always applied in WCA orientation (white top, green front). The 
 - `paintFacelets(colorAt)` paints any state on a solved frame (the scene is created with `"R R'"` and `fixedOrientation: true`, so the hold is already in the state).
 - `setLabels(labels, marks)` prints letters (`data-letter`) and marks (`data-mark`: `selected`, `buffer`, `repeat`) on 3D stickers and net cells.
 - `options.pick(positionId)` makes a tap report the sticker instead of switching to the net; `positionOf(element)` resolves 3D stickers and net cells.
-- Letters on (and the editor) force the standard CSS cube; otherwise the Appearance model is used. The CSS cube is enlarged with CSS `zoom` (not a scale transform) so letters stay sharp.
+- Letters on (and the editor) force the standard CSS cube; otherwise the model chosen in Cube is used. The CSS cube is enlarged with CSS `zoom` (not a scale transform) so letters stay sharp.
 
 ## Screen behaviour
 

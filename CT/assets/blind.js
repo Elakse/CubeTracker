@@ -62,7 +62,7 @@
       return `<select data-dd="compact" data-blind-control="scheme" aria-label="Lettering scheme">${schemes().map(s => `<option value="${esc(s.id)}"${s.id === scheme()?.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value="__new__">+ New scheme…</option></select>`;
     }
     function memoField(kind) {
-      return `<label class="memo-field" data-kind="${kind}"><span class="memo-head"><span>${KIND_LABEL[kind]}</span><b data-count="${kind}"></b></span><span class="memo-display" data-display="${kind}"></span><input class="memo-input" data-memo="${kind}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${KIND_LABEL[kind]} memo, type letters and - for parity" value="${esc(ui.memo[kind])}"></label>`;
+      return `<label class="memo-field" data-kind="${kind}"><span class="memo-head"><svg class="memo-kind" viewBox="0 0 15 15" aria-label="${KIND_LABEL[kind]}">${[0,1,2].flatMap(y => [0,1,2].map(x => `<rect x="${x*5+.4}" y="${y*5+.4}" width="4.2" height="4.2" rx="1.2" class="${(x+y)%2 === (kind === "edge" ? 1 : 0) && !(x===1&&y===1) ? "on" : ""}"/>`)).join("")}</svg><b data-count="${kind}"></b></span><span class="memo-display" data-display="${kind}"></span><input class="memo-input" data-memo="${kind}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${KIND_LABEL[kind]} memo, type letters and - for parity" value="${esc(ui.memo[kind])}"></label>`;
     }
     function practiceMarkup() {
       const s = scheme();
@@ -75,7 +75,7 @@
         <div class="blind-stage"><div id="blind-cube" class="blind-cube"></div><div class="blind-view-switch segmented" role="group" aria-label="Cube shows" hidden><button data-blind="show" data-show="scramble">Scramble</button><button data-blind="show" data-show="result">Your result</button></div></div>
         <div class="blind-dock">
           <div class="blind-verdict" aria-live="polite"></div>
-          <div class="memo-row">${memoField("edge")}${memoField("corner")}<button class="btn btn-dark blind-check" data-blind="check">Check${icon("arrow")}</button></div>
+          <div class="memo-row">${memoField("edge")}${memoField("corner")}<button class="btn btn-dark blind-check" data-blind="check" aria-label="Check" title="Check · Enter">${icon("check")}</button></div>
           <div class="blind-foot"><span class="blind-session"></span><span class="blind-method">${esc(B.method(s).label)} · <kbd>-</kbd> marks parity · <kbd>Enter</kbd> checks</span></div>
         </div>
       </div>`;
@@ -155,7 +155,7 @@
       display.innerHTML = groups.map((g, i) => g.parity
         ? `<span class="memo-parity${i === groups.length - 1 ? " fresh" : ""}" title="Parity algorithm">${PARITY_ICON}</span>`
         : `<span class="memo-pair${i === groups.length - 1 ? " fresh" : ""}">${[...g.letters].map(ch => map.has(ch) ? esc(ch) : `<em title="Not in this scheme">${esc(ch)}</em>`).join("")}</span>`).join("")
-        + '<i class="memo-caret"></i>' + (groups.length ? "" : `<span class="memo-hint">${kind === "edge" ? "Edge letters" : "Corner letters"}</span>`);
+        + '<i class="memo-caret"></i>' + (groups.length ? "" : `<span class="memo-hint">${kind === "edge" ? "edges" : "corners"}</span>`);
       const targets = B.tokenize(ui.memo[kind]).filter(t => t !== B.PARITY).length;
       $(`[data-count="${kind}"]`, root).textContent = targets ? targets : "";
     }

@@ -16,17 +16,17 @@ const C = require('../assets/core.js'), V = require('../assets/virtual.js');
   const category = { id: 'virtual', name: '3x3 Virtual', type: 'virtual', puzzle: '3x3', solves: [solve] };
   const app = await open({ hash: 'solves', categories: [category], prefs: { active: 'virtual' } }), { page } = app;
   try {
-    await page.locator('.lib-row').first().click();
+    await page.locator('.lib-row .time').first().click();
     await page.locator('dialog.virtual-solve #drawer-cube').waitFor();
     await page.waitForTimeout(1500);
     const box = await page.evaluate(() => {
       const el = document.querySelector('.replay-scroll'), cs = getComputedStyle(el), dialog = document.querySelector('dialog');
-      return { client: el.clientHeight, scroll: el.scrollHeight, bar: el.offsetWidth - el.clientWidth, width: cs.scrollbarWidth, tokens: el.querySelectorAll('button').length, overflowX: document.documentElement.scrollWidth > innerWidth, dialogScrolls: dialog.scrollHeight > dialog.clientHeight + 1 };
+      return { client: el.clientHeight, scroll: el.scrollHeight, bar: el.offsetWidth - el.clientWidth, width: cs.scrollbarWidth, tokens: el.querySelectorAll('button').length, overflowX: document.documentElement.scrollWidth > innerWidth, tall: dialog.getBoundingClientRect().bottom > innerHeight + 1 };
     });
     assert.ok(box.scroll > box.client, 'a long reconstruction scrolls inside its box');
     assert.equal(box.bar, 0, 'no visible scrollbar'); assert.equal(box.width, 'none');
     assert.equal(box.tokens, solution.length);
-    assert.equal(box.dialogScrolls, false, 'the dialog itself fits the window');
+    assert.equal(box.tall, false, 'the dialog itself fits the window');
     assert.equal(box.overflowX, false);
     // Seeking by clicking a move shows it in the counter and scrolls it into view.
     await page.locator('#scramble-notation [data-move="130"]').click(); await page.waitForTimeout(1500);

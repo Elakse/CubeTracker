@@ -30,7 +30,7 @@ const path=require('node:path');
     assert.deepEqual(first.reconstruction.moves.map(m=>m.move),['x',"x'","U'","R'"]);assert.equal(first.reconstruction.inspectionCount,2);
     await page.keyboard.press('k');await page.keyboard.press('t');await saved(1);
     // Existing details replay the recorded sequence from the original scramble.
-    await nav('solves');await page.locator('.lib-row').first().click();
+    await nav('solves');await page.locator('.lib-row .time').first().click();
     assert.equal(await page.locator('[data-cube="play"]').getAttribute('aria-label'),'Play reconstruction');
     assert.equal(await page.locator('#scramble-notation [data-move]').count(),4);
     assert.equal(await page.locator('#scramble-notation [data-move]').first().getAttribute('title'),'Inspection rotation');
@@ -39,8 +39,8 @@ const path=require('node:path');
     await page.locator('[data-cube="play"]').click();await page.waitForFunction(()=>document.querySelectorAll('#scramble-notation .done').length===4);await close();
     await page.reload();await page.locator('.lib-row').waitFor();assert.deepEqual(category().solves[0],first);
     await nav('overview');assert.equal(await page.locator('.page-heading h1').textContent(),'Overview');
-    assert.equal(await page.locator('.ov-stat').filter({hasText:'Total solves'}).locator('b').textContent(),'1');
-    assert.match(await page.locator('.ov-stat').filter({hasText:'Mean'}).locator('b').textContent(),/1\.23/);
+    assert.equal(await page.locator('.home-figure').filter({hasText:'solves'}).locator('b').textContent(),'1');
+    assert.match(await page.locator('.home-figure').filter({hasText:'mean'}).locator('b').textContent(),/1\.23/);
     await nav('insights');assert.equal(await page.locator('.page-heading h1').textContent(),'Insights');
     await nav('timer');await prepare('R U');
     await page.locator('[data-play="settings"]').click();await page.locator('[data-control="play-animations"]').evaluate(e=>e.click());await close();
@@ -55,7 +55,7 @@ const path=require('node:path');
     // reconstruction survive, without a callback saving into another category.
     await select('physical');assert.equal(await page.locator('#timer-surface').count(),1);await page.waitForTimeout(500);
     assert.deepEqual(app.library().categories.find(c=>c.id==='physical'),original);
-    await nav('overview');assert.equal(await page.locator('.ov-stat').filter({hasText:'Total solves'}).locator('b').textContent(),'20');await nav('timer');
+    await nav('overview');assert.equal(await page.locator('.home-figure').filter({hasText:'solves'}).locator('b').textContent(),'20');await nav('timer');
     await select(virtualId);await prepare('R U');await page.keyboard.press('f');await nav('overview');await nav('timer');
     await page.keyboard.press('k');await saved(3);assert.equal(category().solves[2].reconstruction.moves.at(-1).move,"R'");
     await page.locator('[data-play="reset"]').click();await page.keyboard.press('i');await page.keyboard.press('k');await page.keyboard.press('t');await page.waitForTimeout(200);await saved(3);

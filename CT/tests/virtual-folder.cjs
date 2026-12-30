@@ -31,7 +31,7 @@ const V=require('../assets/virtual.js');
     const before=await page.evaluate(()=>window.__folderWrites.length);
     await page.evaluate(()=>{window.__folderFiles['.cubetracker.json']='{"revision":999,"categories":[]}';});
     await page.locator('[data-category="virtual"]').evaluate(e=>e.click());
-    await page.locator('.main-nav [data-view="solves"]').evaluate(e=>e.click());await page.locator('.lib-row').click();
+    await page.locator('.main-nav [data-view="solves"]').evaluate(e=>e.click());await page.locator('.lib-row .time').first().click();
     await page.locator('#solve-note').fill('Browser update retained');await page.locator('#solve-note').dispatchEvent('change');
     await page.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(e=>e.textContent.includes('folder changed')));
     assert.equal(await page.evaluate(()=>window.__folderWrites.length),before,'external changes are checked before any CSV writes');

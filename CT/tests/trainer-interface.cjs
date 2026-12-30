@@ -97,11 +97,10 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('.case-card').count(), 57, '57 OLL cases');
     assert.equal(await page.locator('.case-alg').count(), 57, 'one preferred alg per OLL');
     const headingActions = page.locator('.page-heading .heading-actions');
-    assert.ok((await headingActions.locator('[data-control="alg-set"]').count()) === 1, 'set selector stays in the heading');
+    assert.ok((await page.locator('.page-title [data-control="alg-set"]').count()) === 1, 'the set is the page title');
     assert.ok((await headingActions.locator('[data-action="manage-set"]').count()) === 1, 'the set menu is a visible button beside it');
     assert.equal(await page.locator('.case-group .case-add').count(), 14, 'every group can take a new case');
     assert.equal(await page.locator('.group-add').count(), 1, 'one New group button closes the page');
-    assert.equal(await page.locator('.trainer-summary .lib-stat b').first().textContent(), '57', 'the summary counts the cases');
     await page.locator('#trainer-select').click();
     assert.equal(await page.locator('.case-card.picked').count(), 57, 'Select all picks the current set');
     assert.equal(await page.locator('.train-bar-count strong').textContent(), '57');

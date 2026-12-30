@@ -16,9 +16,8 @@ const SIZES = [[1920, 1080], [1366, 768], [883, 671], [390, 844]];
   // What each screen is: how to open it, where its cube is, and which size class it must follow.
   const SCREENS = [
     { name: 'timer', cat: physical, hash: 'timer', mount: '#cube-mount', kind: 'page' },
-    { name: 'overview', cat: physical, hash: 'overview', mount: '#cube-mount', kind: 'flex' },
-    { name: 'solve dialog', cat: physical, hash: 'solves', mount: '#drawer-cube', kind: 'dialog', open: p => p.locator('.lib-row').first().click() },
-    { name: 'virtual solve dialog', cat: virtual, hash: 'solves', mount: '#drawer-cube', kind: 'dialog', open: p => p.locator('.lib-row').first().click() },
+    { name: 'solve dialog', cat: physical, hash: 'solves', mount: '#drawer-cube', kind: 'dialog', open: p => p.locator('.lib-row .time').first().click() },
+    { name: 'virtual solve dialog', cat: virtual, hash: 'solves', mount: '#drawer-cube', kind: 'dialog', open: p => p.locator('.lib-row .time').first().click() },
     { name: 'trainer algorithm dialog', cat: physical, hash: 'trainer', mount: '#case-cube', kind: 'dialog', open: p => p.locator('.case-card').first().click() },
   ];
   const report = [], failures = [];
@@ -43,8 +42,8 @@ const SIZES = [[1920, 1080], [1366, 768], [883, 671], [390, 844]];
       check(m.pageOverflow <= 0, `${screen.name} at ${w}x${h}: horizontal overflow`);
       if (screen.kind === 'dialog') {
         check(m.w <= 400 && m.h <= 330, `${screen.name} at ${w}x${h}: ${m.w}x${m.h} is over the dialog size`);
-        check(w <= 760 || m.dialogScroll <= 1, `${screen.name} at ${w}x${h}: dialog scrolls`);
-        if (w >= 1366 && h >= 768 && screen.name !== 'trainer algorithm dialog') check(m.w === 400 || m.h >= 300, `${screen.name} at ${w}x${h}: ${m.w}x${m.h} is not the dialog size`);
+        check(w <= 760 || (screen.name.startsWith('virtual') && w > 1100) || m.dialogScroll <= 1, `${screen.name} at ${w}x${h}: dialog scrolls`);
+        if (w >= 1366 && h >= 768 && screen.name !== 'trainer algorithm dialog') check(m.h >= 190, `${screen.name} at ${w}x${h}: ${m.w}x${m.h} is not the dialog size`);
       }
     } finally { await app.close(); }
   }

@@ -74,7 +74,7 @@ const LONG = 'Great F2L, but I paused way too long on the last pair and the whol
     await first.hover(); await first.locator('[data-penalty="+2"]').click(); await page.waitForTimeout(500);
     assert.ok((await page.locator('.lib-row').first().locator('[data-penalty="+2"]').getAttribute('class')).includes('active'));
     assert.ok(app.library().categories[0].solves.some((s) => s.id === 't-999' && s.penalty === '+2'), 'the penalty was saved');
-    await page.locator('.lib-row').first().click(); await page.waitForTimeout(700);
+    await page.locator('.lib-row .time').first().click(); await page.waitForTimeout(700);
     assert.equal(await page.evaluate(() => document.querySelector('#dialog').open), true, 'a row opens the solve dialog');
     await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 

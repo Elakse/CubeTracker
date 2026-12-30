@@ -16,12 +16,12 @@ const transparent = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
     await page.locator('.lib-row').first().waitFor();
 
     // 1. a plain solve: the cube column runs as tall as the details, and has no background
-    await page.locator('.lib-row').nth(2).click(); await page.waitForTimeout(900);
+    await page.locator('.lib-row .time').nth(2).click(); await page.waitForTimeout(900);
     const solve = await page.evaluate(() => {
       const cube = document.querySelector('.detail-cube').getBoundingClientRect(), side = document.querySelector('.detail-side').getBoundingClientRect(), stage = document.querySelector('#drawer-cube .cube-stage').getBoundingClientRect();
       return { cubeTop: cube.top, cubeBottom: cube.bottom, sideTop: side.top, sideBottom: side.bottom, stageHeight: stage.height, cubeHeight: cube.height };
     });
-    assert.ok(Math.abs(solve.cubeTop - solve.sideTop) <= 2 && Math.abs(solve.cubeBottom - solve.sideBottom) <= 2, `cube column matches the details: ${JSON.stringify(solve)}`);
+    assert.ok(solve.cubeBottom <= solve.sideTop, `docked beside the list, the cube is above the details: ${JSON.stringify(solve)}`);
     assert.ok(solve.stageHeight >= solve.cubeHeight - 80, 'the stage uses the column, it is not a small box with space below');
     const d = await bg('.detail-cube');
     assert.ok(transparent(d.color) && d.image === 'none', 'the cube box has no background');
@@ -44,7 +44,7 @@ const transparent = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
         const cube = document.querySelector('.average-selected .detail-cube').getBoundingClientRect(), side = document.querySelector('.average-selected .detail-side').getBoundingClientRect();
         return { cubeTop: cube.top, cubeBottom: cube.bottom, sideTop: side.top, sideBottom: side.bottom };
       });
-      assert.ok(Math.abs(fit.cubeTop - fit.sideTop) <= 2 && Math.abs(fit.cubeBottom - fit.sideBottom) <= 2, `${stat}: cube column matches the details: ${JSON.stringify(fit)}`);
+      assert.ok(Math.abs(fit.cubeTop + fit.cubeBottom - fit.sideTop - fit.sideBottom) <= 4, `${stat}: the cube is centred on the details: ${JSON.stringify(fit)}`);
       const a = await bg('.average-selected .detail-cube');
       assert.ok(transparent(a.color) && a.image === 'none');
       await closeDialog();

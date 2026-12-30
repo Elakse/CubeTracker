@@ -8,10 +8,10 @@ const C = require('../assets/core.js');
   const physical = { id: 'physical', name: 'Physical', solves: makeSolves(10) };
   const app = await open({ hash: 'play', categories: [physical], prefs: { cubeCross: 'U' } }), { page } = app;
   const stage = () => page.locator('#cube-play-mount .cube-stage');
-  const transforms = () => page.locator('#cube-play-mount .sticker').evaluateAll(es => es.map(e => e.style.transform));
+  const transforms = () => page.locator('#cube-play-mount .sticker').evaluateAll(es => es.map(e => e.style.transform.replace(/ scale.*/, '')));
   const separation = 15;
   const check = async (cube, label) => {
-    const actual = (await transforms()).map(m => m.slice(9, -1).split(',').map(Number));
+    const actual = (await transforms()).map(m => m.match(/matrix3d\(([^)]*)\)/)[1].split(',').map(Number));
     const css = v => [v[0], -v[1], v[2]], step = 46 + separation * .52, plane = 69 + separation * 1.05;
     cube.stickers.forEach((s, i) => {
       const wanted = [...css(s.right), 0, ...css(s.down), 0, ...css(s.n), 0, ...css(s.p.map((v, j) => v * step + s.n[j] * (plane - step))), 1];
@@ -64,6 +64,7 @@ const C = require('../assets/core.js');
     assert.match(await text('#timer-digits'), /^\d+\.\d\d$/);
     // Turn the setting off: the Settings dialog lists it, ON by default, and it is saved globally.
     await page.evaluate(() => document.querySelector('[data-action="settings"]').click());
+    await page.locator('[data-settings-section="timer"]').click();
     await page.locator('[data-control="hide-time"]').waitFor();
     assert.equal(await page.locator('[data-control="hide-time"]').evaluate(e => e.checked), true, 'defaults to ON');
     await page.locator('[data-control="hide-time"]').evaluate(e => e.click());

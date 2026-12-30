@@ -2553,11 +2553,7 @@ dialog.solve-detail .dialog-body label.field {
 .appearance-cube-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; padding-top: 4px; }
 .cube-pane-head, .appearance-section > .group-label { align-items: center; min-height: 28px; margin-bottom: 0; }
 .cube-pane-head { display: flex; justify-content: space-between; gap: 12px; }
-.preview-sizes { display: flex; gap: 4px; }
-.preview-sizes button { padding: 6px 9px; font-weight: 650; color: var(--muted); border-bottom: 2px solid transparent; transition: color .18s, border-color .18s; }
-.preview-sizes button:hover, .preview-sizes button[aria-pressed=true] { color: var(--green); }
-.preview-sizes button[aria-pressed=true] { border-color: currentColor; }
-.cube-pane-head .cube-studio-launch[hidden] { display: none; }
+.cube-pane-head .group-label { margin: 0; }
 .cube-studio-launch { flex: none; padding: 5px 11px; }
 .cube-studio-launch svg { width: 13px; height: 13px; }
 .cube-workspace { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 36px; min-width: 0; min-height: 0; align-items: stretch; }
@@ -2693,8 +2689,6 @@ dialog.solve-detail .dialog-body label.field {
    Light tab, a pinned footer for the save action. Colour pickers, switches and
    dropdowns are the shared components from the Appearance dialog. */
 body.lighting-mode .sidebar,
-body.lighting-mode .sidebar-hotzone,
-body.lighting-mode .sidebar-scrim,
 body.lighting-mode .footer { display: none; }
 body.lighting-mode .main-shell { width: 100%; height: 100dvh; min-height: 0; margin-left: 0; }
 body.lighting-mode { --rail: 0px; }
@@ -3909,63 +3903,6 @@ body.timer-view {
 @media (max-width: 960px) {
   .sidebar-bottom .nav-item {
     gap: 0;
-  }
-}
-
-/* ---------- sliding sidebar ---------- */
-.sidebar-hotzone,
-.sidebar-scrim {
-  display: none;
-}
-@media (min-width: 961px) {
-  .sidebar-hotzone {
-    display: block;
-    position: fixed;
-    left: 0;
-    top: 50%;
-    width: 3px;
-    height: 54px;
-    border-radius: 0 3px 3px 0;
-    background: var(--line-strong);
-    transform: translateY(-50%);
-    pointer-events: none;
-    z-index: 19;
-    transition: opacity 0.3s;
-  }
-  .sidebar-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 15;
-    opacity: 0;
-    pointer-events: none;
-    background: var(--backdrop);
-    backdrop-filter: blur(6px);
-    transition: opacity 0.3s;
-  }
-  .sidebar {
-    transform: translateX(-101%);
-    transition:
-      transform 0.3s cubic-bezier(0.22, 0.75, 0.25, 1),
-      box-shadow 0.3s;
-  }
-  .main-shell,
-  body.timer-view .main-shell {
-    margin-left: 0;
-    width: 100%;
-  }
-  body.sidebar-open .sidebar {
-    transform: none;
-    box-shadow: 0 0 70px var(--shadow-dialog);
-  }
-  body.sidebar-open .sidebar-scrim {
-    opacity: 1;
-  }
-  body.sidebar-open .sidebar-hotzone {
-    opacity: 0;
-  }
-  .sidebar .main-nav {
-    margin-top: clamp(20px, 4vh, 36px);
   }
 }
 

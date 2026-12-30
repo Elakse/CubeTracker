@@ -14,7 +14,7 @@ All face turns, slices, wide turns, and whole-cube rotations have quarter, inver
 
 The default renderer uses all 54 standard CSS stickers, in their engine positions and orientations, with both sides visible. Separation increases tangential spacing and each face plane's distance independently. Thus even stickers sharing the same corner or edge separate; hidden faces remain in place and become visible through the gaps. Outlines, outline thickness and corner radius affect only this exploded display. Outline thickness is saved independently and can be adjusted from 0.5 to 10 pixels; its control is disabled when outlines are off.
 
-**Use app cube**, off by default, adopts Appearance's model, palette, material, environment, and quality settings. The playground keeps its own camera and fixed initial white-up/green-front frame. Turning the option off returns to the exploded display without losing cube state.
+**Use app cube**, off by default, adopts the Cube dialog's model, palette, material, environment, and quality settings. The playground keeps its own camera and fixed initial white-up/green-front frame. Turning the option off returns to the exploded display without losing cube state.
 
 The settings dialog has a live cube preview beside its narrower controls. On phones and short windows, the preview stacks above the scrolling settings. Preview and main cube share the same physical state and camera settings. Scroll over either cube to zoom; the saved multiplier is bounded between 0.45 and 1.8. Scroll over the controls to scroll the settings normally. Ctrl-wheel keeps the browser's own zoom behavior.
 
@@ -47,7 +47,7 @@ Run `node tests/cube-play-interface.cjs` for the isolated browser workflow. It c
 
 ## Start position
 
-Scramble and Reset always set the cube down the way the **bottom cross colour** from Appearance (`pref.cubeCross`, `CUBE_CROSSES[...].rotation`) is held: the scramble is applied first, then the whole-cube turn. The app passes it as `ctx.orientation()`; without a session, `reset()` applies it to the playground cube directly. Changing the cross colour takes effect at the next Scramble or Reset.
+Scramble and Reset always set the cube down the way the **bottom cross colour** from the Cube dialog (`pref.cubeCross`, `CUBE_CROSSES[...].rotation`) is held: the scramble is applied first, then the whole-cube turn. The app passes it as `ctx.orientation()`; without a session, `reset()` applies it to the playground cube directly. Changing the cross colour takes effect at the next Scramble or Reset.
 
 ## The standard cube outside the playground
 

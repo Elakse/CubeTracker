@@ -2,7 +2,7 @@
 
 ## OG Speedcube
 
-`og` is the third speedcube in Appearance, after Speedcube and UV Speedcube.
+`og` is the third speedcube in the Cube dialog, after Speedcube and UV Speedcube.
 `MODELS` separates shape, surface and base lighting; `SURFACES` owns roughness,
 grain, IOR and wear. OG combines the existing Speedcube moulds with the vinyl
 finish, sharing state, animation, palette, quality, environments and pooling.
@@ -28,7 +28,7 @@ covers the six-model carousel, both palettes, saved OG selection, playback and
 independent wear controls. Validation uses automated Chrome renders plus visual
 inspection of the saved screenshots.
 
-The 3D cube's realism work, and the **Appearance → Graphics quality** setting
+The 3D cube's realism work, and the **Cube → Graphics quality** setting
 that carries the expensive half of it.
 
 The rule that splits the work: anything whose cost is paid once, at construction,
@@ -497,7 +497,7 @@ and dark backgrounds. Run with `UV_QUALITY=cinematic`.
 
 ## The environment list
 
-Twelve entries behind `pref.cubeEnvironment`, with a control in Appearance: the
+Twelve entries behind `pref.cubeEnvironment`, with a control in the Cube dialog: the
 generated `studio` rig, and eleven photographs. `cabin` (Ship's cabin) is the app's
 default environment (`pref.cubeEnvironment`); `studio` is the renderer's built-in
 room and the only one that costs nothing to wait for; a photograph is fetched once, parsed to

@@ -4,7 +4,7 @@ The two emblems are brands we invented, "+2" and "Under Sofa" (drawings in `embl
 
 The emblem on the white centre of the Speedcube, UV and OG models and of the sticker model.
 
-- **Your switch:** Appearance → Cube logos (`pref.cubeLogos`). It applies to every cube at once, Trainer cards included, without rebuilding anything.
+- **Your switch:** Cube → Cube logos (`pref.cubeLogos`). It applies to every cube at once, Trainer cards included, without rebuilding anything.
 - **Release switch:** `available: false` in `assets/marks.js`. The setting disappears, no cube draws an emblem, and the server stops handing out the image files.
 - **Replacing them:** put the new images in `assets/` and change the file names in `MODELS` in `assets/marks.js`. Nothing else knows about them.
 

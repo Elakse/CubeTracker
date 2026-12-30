@@ -1,6 +1,6 @@
 # 2×2 and 4×4 appearance previews
 
-Open Appearance, select a size, then use the arrows on desktop or the dots or swipe on Android. The two even sizes offer Standard and Speedcube. Size and sample finish are local to Appearance. The 3×3 finish and all solve groups retain their identities. Palette, core and lighting preferences remain global. These samples are solved and can be rotated as a whole. Timer puzzles, layer turns, flat nets, training and replay still use the 3×3 engine.
+On the web open **Cube** in the rail (Appearance on Android), select a size, then use the arrows on desktop or the dots or swipe on Android. The two even sizes offer Standard and Speedcube. Size and sample finish are local to that dialog. The 3×3 finish and all solve groups retain their identities. Palette, core and lighting preferences remain global. These samples are solved and can be rotated as a whole. Timer puzzles, layer turns, flat nets, training and replay still use the 3×3 engine.
 
 ## Shape and materials
 

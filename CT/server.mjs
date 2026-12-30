@@ -38,7 +38,7 @@ const root = path.dirname(fileURLToPath(import.meta.url)),
   // 11 adds the rank pictures in /assets/ranks and the GPU stage of the rewards;
   // 12 splits the maths of Insights into its own file).
   // `patch` is PATCH /api/library, which saves a change without the whole library.
-  capabilities = { video: 1, environments: 12, surfaces: 2, environmentTuning: 2, patch: 1, database: 1, backup: 1 },
+  capabilities = { video: 1, environments: 13, surfaces: 2, environmentTuning: 2, patch: 1, database: 1, backup: 1 },
   // `database` is where the solves are; CSVs, backups and videos stay in `path`.
   location = { path: data, database: place.database },
   store = createStore(place, { exportCSV: CT.exportCSV });
@@ -602,6 +602,7 @@ const server = http.createServer(async (req, res) => {
         "/assets/insights.css",
         "/assets/scrollbars.css",
         "/assets/motion.css",
+        "/assets/look.css",
         "/assets/trainer.js",
         "/assets/blind-core.js",
         "/assets/blind.js",

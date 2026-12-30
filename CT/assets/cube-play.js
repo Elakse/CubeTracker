@@ -20,7 +20,7 @@
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
     const number = (key, fallback, min, max) => Number.isFinite(saved[key]) ? Math.max(min, Math.min(max, saved[key])) : fallback;
     const bindings = Object.hasOwn(saved, 'bindings') && saved.bindings && typeof saved.bindings === 'object' ? saved.bindings : DEFAULT_KEYS;
-    return { separation: number('separation',15,0,100), pitch: number('pitch',-38,-85,85), yaw: number('yaw',0,-180,180), radius: number('radius',3,0,22), outlineThickness: number('outlineThickness',.5,.5,10), zoom: number('zoom',1,.45,1.8), perspective: number('perspective',96,0,100), outlines: saved.outlines !== false, useAppCube: saved.useAppCube === true, explodeAppCube: saved.explodeAppCube === true, animations: saved.animations !== false,
+    return { separation: number('separation',15,0,100), pitch: number('pitch',-38,-85,85), yaw: number('yaw',0,-180,180), radius: number('radius',9,0,22), outlineThickness: number('outlineThickness',.5,.5,10), zoom: number('zoom',1,.45,1.8), perspective: number('perspective',96,0,100), outlines: saved.outlines !== false, useAppCube: saved.useAppCube === true, explodeAppCube: saved.explodeAppCube === true, animations: saved.animations !== false,
       bindings: Object.fromEntries(Object.entries(bindings).filter(([key, action]) => KEYS.has(key) && !SHORTCUTS[key] && ACTIONS.includes(action))) };
   }
   function page(icon, options = {}) {
@@ -118,6 +118,8 @@
         stage.classList.toggle('cube-exploded', !settings.useAppCube);
         stage.classList.toggle('cube-surfaces-separated', settings.useAppCube && settings.explodeAppCube);
         stage.classList.toggle('no-sticker-outlines', !settings.outlines);
+        target.sharp = settings.useAppCube && !settings.explodeAppCube ? 1 : Math.min(8, Math.max(1, Math.ceil(target.zoom * (devicePixelRatio || 1) * 2.4) / 2));
+        stage.style.setProperty('--k', target.sharp);
         stage.style.setProperty('--play-radius', settings.radius+'px');
         stage.style.setProperty('--play-outline-thickness', settings.outlineThickness+'px');
         stage.dataset.zoom = settings.zoom;
@@ -200,7 +202,7 @@
     function openSettings() {
       closeSettings();
       const appearance = ctx.group('Display',
-        ctx.toggle('play-useAppCube',settings.useAppCube,'Use app cube','Use the model selected in Appearance.') +
+        ctx.toggle('play-useAppCube',settings.useAppCube,'Use app cube','Use the model chosen in Cube.') +
         `<div data-app-explosion${settings.useAppCube ? '' : ' hidden'}>${ctx.toggle('play-explodeAppCube',settings.explodeAppCube,'Explode app cube')}</div>` +
         `<div data-separation${!settings.useAppCube || settings.explodeAppCube ? '' : ' hidden'}>${slider('separation','Sticker separation',0,100,settings.separation)}</div>`+
         `<fieldset class="play-css-settings"${settings.useAppCube ? ' disabled' : ''}>${ctx.toggle('play-outlines',settings.outlines,'Sticker outlines')}${slider('outlineThickness','Outline thickness',.5,10,settings.outlineThickness,'px',!settings.outlines,.5)}${slider('radius','Sticker corners',0,22,settings.radius)}</fieldset>`);

@@ -130,7 +130,7 @@
           <div class="lib-tools">
             <div class="lib-search" data-ref="searchBox">
               ${ctx.icon("search")}
-              <input data-ref="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search time, scramble or note" aria-label="Search solves" value="${esc(st.q)}">
+              <input data-ref="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search solves" value="${esc(st.q)}">
               <button class="lib-clear" data-ref="clearQ" aria-label="Clear search" tabindex="-1">${ctx.icon("close")}</button>
               <kbd>/</kbd>
             </div>
@@ -154,14 +154,13 @@
             </div>
             <div class="lib-right">
               <button class="lib-linkbtn" data-ref="reset">Reset</button>
-              <label class="lib-switch" data-ref="groupSwitch" title="Put a heading above each day"><input type="checkbox" role="switch" data-ref="group"><i></i><span>By day</span></label>
+              <label class="lib-switch" data-ref="groupSwitch" title="Put a heading above each day"><input type="checkbox" role="switch" data-ref="group"><i></i><span>by day</span></label>
               <span class="lib-count" data-ref="count" aria-live="polite"></span>
             </div>
           </div>
           <div class="lib-cols" data-ref="cols">
-            <button class="sortable" data-sort="date">Solve<svg class="arr" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
-            <button class="sortable" data-sort="time">Time<svg class="arr" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
-            <span>ao5</span><span>Scramble</span><span data-ref="whenHead">At</span><span></span>
+            <button class="sortable" data-sort="time">time<svg class="arr" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><span></span><span>ao5</span>
+            <button class="sortable" data-sort="date"><span data-ref="whenHead">when</span><svg class="arr" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><span></span><span>scramble</span>
           </div>
         </div>
         <div class="lib-list" data-ref="list"></div>
@@ -210,7 +209,7 @@
       host.querySelectorAll("[data-ref=filters] .it").forEach((b) => b.classList.toggle("on", b.dataset.v === st.filter));
       placeThumb();
       const byDate = st.sort === "date";
-      ref("whenHead").textContent = byDate && st.group ? "At" : "Recorded";
+      ref("whenHead").textContent = "when";
       const sw = ref("groupSwitch");
       ref("group").checked = st.group;
       sw.classList.toggle("off", !byDate);
@@ -247,14 +246,15 @@
     function rowHTML(s, q, grouped) {
       const i = index.get(s.id), v = ctx.value(s), dnf = s.penalty === "DNF";
       const ao = i >= 4 ? ctx.format(ctx.average(ctx.solves().slice(i - 4, i + 1), 5)) : "–";
+      const g = ctx.grade(v);
       const note = s.note ? `<span class="n" title="${esc(s.note)}">${ctx.icon("note")}<em>${hl(s.note, q)}</em></span>` : "";
-      return `<div class="lib-row${dnf ? " dnf" : ""}${s.id === bestId ? " best" : ""}" data-key="r:${esc(s.id)}" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open solve ${i + 1}">
-        <span class="no">#${i + 1}</span>
+      return `<div class="lib-row ${g.cls}${dnf ? " dnf" : ""}${s.id === bestId ? " best" : ""}" style="${g.style}" data-key="r:${esc(s.id)}" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open solve ${i + 1}">
         <span class="time">${timeHTML(s, v, dnf, q)}${ctx.badges(s)}</span>
+        <i class="time-bar"></i>
         <span class="ao">${ao}</span>
-        <span class="scr" title="${esc(s.scramble || "")}"><span class="s">${hl(s.scramble || "No scramble recorded", q)}</span>${note}</span>
         <span class="when">${whenCell(s, grouped)}</span>
         <span class="tools-r">${ctx.penalty(s)}<button class="mini" data-act="copy" aria-label="Copy scramble" title="Copy scramble" tabindex="-1">${ctx.icon("copy")}</button><button class="mini del" data-act="del" aria-label="Delete solve" title="Delete" tabindex="-1">${ctx.icon("trash")}</button></span>
+        <span class="scr" title="${esc(s.scramble || "")}"><span class="s">${hl(s.scramble || "No scramble recorded", q)}</span>${note}</span>
       </div>`;
     }
     function listItems() {

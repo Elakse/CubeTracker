@@ -42,7 +42,7 @@
     last: "M19 5v14M6 5l9 7-9 7",
     expand: "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",
     check: "m5 12 4 4L19 6",
-    trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
+    trash: "m6 6 12 12M6 18 18 6",
     user: "M20 21a8 8 0 0 0-16 0M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z",
     folder: "M3 7V4h6l2 3h10v13H3V7Z",
     sun: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
@@ -52,14 +52,24 @@
     camera:
       "M15 6 17 9h4v10H3V9h4l2-3h6Zm1 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
     settings:
-      "M4 6h9m5 0h2M4 12h3m5 0h8M4 18h9m5 0h2M15 4v4M9 10v4M15 16v4",
+      "M10.33 5.30L10.61 2.70L13.39 2.70L13.67 5.30L15.55 6.09L17.59 4.44L19.56 6.41L17.91 8.45L18.70 10.33L21.30 10.61L21.30 13.39L18.70 13.67L17.91 15.55L19.56 17.59L17.59 19.56L15.55 17.91L13.67 18.70L13.39 21.30L10.61 21.30L10.33 18.70L8.45 17.91L6.41 19.56L4.44 17.59L6.09 15.55L5.30 13.67L2.70 13.39L2.70 10.61L5.30 10.33L6.09 8.45L4.44 6.41L6.41 4.44L8.45 6.09ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
     warning:
       "M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0ZM12 9v4m0 4h.01",
     layers: "m12 3 9 4.5-9 4.5-9-4.5L12 3Zm9 9-9 4.5L3 12m18 4.5-9 4.5-9-4.5",
     star: "m12 3.6 2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L5.5 9.8l5.9-.8L12 3.6Z",
     shuffle: "M3 6h4l10 12h4M17 3l4 3-4 3M3 18h4l3-3.6M14 8.6 17 6M17 21l4-3-4-3",
-    blind: "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.5 1.2-1.3 2.5-2.4 3.6M6.6 6.6C4.6 7.9 3 9.9 2 12c1 2.5 5 7 10 7 1.9 0 3.6-.6 5.1-1.5",
+    blind: "M3 10c2.2 3 5.3 4.5 9 4.5s6.8-1.5 9-4.5M6 13.2 4 16M12 14.5V18M18 13.2l2 2.8",
     type: "M3 18 7.5 6h1L13 18M4.6 14h6.8M15 12.2c.6-.8 1.6-1.2 2.7-1.2 1.8 0 3 1 3 2.9V18m0-3.2c-.7-.5-1.6-.7-2.6-.7-1.6 0-2.8.8-2.8 2s1 2 2.4 2c1.4 0 2.4-.7 3-1.6",
+    train: "M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11",
+    system: "M3 5h18v11H3zM9 20h6",
+    contrast: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 3v18M12 7l5.5-1M12 11h8.8M12 15h8M12 19h4",
+    voice: "M11 5 6.5 9H3v6h3.5L11 19V5ZM15 9.2a4 4 0 0 1 0 5.6M18 6.5a8 8 0 0 1 0 11",
+    sparkle: "M12 3c.9 5.3 3.7 8.1 9 9-5.3.9-8.1 3.7-9 9-.9-5.3-3.7-8.1-9-9 5.3-.9 8.1-3.7 9-9Z",
+    tap: "M9 11.5V5a1.8 1.8 0 0 1 3.6 0v6l4.6 1a2.6 2.6 0 0 1 2 3l-.5 2.6A4.2 4.2 0 0 1 14.600 21h-1.800a4.500 4.500 0 0 1-3.500-1.700L5.500 14.600a1.600 1.600 0 0 1 2.400-2.100L9 13.500",
+    mouse: "M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6ZM12 7v3",
+    dots: "M5 12h.01M12 12h.01M19 12h.01",
+    keypad: "M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01",
+    net: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3ZM9 9h6v6H9V9Z",
     edit: "M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4Zm10-14 4 4",
   };
   const icon = (name) =>
@@ -439,19 +449,12 @@
       "content",
       theme === "contrast" ? "#000000" : dark ? "#0c0f0d" : "#f5f6f2",
     );
-    const btn = $("#theme-btn"),
-      slot = btn && $("[data-icon]", btn),
-      label = btn && $(".theme-label", btn);
-    if (slot) slot.innerHTML = icon("palette");
-    if (label) label.textContent = "Appearance";
-    if (btn) btn.title = "Color theme and display mode";
     $$('[data-theme-choice]').forEach((choice) =>
       choice.classList.toggle("active", choice.dataset.themeChoice === pref.theme),
     );
     $$('[data-accent-choice]').forEach((choice) => {
       const active = choice.dataset.accentChoice === pref.accent;
       choice.classList.toggle("active", active);
-      if (active) $$("[data-accent-name]").forEach((name) => (name.textContent = choice.getAttribute("aria-label")));
     });
   }
   darkQuery.addEventListener?.("change", () => {
@@ -462,6 +465,12 @@
     if (reduced || typeof document.startViewTransition !== "function") { apply(); return; }
     document.startViewTransition(apply).ready.catch(() => {});
   }
+  // The simple cube is laid out at a fixed size; this makes it as large as its place in the Cube dialog.
+  function sizeDialogCube() {
+    const room = Math.min(window.innerHeight * .5, window.innerWidth * .3, 430);
+    document.documentElement.style.setProperty("--look-zoom", Math.max(.8, room / 292).toFixed(3));
+  }
+  window.addEventListener("resize", sizeDialogCube);
   applyTheme();
   // One switch for every reward: effects, the rank cards' moving materials and the title label.
   // Off by choice (Settings) or because the device asks for reduced motion.
@@ -747,7 +756,7 @@
   }
   function storageBadge() {
     const { label, detail, warn } = storageState();
-    return `<button class="storage-state" data-action="storage" title="${detail}"><span class="status-dot${warn ? " warn" : ""}"></span><span>${label}</span></button>`;
+    return `<button class="storage-state${warn ? " warn" : ""}" data-action="storage" title="${detail}"><span class="status-dot${warn ? " warn" : ""}"></span><span>${label}</span></button>`;
   }
   function storageStatus() {
     const badge = $(".storage-state");
@@ -995,8 +1004,9 @@
     storageStatus();
   }
   function categorySelect() {
-    const option = c => `<option value="${esc(c.id)}" ${c.id === active()?.id ? "selected" : ""}>${esc(c.name)}</option>`;
-    return `<select class="category-switch" data-dd="compact" aria-label="Active category" data-control="category">${demo ? "<option>Demo dataset</option>" : !active() ? '<option value="" disabled selected>No category</option>' : ""}<optgroup label="Categories">${state.categories.filter(c => !V.isVirtual(c)).map(option).join("")}</optgroup><optgroup label="Virtual">${state.categories.filter(V.isVirtual).map(option).join("")}${state.categories.some(V.isVirtual) ? "" : '<option value="__virtual__">+ 3x3 Virtual</option>'}</optgroup><option value="__new__">+ New category…</option></select>`;
+    const option = c => `<option value="${esc(c.id)}" data-note="${c.solves.length.toLocaleString()}"${V.isVirtual(c) ? ' data-look="virtual"' : ""} ${c.id === active()?.id ? "selected" : ""}>${esc(c.name)}</option>`,
+      virtual = state.categories.filter(V.isVirtual);
+    return `<select class="category-switch" data-dd="compact" aria-label="Active category" data-control="category">${virtual.map(option).join("") || '<option value="__virtual__" data-look="virtual">3x3 Virtual</option>'}${demo ? "<option>Demo dataset</option>" : !active() ? '<option value="" disabled selected>No category</option>' : ""}${state.categories.filter(c => !V.isVirtual(c)).map(option).join("")}<option value="__new__" data-look="new">New category</option></select>`;
   }
   function rangeSelect() {
     const r = String(currentRange()),
@@ -1007,7 +1017,7 @@
   /* Title and category sit together at the top left of every screen, the Timer included.
      categories = false is for screens that have no category (Trainer, Blind). */
   function heading(title, actions = "", categories = true) {
-    return `<div class="page-heading"><div class="page-title"><h1>${title}</h1>${categories ? categorySelect() : ""}</div><div class="heading-actions">${actions}</div></div>`;
+    return `<div class="page-heading"><div class="page-title${categories ? " names-category" : ""}"><h1>${title}</h1>${categories ? categorySelect() : ""}</div><div class="heading-actions">${actions}</div></div>`;
   }
   function banners() {
     return (
@@ -1056,9 +1066,9 @@ ${rankCard(status, true)}
   // tier 0 (not ranked yet) shows a mould that takes one pellet of clay per solve, up to 500 (--p is how full it is).
   function rankCard(status, link = false) {
     const s = status ? { ...status } : { count: solves().length, ready: false, best: Infinity, tier: 0 };
-    const building = !s.ready, title = s.threshold ? `${s.rusty ? "Rusty sub" : "Sub"} ${CTEffects.timeLabel(s.threshold)}` : "Building your title";
+    const building = !s.ready, title = s.threshold ? `${s.rusty ? "Rusty sub" : "Sub"} ${CTEffects.timeLabel(s.threshold).replace(/s$/, "")}` : "Building your title";
     const value = building ? `${Math.min(s.count, 500)}<span class="unit">/ 500</span>` : `${fmt(s.best)}${Number.isFinite(s.best) ? '<span class="unit">s</span>' : ""}`;
-    const foot = building ? `${500 - Math.min(s.count, 500)} ${s.count === 499 ? "solve" : "solves"} to your first title` : `Current 500 · ${fmt(s.current)}${s.rusty ? " · Shake off the rust" : s.threshold ? " · This category" : ""}`;
+    const foot = !building ? `${fmt(s.current)} now` : building ? `${500 - Math.min(s.count, 500)} ${s.count === 499 ? "solve" : "solves"} to your first title` : `Current 500 · ${fmt(s.current)}${s.rusty ? " · Shake off the rust" : s.threshold ? " · This category" : ""}`;
     return `<div class="metric rank-card${s.rusty ? " is-rusty" : ""}${link ? " is-link" : ""}"${link ? ' role="button" tabindex="0" aria-label="Show all ranks"' : ""} data-tier="${s.tier}" style="--p:${building ? Math.min(s.count, 500) / 500 : 1}">${Rank.layers()}<div class="metric-label">${s.rusty ? "A little oxidation" : "Best 500 · lifetime"}</div><div class="rank-title">${title}</div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`;
   }
   // The Overview chart, drawn at the exact size of its box so text and dots keep their shape.
@@ -1097,7 +1107,8 @@ ${rankCard(status, true)}
       d += `${started ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
       started = true;
     });
-    svg += `<path class="chart-average" d="${d}"/>`;
+    const flat = d.split("M").filter((part) => part.includes("L")).map((part) => `<path class="chart-fall" fill="url(#chart-fall)" d="M${part}L${part.slice(part.lastIndexOf("L") + 1).split(",")[0]},${h - b}L${part.split(",")[0]},${h - b}Z"/>`).join("");
+    svg += `<defs><linearGradient id="chart-fall" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="ins-stop"/><stop offset="1" class="ins-stop end"/></linearGradient></defs>${flat}<path class="chart-average" d="${d}"/>`;
     // Fitted to the solves themselves, so it shows the direction of the underlying times.
     const fit = CTInsightsModel.regression(times);
     if (fit) {
@@ -1184,15 +1195,16 @@ ${rankCard(status, true)}
     const countMonths = activityMonths(), { activeDays, total, html } = monthBlocks(data, countMonths);
     return `<section class="panel panel-pad activity-panel" data-months="${countMonths}"><div class="panel-heading"><h2 title="${activeDays} active days · ${total.toLocaleString()} solves · ${countMonths} months">Activity</h2><div class="heat-legend"><span>Less</span>${[0,1,2,3,4].map(x => `<i class="heat-cell" data-level="${x}"></i>`).join("")}<span>More</span></div></div>${html}</section>`;
   }
+  /* The front page: the rank, the figures and the course of the times. What each one means is Insights' job. */
   function overview() {
-    const a = rangeSolves();
+    const a = rangeSolves(), all = solves(), profile = recordProfile(), pb = (n) => profile?.averages?.[n],
+      today = all.filter((s) => solveDay(s) === localDay(new Date())).length,
+      figure = (value, label, cls = "") => `<div class="home-figure${cls}"><b>${value}</b><span>${label}</span></div>`;
     return (
-      heading(
-        "Overview",
-        `${solves().length ? "" : '<button class="btn btn-quiet" data-action="demo">Load demo data</button>'}${rangeSelect()}`,
-      ) +
-      metrics(a) +
-      `<div class="main-grid"><section class="panel panel-pad"><div class="panel-heading"><h2>Solve times</h2>${a.length ? `<div class="legend"><span><i></i><b id="trend-name">${pref.trend}</b></span><span><i class="single"></i>Single</span><span><i class="trend"></i>Trend</span></div>` : ""}<div class="segmented">${["ao5", "ao12", "ao100"].map((x) => `<button class="${pref.trend === x ? "active" : ""}" data-trend="${x}">${x}</button>`).join("")}</div><button class="icon-btn" data-view="insights" aria-label="Open Insights" title="Open Insights">${icon("arrow-up-right")}</button></div><div class="trend-chart" id="trend-chart"></div></section>${cubePanel()}</div>${activity(solves())}`
+      heading("Overview", `${all.length ? "" : '<button class="btn btn-quiet" data-action="demo">Load demo data</button>'}${rangeSelect()}<button class="btn btn-dark" data-action="practice">${icon("play")}Solve</button>`) +
+      `<div class="home">${rankCard(profile?.sub, true)}
+      <div class="home-figures">${figure(fmt(profile?.best), "best", " best")}${figure(fmt(pb(5)), "best ao5", " best")}${figure(fmt(pb(12)), "best ao12", " best")}${figure(fmt(C.stats(a).mean), "mean")}${figure(all.length.toLocaleString(), "solves")}${figure(today.toLocaleString(), "today")}</div>
+      <section class="home-trend"><div class="word-tabs" role="group" aria-label="Average shown">${["ao5", "ao12", "ao100"].map((x) => `<button class="${pref.trend === x ? "active" : ""}" data-trend="${x}">${x}</button>`).join("")}</div><div class="trend-chart" id="trend-chart"></div></section></div>`
     );
   }
   function panelStats() {
@@ -1214,6 +1226,21 @@ ${rankCard(status, true)}
       .map(([k, v, hint, enabled, pb]) => `<button class="stat-button" data-stat="${k}" ${enabled ? "" : "disabled"} title="${hint}" aria-label="${k}: ${v}. ${hint}"><strong>${v}</strong><small>${k}${pb ? ` <em>PB ${pb}</em>` : ""}</small></button>`)
       .join("")}</div>`;
   }
+  /* How good a time is among the category's own: a colour (from the accent down to grey) and the length of its bar. */
+  let gradeCache = null;
+  function grade(v) {
+    const all = solves();
+    if (!gradeCache || gradeCache.all !== all || Math.abs(gradeCache.n - all.length) > 25) {
+      const sorted = all.map(C.value).filter(Number.isFinite).sort((a, b) => a - b), at = (p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+      gradeCache = { all, n: all.length, sorted, low: at(0) * .55 || 0, high: at(.98) || 1 };
+    }
+    if (!Number.isFinite(v)) return { cls: "graded g3", style: "--f:100%;--w:0" };
+    const { sorted, low, high } = gradeCache;
+    let a = 0, b = sorted.length;
+    while (a < b) { const m = (a + b) >> 1; if (sorted[m] < v) a = m + 1; else b = m; }
+    const x = sorted.length > 1 ? Math.min(1, a / (sorted.length - 1)) * 4 : 1, i = Math.min(3, Math.floor(x));
+    return { cls: `graded g${i}`, style: `--f:${Math.round((x - i) * 100)}%;--w:${Math.max(.06, Math.min(1, (v - low) / (high - low || 1))).toFixed(3)}` };
+  }
   function solveBadges(s) {
     return `${s.video ? `<i class="solve-video-badge" title="Video recorded">${icon("camera")}</i>` : ""}${s.invalidScramble ? `<i class="solve-warn-badge" title="Scramble not valid for records">${icon("warning")}</i>` : ""}`;
   }
@@ -1222,7 +1249,8 @@ ${rankCard(status, true)}
   }
   function solveRow(s, n) {
     const t = `${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""}`;
-    return `<div class="solve-entry"><button class="solve-entry-open" data-solve="${esc(s.id)}" aria-label="Solve ${n}: ${t}${s.video ? ", with video" : ""}${solveFlagNote(s)}"><span class="solve-entry-time">${t}</span><span class="solve-entry-num">${solveBadges(s)}#${n}</span></button><button class="solve-entry-del" data-delete="${esc(s.id)}" tabindex="-1" aria-label="Delete solve ${n}">${icon("trash")}</button></div>`;
+    const g = grade(C.value(s));
+    return `<div class="solve-entry ${g.cls}" style="${g.style}"><button class="solve-entry-open" data-solve="${esc(s.id)}" aria-label="Solve ${n}: ${t}${s.video ? ", with video" : ""}${solveFlagNote(s)}"><span class="solve-entry-time">${t}</span><i class="time-bar"></i><span class="solve-entry-num">${solveBadges(s)}#${n}</span></button><button class="solve-entry-del" data-delete="${esc(s.id)}" tabindex="-1" aria-label="Delete solve ${n}">${icon("trash")}</button></div>`;
   }
   function solveRows(from, to) {
     const all = solves(),
@@ -1444,6 +1472,7 @@ ${rankCard(status, true)}
       esc,
       icon,
       badges: solveBadges,
+      grade,
       open: openSolve,
       penalty: penaltyControl,
       remove: requestDeleteSolve,
@@ -1480,7 +1509,7 @@ ${rankCard(status, true)}
     return (
       heading(
         "Solve library",
-        `${storageBadge()}<button class="btn btn-quiet" data-action="manage">${icon("folder")}Manage</button><button class="btn btn-dark" data-action="manual">${icon("plus")}Add a time</button>`,
+        `${storageBadge()}<button class="icon-btn tool-btn" data-action="manage" aria-label="Manage category" title="Manage">${icon("folder")}</button><button class="icon-btn tool-btn" data-action="manual" aria-label="Add a time" title="Add a time">${icon("plus")}</button>`,
       ) +
       (solves().length
         ? `<div id="library-host"></div>`
@@ -1973,25 +2002,16 @@ ${rankCard(status, true)}
             `<option value="${esc(s.id)}"${s.id === set?.id ? " selected" : ""}>${esc(s.name)}</option>`,
         )
         .join("")}<option value="__new__">+ New alg set…</option></select>`;
-    return `<div class="page-heading"><h1>Trainer</h1><div class="heading-actions">${selector}${set ? `<button class="icon-btn tool-btn" data-action="manage-set" aria-label="Manage this set" title="Manage this set">${icon("more")}</button>` : ""}</div></div>`;
+    return `<div class="page-heading"><div class="page-title names-category"><h1>Trainer</h1>${selector}</div><div class="heading-actions">${set ? trainerTools(set) : ""}${set ? `<button class="icon-btn tool-btn" data-action="manage-set" aria-label="Manage this set" title="Manage this set">${icon("more")}</button>` : ""}</div></div>`;
   }
   // Same summary strip as the Solve library: big numbers, small labels.
-  function trainerSummary(set) {
-    const modes = `<div class="segmented" role="group" aria-label="Case preview">${[
-      ["3d", "3D"],
-      ["top", "Top"],
-    ]
-      .map(
-        ([id, label]) =>
-          `<button class="${pref.trainerView === id ? "active" : ""}" data-trainer-view="${id}" aria-pressed="${pref.trainerView === id}">${label}</button>`,
-      )
-      .join("")}</div>`;
-    return `<div class="lib-summary trainer-summary"><div class="lib-stat"><b>${set.cases.length}</b><span>${set.cases.length === 1 ? "case" : "cases"}</span></div><div class="lib-stat"><b>${set.groups.length}</b><span>${set.groups.length === 1 ? "group" : "groups"}</span></div><div class="trainer-tools">${modes}${selectAllButton(set)}</div></div>`;
+  function trainerTools(set) {
+    return `<div class="segmented" role="group" aria-label="Case preview">${[["3d", "3D"], ["top", "Top"]].map(([id, label]) => `<button class="${pref.trainerView === id ? "active" : ""}" data-trainer-view="${id}" aria-pressed="${pref.trainerView === id}">${label}</button>`).join("")}</div>${selectAllButton(set)}`;
   }
   const allPicked = (set) => Boolean(set?.cases.length) && set.cases.every((entry) => trainerSelection.has(entry.id));
   function selectAllButton(set) {
     const all = allPicked(set);
-    return `<button class="btn btn-quiet tool-btn" id="trainer-select" data-action="select-all"${set?.cases.length && !all ? "" : " disabled"}>${icon("check")}Select all</button>`;
+    return `<button class="icon-btn tool-btn" id="trainer-select" data-action="select-all" title="Select all" aria-label="Select all"${set?.cases.length && !all ? "" : " disabled"}>${icon("check")}</button>`;
   }
   function caseCard(entry) {
     const picked = trainerSelection.has(entry.id);
@@ -2002,7 +2022,7 @@ ${rankCard(status, true)}
     `<button class="icon-btn case-add" data-action="new-case" data-group="${esc(groupId)}" aria-label="Add a case" title="Add a case">${icon("plus")}</button>`;
   function caseGroup(group, cases) {
     const picked = cases.filter((entry) => trainerSelection.has(entry.id)).length;
-    return `<section class="case-group"><div class="case-group-head"><label class="case-check"><input type="checkbox" data-group-check="${esc(group.id)}"${cases.length && picked === cases.length ? " checked" : ""} aria-label="Select every case in ${esc(group.name)}">${checkMark()}</label><h2>${esc(group.name)}</h2><span class="case-group-count">${cases.length}</span>${addCaseButton(group.id)}</div><div class="case-grid">${cases.map(caseCard).join("")}</div></section>`;
+    return `<section class="case-group" style="--n:${cases.length}"><div class="case-group-head"><label class="case-check"><input type="checkbox" data-group-check="${esc(group.id)}"${cases.length && picked === cases.length ? " checked" : ""} aria-label="Select every case in ${esc(group.name)}">${checkMark()}</label><h2>${esc(group.name)}</h2><span class="case-group-count">${cases.length}</span>${addCaseButton(group.id)}</div><div class="case-grid">${cases.map(caseCard).join("")}</div></section>`;
   }
   function trainBar() {
     const n = trainerSelection.size;
@@ -2021,8 +2041,7 @@ ${rankCard(status, true)}
         (loose.length || !set.groups.length ? caseGroup({ id: "", name: set.groups.length ? "Ungrouped" : "Cases" }, loose) : "");
     return (
       trainerHeading(set) +
-      trainerSummary(set) +
-      sections +
+      `<div class="case-groups">${sections}</div>` +
       `<button class="group-add" data-action="new-group">${icon("plus")}New group</button>` +
       trainBar()
     );
@@ -2684,7 +2703,7 @@ ${rankCard(status, true)}
     document.body.classList.toggle("timer-view", focused || (inRound && !virtual));
     document.body.classList.toggle("lighting-mode", view === "lighting");
     document.body.classList.toggle("cube-play-view", virtual);
-    document.body.classList.toggle("overview-view", view === "overview");
+    document.body.classList.toggle("home-view", view === "overview");
     document.body.classList.toggle("trainer-view", view === "trainer");
     document.body.classList.toggle("blind-view", blind);
     renderSidebar();
@@ -2759,6 +2778,7 @@ ${rankCard(status, true)}
   function navigate(next) {
     if (timerBusy()) return;
     motion?.clear();
+    if (document.body.classList.contains("beside")) closeDialog(true);
     view = next;
     insightsPage = "";
     history.replaceState(null, "", "#" + view);
@@ -3134,7 +3154,7 @@ ${rankCard(status, true)}
           for (const k of ["p", "n", "right", "down"])
             s[k] = C.rotate(st[k], shownSpec.axis, shownSpec.angle * fraction);
         }
-        this.elements[i].style.transform = stickerMatrix(s, this.gameplay && (!this.gameplay.useAppCube || this.gameplay.explodeAppCube) ? this.gameplay.separation : null);
+        this.elements[i].style.transform = stickerMatrix(s, this.gameplay && (!this.gameplay.useAppCube || this.gameplay.explodeAppCube) ? this.gameplay.separation : null) + (this.sharp > 1 ? ` scale(${1 / this.sharp})` : "");
         this.held[i] = s;
       });
       this.drawCuts(shownSpec, fraction);
@@ -3160,7 +3180,7 @@ ${rankCard(status, true)}
     }
     // Lights each sticker from the lamp: a whole side is one even tone.
     shade() {
-      if (!this.solid || this.mode === "net" || !this.held.length) return;
+      if (this.realistic || this.mode === "net" || !this.held.length) return;
       const a = this.pitch * Math.PI / 180, b = this.yaw * Math.PI / 180, [x, y, z] = CUBE_LAMP,
         y1 = y * Math.cos(a) + z * Math.sin(a), z1 = -y * Math.sin(a) + z * Math.cos(a),
         lamp = [x * Math.cos(b) - z1 * Math.sin(b), y1, x * Math.sin(b) + z1 * Math.cos(b)],
@@ -4241,7 +4261,7 @@ ${rankCard(status, true)}
       $("#timer-instruction").textContent = "Any key to stop";
     tick();
   }
-  // Shown in place of the running time when "Hide time while solving" is on.
+  // Shown in place of the running time when "Hide time" is on.
   const HIDDEN_TIME = "···";
   function tick() {
     if (timer.phase !== "running") return;
@@ -4425,29 +4445,6 @@ ${rankCard(status, true)}
   function editable(el) {
     return el?.closest('input,textarea,select,[contenteditable="true"]');
   }
-  const sidebar = $("#sidebar");
-  function openSidebar() {
-    if (timerBusy() || $("#dialog").open) return;
-    document.body.classList.add("sidebar-open");
-  }
-  function closeSidebar() {
-    document.body.classList.remove("sidebar-open");
-  }
-  $("#sidebar-hotzone").addEventListener("pointerenter", openSidebar);
-  sidebar.addEventListener("pointerenter", openSidebar);
-  sidebar.addEventListener("focusin", openSidebar);
-  sidebar.addEventListener("focusout", (e) => {
-    if (!sidebar.contains(e.relatedTarget)) closeSidebar();
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (!matchMedia("(min-width: 961px)").matches) return;
-    if (e.clientX <= 6) openSidebar();
-    else if (
-      document.body.classList.contains("sidebar-open") &&
-      e.clientX > sidebar.offsetWidth + 30
-    )
-      closeSidebar();
-  });
   document.addEventListener("keydown", (e) => {
     if ($("#dialog").open || (timer.phase !== "running" && editable(e.target)))
       return;
@@ -4847,6 +4844,7 @@ ${rankCard(status, true)}
 
   let dialogCloseTimer = 0,
     cubeApplyTimer = 0;
+  let keepScenes = false;
   function showDialog(title, body, cls = "") {
     playCtl?.closeSettings();
     motion?.clear();
@@ -4870,7 +4868,11 @@ ${rankCard(status, true)}
     $("#dialog").className = cls;
     $("#dialog-content").innerHTML =
       `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button class="icon-btn" data-action="close-dialog" aria-label="Close dialog">${icon("close")}</button></div><div class="dialog-body">${body}</div>`;
-    if (!$("#dialog").open) $("#dialog").showModal();
+    const beside = view === "solves" && cls.startsWith("solve-detail") && innerWidth > 1100, dialog = $("#dialog");
+    if (dialog.open && dialog.classList.contains("docked") !== beside && document.body.classList.contains("beside") !== beside) { keepScenes = true; dialog.close(); }
+    document.body.classList.toggle("beside", beside);
+    if (beside) dialog.classList.add("docked");
+    if (!dialog.open) beside ? dialog.show() : dialog.showModal();
     // showModal focuses the first control, which is the close button; hand focus to
     // the dialog itself so it isn't ringed on every open. Fields with autofocus keep it.
     if (document.activeElement === $(".dialog-head .icon-btn", $("#dialog"))) $("#dialog").focus({ preventScroll: true });
@@ -4887,7 +4889,11 @@ ${rankCard(status, true)}
       if (dialog.open) dialog.close();
     }, 190);
   }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("beside") && !window.Dropdown?.closeOpen()) closeDialog(); });
   $("#dialog").addEventListener("close", () => {
+    if (keepScenes) { keepScenes = false; return; }   // one dialog took the place of another
+    document.body.classList.remove("beside");
+    $$(".lib-row.is-open").forEach((row) => row.classList.remove("is-open"));
     const wasAppearance = $("#dialog").classList.contains("appearance-dialog"),
       closingAppearanceScene = wasAppearance ? appearanceScene : null;
     if (wasAppearance) appearanceLoadToken++;
@@ -5128,7 +5134,7 @@ ${rankCard(status, true)}
       speed = `<output class="replay-count" data-replay-count></output><label class="case-speed"><span>Speed</span><input type="range" min="20" max="240" step="10" value="${300 - pref.trainerSpeed}" data-control="trainer-speed" aria-label="Move speed"></label>`,
       block = (title, body, extra = "") => `<section class="detail-block"><h3 class="group-label">${title}${extra}</h3>${body}</section>`,
       facts = reconstruction ? `<span class="replay-facts">${timed.toLocaleString()} moves${s.rawMs > 0 ? ` · ${(timed / (s.rawMs / 1000)).toFixed(2)} tps` : ""}</span>` : "";
-    return `<div class="detail-grid${videoPane ? " has-video" : ""}"><div class="detail-visuals">${videoPane}<div class="detail-cube"><div id="drawer-cube"></div>${playback}${replay ? speed : ""}</div></div><div class="detail-side"><div class="detail-head"><div class="detail-time">${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""}</div><div class="detail-actions">${resultControls(s)}</div><div class="detail-meta"><span>${esc(longDate(s))}</span><span>${esc(active().name)}</span></div>${s.invalidScramble ? `<p class="scramble-warning detail-warning" role="status">${icon("warning")}<span>This scramble is not valid for records. The solve is flagged.</span></p>` : ""}</div>${reconstruction
+    return `<div class="detail-grid${videoPane ? " has-video" : ""}"><div class="detail-visuals">${videoPane}<div class="detail-cube"><div id="drawer-cube"></div>${playback}${replay ? speed : ""}</div></div><div class="detail-side"><div class="detail-head"><div class="detail-time ${grade(C.value(s)).cls}" style="${grade(C.value(s)).style}">${fmt(C.value(s))}${s.penalty === "+2" ? "+" : ""}</div><div class="detail-actions">${resultControls(s)}</div><div class="detail-meta"><span>${esc(longDate(s))}</span><span>${esc(active().name)}</span></div>${s.invalidScramble ? `<p class="scramble-warning detail-warning" role="status">${icon("warning")}<span>This scramble is not valid for records. The solve is flagged.</span></p>` : ""}</div>${reconstruction
       ? block("Scramble", `<p class="detail-scramble" data-copyable>${esc(s.scramble)}</p>`) + block("Reconstruction", replay ? `<div class="replay-scroll">${moves}</div>` : moves, facts + copy("copy-reconstruction", "Copy reconstruction"))
       : block("Scramble", moves, copy("copy", "Copy scramble"))}<label class="field">Note<textarea class="detail-note" id="solve-note" maxlength="2000" rows="2" placeholder="Add a note"></textarea></label></div></div>`;
   }
@@ -5152,6 +5158,7 @@ ${rankCard(status, true)}
       `solve-detail${reconstruction && V.isVirtual(active()) ? " virtual-solve" : ""}${hasVideo ? " solve-detail-video" : ""}`,
     );
     drawerId = id;
+    $$(".lib-row").forEach((row) => row.classList.toggle("is-open", row.dataset.id === id));
     $("#solve-note").value = s.note || "";
     drawerScene = reconstruction
       ? new CubeScene($("#drawer-cube"), reconstruction.moves.map(event => event.move).join(" "), null, { setup: [s.scramble, reconstruction.orientation].filter(Boolean).join(" "), fixedOrientation: true, speed: pref.trainerSpeed })
@@ -5195,13 +5202,16 @@ ${rankCard(status, true)}
   function openMean() {
     if (timerBusy()) return;
     const data = pref.timerMeanRange === "all" ? solves() : solves().slice(-Number(pref.timerMeanRange)), stats = C.stats(data);
-    showDialog("Timer mean", `<p class="mean-explanation">Choose which solves contribute to the mean in the timer panel. Personal records and mean milestones always use the full category.</p><label class="field">Solve range<select data-control="timer-mean">${["all", 10000, 5000, 1000, 500, 100, 50, 12, 5].map(n => `<option value="${n}" ${String(n) === String(pref.timerMeanRange) ? "selected" : ""}>${n === "all" ? "Global · all solves" : `Last ${n.toLocaleString()} solves`}</option>`).join("")}</select></label><div class="mean-preview"><strong>${fmt(stats.mean)}<small>s</small></strong><span>${stats.valid.toLocaleString()} completed · ${stats.dnf} DNF excluded</span></div>`, "mean-dialog");
+    const stops = [5, 12, 50, 100, 500, 1000, 5000, 10000, "all"], total = solves().length, at = stops.findIndex((n) => String(n) === String(pref.timerMeanRange)),
+      short = (n) => (n === "all" ? "all" : n >= 1000 ? `${n / 1000}k` : n);
+    showDialog("Mean", `<b class="mean-figure">${fmt(stats.mean)}</b><p class="mean-say">${pref.timerMeanRange === "all" ? `all ${total.toLocaleString()} solves` : `last ${Math.min(total, Number(pref.timerMeanRange)).toLocaleString()} solves`}${stats.dnf ? ` · ${stats.dnf} DNF left out` : ""}</p><div class="mean-stops" role="group" aria-label="Solves in the mean" style="--n:${stops.length};--at:${at}">${stops.map((n, i) => `<button data-mean="${n}" class="${i < at ? "under" : ""}" aria-pressed="${i === at}"${n !== "all" && n > total ? " disabled" : ""}><i></i><span>${short(n)}</span></button>`).join("")}</div>`, "mean-dialog");
   }
   // Shared building blocks for settings-style dialogs. The checkbox stays a real
   // <input data-control>, so the existing change handlers keep working; CSS draws it
   // as a switch.
   function toggleRow(control, checked, title, hint = "", cls = "", disabled = false) {
-    return `<label class="toggle-row${cls ? ` ${cls}` : ""}"><span class="toggle-text"><strong>${title}</strong>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" role="switch" data-control="${control}"${checked ? " checked" : ""}${disabled ? " disabled" : ""}></label>`;
+    const glyph = { inspection: "timer", "inspection-voice": "voice", "reward-animations": "sparkle", "press-start": "tap", "mouse-click-start": "mouse", "hide-time": "dots", "manual-input": "keypad", "scramble-animation": "reset", "cube-net": "net", "video-recording": "camera" }[control];
+    return `<label class="toggle-row${cls ? ` ${cls}` : ""}">${glyph ? `<i class="toggle-glyph">${icon(glyph)}</i>` : ""}<span class="toggle-text"><strong>${title}</strong>${hint ? `<small>${hint}</small>` : ""}</span><input type="checkbox" role="switch" data-control="${control}"${checked ? " checked" : ""}${disabled ? " disabled" : ""}></label>`;
   }
   // Cube colour pickers are shared by Appearance (data-cube-*) and the Lighting
   // studio (data-studio-*); `prefix` picks which handlers answer the clicks.
@@ -5232,29 +5242,40 @@ ${rankCard(status, true)}
     savePref();
     $$("[data-timer-style]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.timerStyle === id)));
   }
+  let settingsSection = "look";
+  function showSettingsSection(id) {
+    settingsSection = id;
+    $$("[data-settings-section]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.settingsSection === id)));
+    $$("[data-pane]").forEach((pane) => (pane.hidden = pane.dataset.pane !== id));
+  }
   function settings() {
-    const timer = [
-        ["inspection", pref.inspection, "15-second inspection", "Press once to start it. +2 at 15 s, DNF at 17 s."],
-        ["inspection-voice", pref.inspectionVoice, "Spoken inspection cues", "Hear “8 seconds” and “12 seconds” while you inspect."],
-        ["reward-animations", pref.rewardAnimations, "Reward animations", "Effects for records, titles and rust, and the moving rank cards. Off keeps everything still."],
-        ["press-start", pref.pressToStart, "Start on a single press", "Skip the 350 ms hold: one press starts, the next stops."],
-        ["mouse-click-start", pref.mouseClickStart, "Allow mouse clicks to start", "Off means only keyboard and touch can start an attempt."],
-        ["hide-time", pref.hideTimeWhileSolving, "Hide time while solving", "Show dots instead of the running time. The result appears when you stop."],
-        ["manual-input", pref.manualInput, "Manual time input", "Type the time instead of timing it, for a stackmat or another timer. Physical categories only."],
-      ],
-      cube = [
-        ["scramble-animation", pref.scrambleAnimation, "Scramble animation", "Show the cube solved, then turn through the scramble."],
-        ["cube-net", pref.cubeMode === "net", "Flat net preview", "Open the scramble preview unfolded instead of in 3D."],
-      ],
-      rows = (list) => list.map((row) => toggleRow(...row)).join(""),
-      video = `<div class="camera-settings${pref.videoRecording ? " enabled" : ""}">${toggleRow("video-recording", pref.videoRecording, "Record solves on video", "Save a clip of every timed attempt. No audio.")}<div class="camera-options"><label class="field">Camera<select data-control="camera-device"><option value="">Detecting cameras…</option></select></label><div class="camera-setting-grid"><label class="field">Resolution<select data-control="video-resolution" id="camera-resolution">${Object.entries(VIDEO_RESOLUTIONS).map(([value, mode]) => `<option value="${value}"${pref.videoResolution === value ? " selected" : ""}>${mode.label}</option>`).join("")}</select></label><label class="field">Frame rate<select data-control="video-fps">${VIDEO_FPS.map((value) => `<option value="${value}"${pref.videoFps === value ? " selected" : ""}>${value} fps</option>`).join("")}</select></label><label class="field">Keep under (s)<input type="number" data-control="video-max-seconds" min="0" max="3600" step="1" inputmode="numeric" placeholder="No limit" value="${pref.videoMaxSeconds || ""}"></label></div><p class="field-hint">Leave “Keep under” empty to keep every clip. With a number, only faster solves keep their video; DNFs always do.</p>${toggleRow("video-record-inspection", pref.videoRecordInspection, "Record inspection")}<p class="camera-status" id="camera-status" role="status"></p></div></div>`,
-      workspace = `<div class="settings-links">${linkTile("appearance", "palette", "Appearance", "Theme and cube")}${linkTile("import", "upload", "Import CSV", "Bring in solves")}${linkTile("storage", "folder", "Storage", "Files and backups")}${account?.available() ? linkTile("account", "user", account.signedIn() ? "Account" : "Sync", "Your solves on every device") : ""}</div>`;
-    // One scrollable list. The group that grows (camera options) sits near the
-    // end so opening it moves only what is below it, and new settings can be
-    // added to any group without redesigning the dialog.
+    const rows = (list) => `<div class="settings-rows">${list.map((row) => toggleRow(...row)).join("")}</div>`,
+      part = (label, content) => `<div class="settings-part">${label ? `<h4>${label}</h4>` : ""}${content}</div>`,
+      video = `<div class="camera-settings${pref.videoRecording ? " enabled" : ""}">${toggleRow("video-recording", pref.videoRecording, "Video", "Save a clip of every timed attempt. No audio.")}<div class="camera-options"><label class="field">Camera<select data-control="camera-device"><option value="">Detecting cameras…</option></select></label><div class="camera-setting-grid"><label class="field">Resolution<select data-control="video-resolution" id="camera-resolution">${Object.entries(VIDEO_RESOLUTIONS).map(([value, mode]) => `<option value="${value}"${pref.videoResolution === value ? " selected" : ""}>${mode.label}</option>`).join("")}</select></label><label class="field">Frame rate<select data-control="video-fps">${VIDEO_FPS.map((value) => `<option value="${value}"${pref.videoFps === value ? " selected" : ""}>${value} fps</option>`).join("")}</select></label><label class="field">Keep under (s)<input type="number" data-control="video-max-seconds" min="0" max="3600" step="1" inputmode="numeric" placeholder="No limit" value="${pref.videoMaxSeconds || ""}"></label></div><p class="field-hint">Leave “Keep under” empty to keep every clip. With a number, only faster solves keep their video; DNFs always do.</p>${toggleRow("video-record-inspection", pref.videoRecordInspection, "Record inspection")}<p class="camera-status" id="camera-status" role="status"></p></div></div>`,
+      themes = [["system", "System", "system"], ["light", "Light", "sun"], ["dark", "Dark", "moon"], ["contrast", "High contrast", "contrast"]],
+      accents = [["qbo", "QBo"], ["ocean", "Ocean"], ["green", "Green"], ["ember", "Ember"]],
+      look = part("Theme", `<div class="theme-options" role="group" aria-label="Theme">${themes.map(([value, label, glyph]) => `<button class="${pref.theme === value ? "active" : ""}" data-theme-choice="${value}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`).join("")}</div>`)
+        + part("Colour", `<div class="accent-options">${accents.map(([value, label]) => `<button class="accent-choice ${pref.accent === value ? "active" : ""}" data-accent-choice="${value}" aria-label="${label}" title="${label}"><i class="accent-swatch"></i>${icon("check")}</button>`).join("")}</div>`)
+        + part("Timer effect", timerStyleChoices())
+        + part("", rows([["reward-animations", pref.rewardAnimations, "Celebrations", "Effects for records, titles and rust, and the rank pieces that turn."]])),
+      timing = part("Starting", rows([
+          ["press-start", pref.pressToStart, "Press to start", "Skip the 350 ms hold: one press starts, the next stops."],
+          ["mouse-click-start", pref.mouseClickStart, "Mouse click", "Off means only the keyboard and touch can start an attempt."],
+          ["manual-input", pref.manualInput, "Manual input", "Type the time instead of timing it, for a stackmat. Physical categories only."]]))
+        + part("Inspection", rows([
+          ["inspection", pref.inspection, "15 seconds", "Press once to start it. +2 at 15 s, DNF at 17 s."],
+          ["inspection-voice", pref.inspectionVoice, "Voice", "Hear “8 seconds” and “12 seconds” while you inspect."]]))
+        + part("While solving", rows([["hide-time", pref.hideTimeWhileSolving, "Hide time", "Dots instead of the running time. The result appears when you stop."]])),
+      scramble = part("", rows([
+          ["scramble-animation", pref.scrambleAnimation, "Scramble animation", "Show the cube solved, then turn through the scramble."],
+          ["cube-net", pref.cubeMode === "net", "Flat net", "Open the scramble unfolded instead of in 3D."]]))
+        + part("", linkTile("appearance", "cube", "Choose your cube", "")),
+      data = part("", `<div class="settings-links">${linkTile("import", "upload", "Import CSV", "")}${linkTile("storage", "folder", "Storage and backups", "")}${account?.available() ? linkTile("account", "user", account.signedIn() ? "Account" : "Sync", "") : ""}</div>`),
+      sections = [["look", "palette", "Look", look], ["timer", "timer", "Timer", timing], ["scramble", "cube", "Scramble", scramble], ["video", "camera", "Video", part("", video)], ["data", "folder", "Data", data], ["guide", "help", "Guide", guide()]];
+    if (!sections.some(([id]) => id === settingsSection)) settingsSection = "look";
     showDialog(
       "Settings",
-      `<div class="settings-scroll scroll-fade">${settingsGroup("Timer", timerStyleChoices() + rows(timer))}${settingsGroup("Cube", rows(cube))}${settingsGroup("Video", video)}${settingsGroup("Workspace", workspace)}</div>`,
+      `<nav class="settings-nav" aria-label="Settings sections">${sections.map(([id, glyph, name]) => `<button data-settings-section="${id}" aria-current="${id === settingsSection}">${icon(glyph)}<span>${name}</span></button>`).join("")}</nav><div class="settings-panes">${sections.map(([id, , name, html]) => `<section data-pane="${id}" aria-label="${name}"${id === settingsSection ? "" : " hidden"}>${html}</section>`).join("")}</div>`,
       "settings-dialog",
     );
     refreshCameraSettingsUI();
@@ -5303,7 +5324,11 @@ ${rankCard(status, true)}
     $("#cube-model-name").textContent = CUBE_MODELS[finish].label;
     $(".cube-carousel-dots").innerHTML = models.map(key =>
       `<i data-cube-dot="${key}" class="${key === finish ? "on" : ""}"></i>`).join("");
-    document.querySelectorAll("[data-preview-size]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.previewSize) === previewSize)));
+    $$("[data-preview-size]").forEach((b) => {
+      const on = Number(b.dataset.previewSize) === previewSize;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
     $(".cube-studio-launch").hidden = previewSize !== 3;
   }
   function selectPreview(size) {
@@ -5335,27 +5360,14 @@ ${rankCard(status, true)}
   }
   function appearance() {
     previewSize = 3;
+    sizeDialogCube();
     appearanceSuspension = suspendMainCubeForAppearance();
-    const modes = [
-        ["system", "System"],
-        ["light", "Light"],
-        ["dark", "Dark"],
-        ["contrast", "High contrast"],
-      ],
-      accents = [
-        ["qbo", "QBo"],
-        ["ocean", "Ocean"],
-        ["green", "Green"],
-        ["ember", "Ember"],
-      ],
-      crossSetting = `<div class="cube-cross-setting"><h3 class="group-label">Cross color</h3>${crossChoices("cube", pref.cubeCross, pref.cubePalette)}</div>`,
+    const crossSetting = `<div class="cube-cross-setting"><h3 class="group-label">Cross color</h3>${crossChoices("cube", pref.cubeCross, pref.cubePalette)}</div>`,
       model = CUBE_MODELS[pref.cubeFinish];
-    // The app theme is a narrow rail. The larger cube workspace uses its width
-    // for a preview and a dedicated controls column instead of stacking every
-    // setting under a small preview.
+    // Only the cube: theme and colour live in Settings.
     showDialog(
-      "Appearance",
-      `<div class="appearance-layout"><div class="appearance-scroll"><div class="appearance-section"><h3 class="group-label">Display mode</h3><div class="mode-options">${modes.map(([value, label]) => `<button class="mode-choice ${pref.theme === value ? "active" : ""}" data-theme-choice="${value}"><span class="mode-preview mode-preview-${value}"><i></i><i></i><i></i></span><strong>${label}</strong></button>`).join("")}</div></div><div class="appearance-section"><h3 class="group-label">Color theme<span class="group-value" data-accent-name>${accents.find(([value]) => value === pref.accent)[1]}</span></h3><div class="accent-options">${accents.map(([value, label]) => `<button class="accent-choice ${pref.accent === value ? "active" : ""}" data-accent-choice="${value}" aria-label="${label}" title="${label}"><i class="accent-swatch"></i>${icon("check")}</button>`).join("")}</div></div></div><div class="appearance-divider" aria-hidden="true"></div><div class="appearance-cube-pane"><div class="cube-pane-head"><div class="preview-sizes" role="group" aria-label="Preview size">${[2,3,4].map(n => `<button data-preview-size="${n}" title="Preview ${n}×${n}">${n}×${n}</button>`).join("")}</div><button class="btn btn-quiet cube-studio-launch" data-action="lighting-studio">${icon("expand")}Lighting studio</button></div><div class="cube-workspace"><div class="cube-preview-column"><div class="cube-carousel" role="region" aria-roledescription="carousel" aria-label="Cube models" data-model="${pref.cubeFinish}"><div class="cube-carousel-frame"><div class="cube-carousel-track"><div id="appearance-cube"></div><div class="cube-carousel-caption"><strong id="cube-model-name">${model.label}</strong></div></div><button class="cube-nav cube-nav-prev" data-cube-step="-1" aria-label="Previous cube">${icon("left")}</button><button class="cube-nav cube-nav-next" data-cube-step="1" aria-label="Next cube">${icon("chevron")}</button></div><div class="cube-carousel-dots" aria-hidden="true">${Object.keys(CUBE_MODELS).map(value => `<i data-cube-dot="${value}"${value === pref.cubeFinish ? ` class="on"` : ""}></i>`).join("")}</div></div>${crossSetting}</div><div class="cube-controls"><div class="cube-setting cube-color-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("cube", pref.cubePalette)}</div><div class="cube-setting cube-core-setting"><h3 class="group-label">Core</h3><div class="cube-core-row">${coreChoices("cube", pref.cubeCore)}${toggleRow("cube-floor-shadow", pref.cubeFloorShadow, "Floor shadow", "", "cube-floor-shadow-toggle")}</div></div><div class="cube-setting cube-wear-setting">${toggleRow("cube-wear", pref.cubeWear, "Surface wear")}${LOGOS_AVAILABLE ? toggleRow("cube-logos", pref.cubeLogos, "Cube logos") : ""}</div><div class="cube-settings-row">${cubeSelect("cube-quality", "Graphics quality", CUBE_QUALITY, pref.cubeQuality)}${cubeSelect("cube-environment", "Environment", CUBE_ENVIRONMENTS, pref.cubeEnvironment)}</div></div></div></div></div><p id="cube-finish-status" class="cube-finish-status" role="status"></p>`,
+      "Cube",
+      `<div class="appearance-layout"><div class="appearance-cube-pane"><div class="cube-workspace"><div class="cube-preview-column"><div class="word-tabs preview-sizes" role="group" aria-label="Cube size">${[2, 3, 4].map((n) => `<button data-preview-size="${n}" aria-label="${n} by ${n}">${n}×${n}</button>`).join("")}</div><div class="cube-carousel" role="region" aria-roledescription="carousel" aria-label="Cube models" data-model="${pref.cubeFinish}"><div class="cube-carousel-frame"><div class="cube-carousel-track"><div id="appearance-cube"></div><div class="cube-carousel-caption"><strong id="cube-model-name">${model.label}</strong></div></div><button class="cube-nav cube-nav-prev" data-cube-step="-1" aria-label="Previous cube">${icon("left")}</button><button class="cube-nav cube-nav-next" data-cube-step="1" aria-label="Next cube">${icon("chevron")}</button></div><div class="cube-carousel-dots" aria-hidden="true">${Object.keys(CUBE_MODELS).map(value => `<i data-cube-dot="${value}"${value === pref.cubeFinish ? ` class="on"` : ""}></i>`).join("")}</div></div>${crossSetting}</div><div class="cube-controls"><div class="cube-setting cube-color-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("cube", pref.cubePalette)}</div><div class="cube-setting cube-core-setting"><h3 class="group-label">Core</h3><div class="cube-core-row">${coreChoices("cube", pref.cubeCore)}${toggleRow("cube-floor-shadow", pref.cubeFloorShadow, "Floor shadow", "", "cube-floor-shadow-toggle")}</div></div><div class="cube-setting cube-wear-setting">${toggleRow("cube-wear", pref.cubeWear, "Surface wear")}${LOGOS_AVAILABLE ? toggleRow("cube-logos", pref.cubeLogos, "Cube logos") : ""}</div><div class="cube-settings-row">${cubeSelect("cube-quality", "Graphics quality", CUBE_QUALITY, pref.cubeQuality)}${cubeSelect("cube-environment", "Environment", CUBE_ENVIRONMENTS, pref.cubeEnvironment)}</div><button class="btn btn-quiet cube-studio-launch" data-action="lighting-studio">${icon("expand")}Lighting studio</button></div></div></div></div><p id="cube-finish-status" class="cube-finish-status" role="status"></p>`,
       "appearance-dialog",
     );
     previewHeader();
@@ -5417,7 +5429,7 @@ ${rankCard(status, true)}
         ? `<div class="studio-scroll scroll-fade"><div class="tune-head"><span>${CUBE_MODELS[model].label} in ${CUBE_ENVIRONMENTS[environment].label}</span><button class="btn-link" data-action="studio-reset-tuning">${icon("reset")}Reset</button></div>${["Lights", "Material"].map(group => settingsGroup(group, Object.entries(lightingState.values).filter(([key]) => LIGHTING_CONTROLS[key].group === group).map(([key, value]) => lightingControl(key, value)).join(""))).join("")}</div><footer class="studio-footer"><p id="lighting-save-status" class="lighting-save-status" role="status">${server ? "Ready to save this calibration." : "Use the local launcher to save."}</p><button class="btn btn-dark" data-action="studio-confirm-open"${server ? "" : " disabled"}>Hardcode calibration</button></footer>`
         : `<div class="studio-empty"><p>Lighting is tuned per realistic model.</p><button class="btn btn-quiet" data-action="studio-use-realistic">Switch to Tiles</button></div>`,
       cube = `<div class="studio-scroll scroll-fade"><div class="studio-selects">${cubeSelect("studio-model", "Model", CUBE_MODELS, model)}${cubeSelect("studio-environment", "Environment", CUBE_ENVIRONMENTS, environment, !realistic)}${cubeSelect("studio-quality", "Graphics quality", CUBE_QUALITY, lightingState.cubeQuality, !realistic)}</div><div class="cube-setting"><h3 class="group-label">Cube colors</h3>${paletteChoices("studio", lightingState.cubePalette)}</div><div class="cube-setting"><h3 class="group-label">Core<span class="group-value" data-core-name>${CUBE_CORES[lightingState.cubeCore].label}</span></h3>${coreChoices("studio", lightingState.cubeCore)}</div><div class="cube-setting"><h3 class="group-label">Cross color</h3>${crossChoices("studio", lightingState.cubeCross, lightingState.cubePalette)}</div>${toggleRow("studio-wear", lightingState.cubeWear, "Surface wear", "Preview scratches and handling marks", "", !realistic)}</div>`;
-    return `<div class="lighting-screen"><section class="lighting-canvas"><button class="studio-back" data-action="studio-exit" aria-label="Back to Appearance">${icon("left")}Appearance</button><div id="cube-lighting-studio" class="lighting-cube"></div><p class="studio-hint">Drag to rotate · scroll to zoom</p></section><aside class="lighting-panel"><header class="lighting-panel-title"><h1>Lighting studio</h1></header><div class="segmented tabs studio-tabs" role="tablist" aria-label="Studio panels">${tabs.map(([id, label]) => `<button role="tab" class="${lightingTab === id ? "active" : ""}" aria-selected="${lightingTab === id}" data-studio-tab="${id}">${label}</button>`).join("")}</div><div class="studio-pane" role="tabpanel" data-studio-pane="light"${lightingTab === "light" ? "" : " hidden"}>${light}</div><div class="studio-pane" role="tabpanel" data-studio-pane="cube"${lightingTab === "cube" ? "" : " hidden"}>${cube}</div></aside><div class="studio-confirm" role="dialog" aria-modal="true" aria-labelledby="studio-confirm-title" hidden><div><span class="studio-confirm-icon">${icon("settings")}</span><h3 id="studio-confirm-title">Hardcode this calibration?</h3><p>This writes the current light and material values into <strong>${CUBE_ENVIRONMENTS[environment].label}</strong> for <strong>${CUBE_MODELS[model].label}</strong>.</p><div class="dialog-actions"><button class="btn btn-quiet" data-action="studio-confirm-cancel">Cancel</button><button class="btn btn-dark" data-action="studio-confirm-save">Yes, hardcode values</button></div></div></div></div>`;
+    return `<div class="lighting-screen"><section class="lighting-canvas"><button class="studio-back" data-action="studio-exit" aria-label="Back to Cube">${icon("left")}Cube</button><div id="cube-lighting-studio" class="lighting-cube"></div><p class="studio-hint">Drag to rotate · scroll to zoom</p></section><aside class="lighting-panel"><header class="lighting-panel-title"><h1>Lighting studio</h1></header><div class="segmented tabs studio-tabs" role="tablist" aria-label="Studio panels">${tabs.map(([id, label]) => `<button role="tab" class="${lightingTab === id ? "active" : ""}" aria-selected="${lightingTab === id}" data-studio-tab="${id}">${label}</button>`).join("")}</div><div class="studio-pane" role="tabpanel" data-studio-pane="light"${lightingTab === "light" ? "" : " hidden"}>${light}</div><div class="studio-pane" role="tabpanel" data-studio-pane="cube"${lightingTab === "cube" ? "" : " hidden"}>${cube}</div></aside><div class="studio-confirm" role="dialog" aria-modal="true" aria-labelledby="studio-confirm-title" hidden><div><span class="studio-confirm-icon">${icon("settings")}</span><h3 id="studio-confirm-title">Hardcode this calibration?</h3><p>This writes the current light and material values into <strong>${CUBE_ENVIRONMENTS[environment].label}</strong> for <strong>${CUBE_MODELS[model].label}</strong>.</p><div class="dialog-actions"><button class="btn btn-quiet" data-action="studio-confirm-cancel">Cancel</button><button class="btn btn-dark" data-action="studio-confirm-save">Yes, hardcode values</button></div></div></div></div>`;
   }
   function exitLightingStudio() {
     const destination = ["overview", "timer", "solves", "insights"].includes(lightingReturnView) ? lightingReturnView : "timer";
@@ -5690,20 +5702,14 @@ ${rankCard(status, true)}
     Rank.mount($("#dialog"));
     $(".ranks-scroll .is-here")?.scrollIntoView({ block: "center" });
   }
+  function guide() {
+    const keys = [["Space", "Hold, release to start"], ["Any key", "Stop"], ["Enter", "Start at once"], ["Esc", "Cancel"], ["N", "Next scramble"], ["T", "Timer"], ["/", "Search the library"], ["?", "This guide"]],
+      tips = [["Cube", "Drag to turn it, click to unfold it."], ["Averages", "The fastest and slowest 5% are dropped. +2 counts, a DNF stays in."], ["Titles", "Your best 500 solves in a row set your rank. It rusts when you slow down and shines again when you are back."]];
+    return `<div class="help-keys">${keys.map(([key, what]) => `<div><kbd>${key}</kbd><span>${what}</span></div>`).join("")}</div><dl class="help-tips">${tips.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join("")}</dl><button class="btn btn-quiet" data-action="effects-demo">${icon("play")}Animation studio</button>`;
+  }
   function help() {
-    const keys = [["Space", "Hold, then release to start"], ["Any key", "Stop"], ["Enter", "Start at once"], ["Esc", "Cancel the attempt"], ["N", "Next scramble"], ["T", "Timer"], ["/", "Search the library"], ["?", "This guide"]],
-      tips = [
-        ["Inspection", "Turn it on in Settings. +2 at 15 seconds, DNF at 17."],
-        ["Cube", "Drag to turn it. Click it to unfold it into a flat net."],
-        ["Averages", "The fastest and slowest 5% are dropped. +2 counts; a DNF stays in."],
-        ["Titles", "Your best 500 solves in a row set your rank. It rusts when you slow down and shines again when you are back."],
-        ["Files", "Start CubeTracker.cmd saves every solve to a CSV by itself. Storage shows where."],
-      ];
-    showDialog(
-      "Guide & shortcuts",
-      `<div class="help-keys">${keys.map(([key, what]) => `<div><kbd>${key}</kbd><span>${what}</span></div>`).join("")}</div><dl class="help-tips">${tips.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join("")}</dl>${linkTile("effects-demo", "play", "Animation studio", "Try every reward, rank and inspection cue")}`,
-      "help-dialog",
-    );
+    settingsSection = "guide";
+    settings();
   }
   function loadDemo() {
     let seed = 714;
@@ -5823,7 +5829,6 @@ ${rankCard(status, true)}
     }
     if (b.dataset.view) {
       navigate(b.dataset.view);
-      closeSidebar();
       b.blur();
       return;
     }
@@ -5944,6 +5949,18 @@ ${rankCard(status, true)}
       $$('[data-studio-cross]').forEach(el => el.setAttribute("aria-pressed", String(el.dataset.studioCross === pref.cubeCross)));
       lightingScene?.animateCross(previousCross, lightingState.cubeCross);
       blindCtl?.appearanceChanged(previousCross !== pref.cubeCross);
+      return;
+    }
+    if (b.dataset.settingsSection) {
+      showSettingsSection(b.dataset.settingsSection);
+      return;
+    }
+    if (b.dataset.mean) {
+      pref.timerMeanRange = b.dataset.mean;
+      savePref();
+      keepPanel = true;
+      render();
+      openMean();
       return;
     }
     if (b.dataset.themeChoice) {

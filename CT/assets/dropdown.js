@@ -15,6 +15,9 @@
  */
 (() => {
   const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  // Options that are not like the others say so with data-look; data-note is the quiet figure at the end of a row.
+  const svg = (path) => `<svg class="dd-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
+  const LOOKS = { virtual: svg("m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"), new: svg("M12 5v14M5 12h14") };
   const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
   const coarse = matchMedia("(pointer: coarse)");
@@ -100,6 +103,8 @@
       const { select } = this;
       const current = select.options[select.selectedIndex];
       this.valueEl.textContent = current ? current.text : "";
+      this.root.dataset.look = current?.dataset.look || "";
+      if (LOOKS[current?.dataset.look]) this.valueEl.insertAdjacentHTML("afterbegin", LOOKS[current.dataset.look]);
       this.valueEl.classList.toggle("dd-placeholder", !current || current.value === "");
       this.trigger.disabled = select.disabled;
       if (this.isOpen) this.renderOptions();
@@ -116,8 +121,11 @@
           el.dataset.index = index;
           el.disabled = option.disabled;
           el.setAttribute("aria-selected", String(index === select.selectedIndex));
-          el.innerHTML = `<span></span>${CHECK}`;
-          el.firstElementChild.textContent = option.text;
+          const { look, note } = option.dataset;
+          if (look) el.classList.add(`dd-${look}`);
+          el.innerHTML = `${LOOKS[look] || ""}<span></span>${note ? "<small></small>" : ""}${CHECK.replace("<svg", '<svg class="dd-check"')}`;
+          el.querySelector("span").textContent = option.text;
+          if (note) el.querySelector("small").textContent = note;
           return el;
         }),
       );
@@ -161,14 +169,14 @@
       const rect = this.trigger.getBoundingClientRect();
       const gap = 6;
       const margin = 12;
-      const wanted = Math.min(this.menu.scrollHeight || 320, 320);
+      const wanted = Math.min(this.menu.scrollHeight || 440, 440);
       const below = innerHeight - rect.bottom - margin;
       const above = rect.top - margin;
       const down = below >= wanted || below >= above;
       const room = Math.max(120, down ? below : above) - gap;
       const style = this.menu.style;
       style.minWidth = `${rect.width}px`;
-      style.maxHeight = `${Math.min(320, room)}px`;
+      style.maxHeight = `${Math.min(440, room)}px`;
       style.left = `${Math.max(margin, Math.min(rect.left, innerWidth - margin - Math.max(rect.width, this.menu.offsetWidth)))}px`;
       this.menu.dataset.side = down ? "down" : "up";
       if (down) {

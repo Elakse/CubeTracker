@@ -92,6 +92,8 @@
   }
 
   /* ------------------------------------------------------------ the screens */
+  /* What is left under the figure for the main drawing: a screen never scrolls. */
+  const room = () => { const el = document.querySelector(".ins-screen"), top = el?.querySelector(".ins-top"); return el && top ? el.clientHeight - top.offsetHeight - parseFloat(getComputedStyle(el).rowGap || 0) : innerHeight - 440; };
   const SCREENS = [
     { id: "rank", name: "Rank", ranged: false,
       view({ f, ctx, fmt }) {
@@ -120,7 +122,7 @@
           node.classList.toggle("flip", k.capX(cap) > k.capW - 110);
           k.host.querySelectorAll(".cap .ins-bar").forEach((bar, i) => bar.classList.toggle("out", b.from + (i + .5) * b.step > cap));
         };
-        k.box(ref("cap"), () => (k.phone() ? 250 : Math.max(300, Math.min(470, innerHeight * .46))), (w, h, animate) => {
+        k.box(ref("cap"), () => (k.phone() ? 250 : Math.max(170, room() - 118)), (w, h, animate) => {
           const base = h - 28, d = bars(b, w, base, { top: 64, tone: () => "good", animate });
           k.capX = (t) => clamp(d.x(t), 0, w); k.capW = w;
           const every = Math.ceil(46 / d.bw);
@@ -155,7 +157,7 @@
       bind(k) {
         const { f, ctx, fmt, ref } = k;
         k.number("mean", f.mean, fmt);
-        k.box(ref("trend"), () => (k.phone() ? 230 : Math.max(280, Math.min(440, innerHeight * .44))), (w, h, animate) => {
+        k.box(ref("trend"), () => (k.phone() ? 230 : Math.max(200, room())), (w, h, animate) => {
           const c = course(f.trend, w, h - 26, 16, 26);
           if (!c) return { svg: k.svg(w, h, text(w / 2, h / 2, "A few more solves and a line starts here", "ins-hint"), "No trend yet") };
           const id = "ins-fall", base = h - 26, side = c.x(c.best) > w - 60 ? "end" : c.x(c.best) < 60 ? "start" : "middle";
@@ -176,7 +178,7 @@
             <div class="ins-dots" data-ref="dots" aria-hidden="true">${Array.from({ length: 100 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</div></div>`,
       bind(k) {
         const { f, ctx, fmt, ref } = k, wasBins = f.before && M.over(f.bins, f.before);
-        k.box(ref("spread"), () => (k.phone() ? 220 : Math.max(260, Math.min(420, innerHeight * .42))), (w, h, animate) => {
+        k.box(ref("spread"), () => (k.phone() ? 220 : Math.max(200, room())), (w, h, animate) => {
           const base = h - 26, b = f.bins, d = bars(b, w, base, { top: 26, animate, before: wasBins, tone: (v) => (v + b.step > f.low && v < f.high ? "best" : "dim") }), every = Math.ceil(46 / d.bw), digits = places(b.step);
           const el = k.svg(w, h, d.svg + b.counts.map((_, i) => (i % every ? "" : text(i * d.bw, h - 4, fmt(b.from + i * b.step, digits), "", i ? "middle" : "start"))).join("") + (wasBins ? text(w, 14, `the ${count(f.before.length)} before`, "ins-was-name", "end") : ""), "How your times are spread");
           const total = b.counts.reduce((x, y) => x + y, 0) || 1;
@@ -202,14 +204,14 @@
         const g = f.form, last = f.sessions.filter((s) => s.to - s.from >= 10).slice(-8).reverse();
         const all = last.map((s) => { const v = f.values.slice(s.from, s.to); return { s, n: v.length, low: M.quantile(v, .1), high: M.quantile(v, .9), mean: M.mean(v) }; }).filter((r) => r.mean != null);
         const lo = Math.min(...all.map((r) => r.low)), hi = Math.max(...all.map((r) => r.high)), at = (v) => (v - lo) / (hi - lo || 1);
-        const top = g.best < 0 ? `<b class="ins-figure long">Not yet</b><p class="ins-say">It takes a few sessions of 30 solves or more</p>` : `<b class="ins-figure">${span(g)}</b><p class="ins-say">${g.stretches[g.best] < 0 ? `your best stretch, ${Math.abs(g.stretches[g.best]).toFixed(1)}% faster` : "your best stretch"}</p>`;
+        const top = g.best < 0 ? `<b class="ins-figure long">Not yet</b><p class="ins-say">It takes a few sessions of 30 solves or more</p>` : `<b class="ins-figure long">${g.best * g.size + 1}<i>–</i>${(g.best + 1) * g.size}</b><p class="ins-say">${g.stretches[g.best] < 0 ? `your best stretch, ${Math.abs(g.stretches[g.best]).toFixed(1)}% faster` : "your best stretch"}</p>`;
         return `<div class="ins-top">${top}</div>${g.best < 0 ? "" : '<div class="ins-plot" data-ref="form"></div>'}
           <div class="ins-sessions">${all.map((r, i) => `<div style="--i:${i}"><span>${ctx.esc(ctx.dayLabel(f.data[r.s.from]))}</span><i class="ins-range"><i style="--a:${at(r.low)};--b:${at(r.high)}"></i><i class="dot" style="--a:${at(r.mean)}"></i></i><small>${count(r.n)}</small><b>${fmt(r.mean)}</b></div>`).join("")}</div>`;
       },
       bind(k) {
         const { f, fmt, ref } = k, g = f.form;
         if (g.best < 0) return;
-        k.box(ref("form"), () => (k.phone() ? 210 : Math.max(240, Math.min(360, innerHeight * .36))), (w, h, animate) => {
+        k.box(ref("form"), () => (k.phone() ? 210 : Math.max(200, room())), (w, h, animate) => {
           const base = h - 26, bw = w / g.stretches.length, most = Math.max(...g.stretches.map((v) => Math.abs(v ?? 0)));
           const el = k.svg(w, h, stretches(g, w, base, animate) + g.stretches.map((_, i) => text((i + .5) * bw, h - 4, i * g.size + 1, i === g.best ? "ins-strong" : "")).join(""), `Pace along a session, best at solves ${span(g)}`);
           return { svg: el, count: g.stretches.length, nearest: (t) => clamp(Math.floor(t * g.stretches.length), 0, g.stretches.length - 1), at: (i) => { const v = g.stretches[i]; return v == null ? null : { x: (i + .5) * bw, y: base / 2 - Math.max(0, -v) / most * (base / 2), html: `<b>${Math.abs(v).toFixed(1)}% ${v < 0 ? "faster" : "slower"}</b><span>solves ${i * g.size + 1}–${(i + 1) * g.size}</span>` }; } };
@@ -259,7 +261,7 @@
     const fresh = () => { f = figures(ctx); f.replay = ctx.replay; };
     const kit = {
       host, ctx, fmt, ref, phone, get f() { return f; },
-      months: () => { const w = host.clientWidth; return w < 640 ? 4 : clamp(Math.floor(w / 215), 3, 12); },
+      months: () => { const w = host.clientWidth; return w < 640 ? 4 : clamp(Math.floor(w / (Math.min(215, innerHeight * .2 + 34))), 3, 12); },
       act(name, run) { host.querySelector(`[data-act="${name}"]`)?.addEventListener("click", run); },
       /* A figure that runs to its value, from where it was. */
       number(name, to, write) {
@@ -307,8 +309,8 @@
       });
       el.addEventListener("blur", hide);
       paint(true); if (spec?.at) el.tabIndex = 0;
-      let raf = 0; const watch = new ResizeObserver(() => { if (Math.floor(el.clientWidth) === width) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint(false)); });
-      watch.observe(el); later(() => { watch.disconnect(); cancelAnimationFrame(raf); });
+      let raf = 0; const watch = new ResizeObserver(() => { if (Math.floor(el.clientWidth) === width && Math.round(height()) === parseInt(el.style.height)) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint(false)); });
+      watch.observe(el); const screen = el.closest(".ins-screen"); if (screen) watch.observe(screen); later(() => { watch.disconnect(); cancelAnimationFrame(raf); });
     }
 
     const clear = () => { ctx.unmountRank(host); cleanups.forEach((undo) => undo()); cleanups = []; };
