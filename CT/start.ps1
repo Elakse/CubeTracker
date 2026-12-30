@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $cubeRoot = $PSScriptRoot
 $cubeUrl = 'http://127.0.0.1:4173'
 # What the page needs from the server. A process that lacks one of these is an old version still in memory.
-$cubeNeeds = @{ video = 1; environments = 14; surfaces = 2; environmentTuning = 2; patch = 1; database = 1; backup = 1 }
+$cubeNeeds = @{ video = 1; environments = 15; surfaces = 2; environmentTuning = 2; patch = 1; database = 1; backup = 1 }
 function Test-CubeServer {
     # /api/status is a few bytes; the library itself is many megabytes, too slow to parse here.
     try { $cubeStatus = Invoke-RestMethod -Uri "$cubeUrl/api/status" -TimeoutSec 2 } catch { return $false }

@@ -46,8 +46,13 @@
       });
   }
   /* The kinds of cube a category can be. A piece's coordinates are centred on the cube, so its outer layer is at
-     (size - 1) / 2: whole numbers on a 3x3, halves on the even ones. Under `fastest` seconds a solve is taken for a slip. */
-  const PUZZLES = { "2x2": { size: 2, fastest: .4 }, "3x3": { size: 3, fastest: 2.5 }, "4x4": { size: 4, fastest: 10 } };
+     (size - 1) / 2: whole numbers on a 3x3, halves on the even ones. Under `fastest` seconds a solve is taken for a slip.
+     `ladder` is the time of each of the twelve ranks: the same rank is about as hard on every cube (docs/puzzles.md). */
+  const PUZZLES = {
+    "2x2": { size: 2, fastest: .4, ladder: [15, 12, 8, 7, 6, 5, 4, 3, 2.5, 2, 1.75, 1.5] },
+    "3x3": { size: 3, fastest: 2.5, ladder: [60, 45, 30, 25, 20, 15, 12, 10, 8, 7, 6, 5] },
+    "4x4": { size: 4, fastest: 10, ladder: [120, 90, 70, 60, 50, 45, 40, 35, 30, 27, 25, 22] },
+  };
   const sizeOf = (puzzle) => PUZZLES[puzzle]?.size ?? 3;
   /* The cube a name speaks of: "4x4 slow", "2×2"; a 3x3 when it says nothing. */
   const puzzleNamed = (name) => Object.keys(PUZZLES).find((id) => new RegExp(`(^|\\D)${id[0]}\\s*[x×]\\s*${id[0]}(\\D|$)`, "i").test(name || "")) ?? "3x3";

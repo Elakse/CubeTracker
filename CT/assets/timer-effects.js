@@ -15,7 +15,8 @@
     return { index, path: paths[index] };
   }
   // Twelve titles. The index + 1 is the "tier" used by rank-cards.css (tier 0 = not ranked yet).
-  const SPECIAL = [60, 45, 30, 25, 20, 15, 12, 10, 8, 7, 6, 5];
+  // The 3x3's times; each kind of cube has its own in C.PUZZLES.
+  const SPECIAL = C.PUZZLES["3x3"].ladder;
   // Solves faster than this are almost certainly an accidental press: no reward, just a joke.
   const MIN_REWARD_SOLVE = 2.5;
   const TITLES = ["First horizon", "Finding your flow", "Half a minute. Whole new level.", "Speed takes shape", "The twenty barrier falls", "Serious speed", "New speed class", "Single-digit territory", "Beyond fast", "Rare air", "Human highlight reel", "Five seconds. No ceiling."];
@@ -29,7 +30,8 @@
     accident: ["You can't do it that fast.", "You're not that good.", "Come on, man...", "This is ridiculous. Just delete it.", "Yiheng, is it you?", "Accident, or a 9-year-old Chinese kid?", "Even Xuanyi can't do this...", "LMAO sure.", "Scramble again...", "Who are you trying to fool?", "Delete this time unless your name is Xuanyi.", "Sucks when this happens.", "The timer started before the cube did.", "That's not a solve, that's a sneeze.", "Did the cat walk on the spacebar?", "The cube was never even scrambled, was it?", "Nice try. The cube saw nothing.", "Sub-2.5 on a 3x3? In this economy?", "Your finger slipped. Your ego didn't.", "Even the timer is embarrassed for you.", "Reality called. It wants its physics back.", "A solve? In that time? Come on.", "Oh, so now you're the world record?", "Bro pressed the spacebar twice.", "Pretty sure the cube is still scrambled.", "Mirror scramble? No? Then no.", "That's called a misclick, champ.", "Feliks would like a word.", "You blinked and it started. Classic.", "Not even a robot does that. And you're not a robot. Right?", "The solve is lying. The timer knows.", "Delete it before anyone sees.", "Great pop. Terrible solve.", "Fastest solve in history, according to nobody.", "This one counts as a warm-up. For your thumb.", "Speedcubing is hard. Cheating is harder.", "Nice stackmat. Shame about the hands.", "That time wasn't earned. It was dropped.", "The spacebar is not a personality.", "Sure, and I'm the Pope.", "Look, the cube didn't do anything wrong here.", "This is not the way. Delete.", "Your fingers moved faster than your brain. Obviously.", "Easy there, Max Park.", "If this were real, you'd be on the news.", "Next time, try using the cube.", "Hands off the keyboard, genius.", "Tell me you misclicked without telling me you misclicked.", "This time was brought to you by a shaky thumb.", "We'll pretend we didn't see that.", "Zero reward for zero effort.", "Did you even touch the cube?", "That's a no from me, chief.", "Are you sure your cube isn't a pocket calculator?", "No trophy for physics violations.", "Hard pass.", "Okay, but now do it for real.", "You found the fastest way to waste a solve.", "Accident? Accident. Obviously accident."],
   };
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-  function interval(mean) {
+  function interval(mean, ladder = SPECIAL) {
+    if (ladder.at(-1) < 3 && mean < 10) return .25;   // on a 2x2 half a second is a whole rank
     if (mean < 20) return .5;
     if (mean < 30) return 1;
     if (mean < 120) return 5;
@@ -42,9 +44,9 @@
   function tier(threshold) { return threshold == null ? 0 : SPECIAL.indexOf(threshold) + 1; }
   function timeLabel(seconds) {
     if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60} min`;
-    return `${Number(seconds.toFixed(1))}s`;
+    return seconds > 60 ? C.format(seconds, 0) : `${Number(seconds.toFixed(2))}s`;
   }
-  function subStatus(solves) {
+  function subStatus(solves, ladder = SPECIAL) {
     let sum = 0, dnfs = 0, best = Infinity, current = Infinity;
     for (let i = 0; i < solves.length; i++) {
       const v = C.value(solves[i]);
@@ -57,13 +59,13 @@
     }
     // `threshold` is the earned title anchor. Rust is measured from this
     // title's own time, never from the best 500 that happened to earn it.
-    const threshold = SPECIAL.findLast(n => best < n - 1e-9) ?? null;
-    const step = threshold == null ? null : interval(threshold);
-    return { count: solves.length, ready: solves.length >= 500, current, best, threshold, step,
-      tier: threshold == null ? 0 : SPECIAL.indexOf(threshold) + 1,
+    const threshold = ladder.findLast(n => best < n - 1e-9) ?? null;
+    const step = threshold == null ? null : interval(threshold, ladder);
+    return { count: solves.length, ready: solves.length >= 500, current, best, threshold, step, ladder,
+      tier: threshold == null ? 0 : ladder.indexOf(threshold) + 1,
       rusty: threshold != null && Number.isFinite(current) && current > threshold && current > threshold + step + 1e-9 };
   }
-  function profile(solves) {
+  function profile(solves, ladder = SPECIAL) {
     const result = { best: Infinity, worst: -Infinity, sum: 0, valid: 0, averages: {} };
     for (const s of solves) {
       const v = C.value(s);
@@ -90,7 +92,7 @@
       }
       result.averages[n] = best;
     }
-    result.sub = subStatus(solves);
+    result.sub = subStatus(solves, ladder);
     return result;
   }
   function appendProfile(previous, solves, solve) {
@@ -121,16 +123,18 @@
     }
     const current = window.length < 500 || dnfs ? Infinity : sum / 500,
       best = Math.min(previous.sub.best, current),
-      threshold = SPECIAL.findLast(n => best < n - 1e-9) ?? null,
-      step = threshold == null ? null : interval(threshold);
+      { ladder } = previous.sub,
+      threshold = ladder.findLast(n => best < n - 1e-9) ?? null,
+      step = threshold == null ? null : interval(threshold, ladder);
     result.sub = {
+      ladder,
       count: solves.length,
       ready: solves.length >= 500,
       current,
       best,
       threshold,
       step,
-      tier: threshold == null ? 0 : SPECIAL.indexOf(threshold) + 1,
+      tier: threshold == null ? 0 : ladder.indexOf(threshold) + 1,
       rusty: threshold != null && Number.isFinite(current) && current > threshold && current > threshold + step + 1e-9,
     };
     return result;
@@ -144,9 +148,9 @@
       if (Number.isFinite(avg) && Number.isFinite(best) && avg < best - 1e-9)
         records.push({ label: `ao${n} PB`, value: avg, improvement: best - avg, window: solves.slice(-Math.min(n, 12)).map(C.value) });
     }
-    const status = after?.sub || subStatus(solves), previous = before.sub;
+    const status = after?.sub || subStatus(solves, before.sub.ladder), previous = before.sub;
     const globalMean = (before.sum + (Number.isFinite(v) ? v : 0)) / (before.valid + (Number.isFinite(v) ? 1 : 0));
-    const step = interval(globalMean);
+    const step = interval(globalMean, before.sub.ladder);
     let barrier = null, direction = "down";
     if (status.ready && previous?.ready && Number.isFinite(status.current) && Number.isFinite(previous.current)) {
       if (status.current < previous.current) {
@@ -166,7 +170,7 @@
 
   /* the material of a tier: rank-cards.js owns the list */
   const rankId = t => (root.CTRank || {}).RANKS?.[t] ?? null;
-  const heroLabel = n => String(Number(n.toFixed(2)));
+  const heroLabel = n => (n > 60 ? C.format(n, 0) : String(Number(n.toFixed(2))));
   /* Turns an achievements() result into what the player should see: which effect, the data it needs, and the label.
      Pure and deterministic given rng, so it is tested without a browser. Priority: accident > title > record >
      rust > recovery > barrier > slowest > ordinary. */
@@ -181,8 +185,8 @@
     if (Number.isFinite(time) && time < fastest)
       return out("slip", { skin: "muted", eyebrow: `Under ${fastest} s · no reward`, title: pick(COPY.accident), lines: ["Probably an accidental press."], modal: false });
     if (special) {
-      const t = tier(special);
-      return out("unlock", { tier: t, eyebrow: TITLES[t - 1], hero: `SUB ${heroLabel(special)}`, title: `You're now sub ${timeLabel(special)}`, lines: [`${last500} · Title earned`, ...recordLines], modal: true, big: true }, { rank: rankId(t) });
+      const t = status.tier;   // the lines speak of the 3x3's times
+      return out("unlock", { tier: t, eyebrow: (status.ladder ?? SPECIAL) === SPECIAL ? TITLES[t - 1] : `Rank ${t} of ${status.ladder.length}`, hero: `SUB ${heroLabel(special)}`, title: `You're now sub ${timeLabel(special)}`, lines: [`${last500} · Title earned`, ...recordLines], modal: true, big: true }, { rank: rankId(t) });
     }
     if (records.length > 1) {
       const words = ["", "", "Two", "Three", "Four"], n = records.length;
@@ -198,11 +202,11 @@
         { label: name, avg: r.value, old, avgText: C.format(r.value), oldText: C.format(old), bars: r.window, window: Number(/\d+/.exec(name)?.[0]) || r.window.length });
     }
     if (rusty) {
-      const t = tier(status.threshold);
+      const t = status.tier;
       return out("weather", { tier: t, rusty: true, eyebrow: "A little oxidation", hero: `SUB ${heroLabel(status.threshold)}`, title: `You're now a Rusty sub ${timeLabel(status.threshold)}`, lines: [pick(RUST), `${last500} · Your title stays yours`], modal: false }, { rank: rankId(t) });
     }
     if (recovered) {
-      const t = tier(status.threshold);
+      const t = status.tier;
       return out("restore", { tier: t, eyebrow: "Back in form", hero: `SUB ${heroLabel(status.threshold)}`, title: "Rust off. Hands back.", lines: [last500, "Shiny again."], modal: false }, { rank: rankId(t) });
     }
     if (barrier) {

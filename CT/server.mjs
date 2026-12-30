@@ -38,7 +38,7 @@ const root = path.dirname(fileURLToPath(import.meta.url)),
   // 11 adds the rank pictures in /assets/ranks and the GPU stage of the rewards;
   // 12 splits the maths of Insights into its own file).
   // `patch` is PATCH /api/library, which saves a change without the whole library.
-  capabilities = { video: 1, environments: 14, surfaces: 2, environmentTuning: 2, patch: 1, database: 1, backup: 1 },
+  capabilities = { video: 1, environments: 15, surfaces: 2, environmentTuning: 2, patch: 1, database: 1, backup: 1 },
   // `database` is where the solves are; CSVs, backups and videos stay in `path`.
   location = { path: data, database: place.database },
   store = createStore(place, { exportCSV: CT.exportCSV });
@@ -625,6 +625,7 @@ const server = http.createServer(async (req, res) => {
         "/assets/scramble-worker.js",
         "/assets/scramble-2x2.js",
         "/assets/vendor/cube.js",
+        "/assets/vendor/threephase.js",
         "/assets/vendor/solve.js",
          "/assets/vendor/three.module.js",
          "/assets/vendor/RoundedBoxGeometry.js",

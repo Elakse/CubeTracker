@@ -5,7 +5,7 @@
        page(), setPage(id)        the open screen ("" is the front), and saying which one it is now
        title(name, back)          names the page; back is what its title does, or null on the front
        all(), data()              every solve of the category, and those of the chosen range, oldest first
-       status(), ladder, interval(mean)     the rank, every rank's time, and the slack before one rusts
+       status(), ladder(), interval(mean)     the rank, every rank's time, and the slack before one rusts
        target(), setTarget(v)     the goal in seconds
        value(s), format(v, digits), average(list, n), rolling(list, n)
        dateOf(s), dayLabel(s)     Date or null, and a short label such as "Jul 3"
@@ -19,6 +19,7 @@
    and `bind` puts the charts in. The maths belongs in insights-model.js. */
 (function (root) {
   "use strict";
+  const decimals = (t) => (t % 1 === 0 ? 0 : t * 10 % 1 === 0 ? 1 : 2);
   const M = root.CTInsightsModel || require("./insights-model.js");
   /* As many decimals as the edges of the bars need. */
   const places = (step) => (step % 1 ? (Math.round(step * 100) % 10 ? 2 : 1) : 0);
@@ -65,9 +66,9 @@
     own("turning", () => M.turning(lazy.data.map(ctx.replay).filter(Boolean)));
     /* What the rank asks for next: the way back when it rusted, otherwise the next one. */
     own("goal", () => {
-      const s = ctx.status(), next = ctx.ladder[s.tier] ?? null;
+      const s = ctx.status(), next = ctx.ladder()[s.tier] ?? null;
       if (s.rusty) return { at: s.threshold + ctx.interval(s.threshold), words: "to shine again", done: "It shines again" };
-      return next == null ? null : { at: next, words: `to sub ${ctx.format(next, next % 1 ? 1 : 0)}`, done: `Sub ${ctx.format(next, next % 1 ? 1 : 0)}` };
+      return next == null ? null : { at: next, words: `to sub ${ctx.format(next, decimals(next))}`, done: `Sub ${ctx.format(next, decimals(next))}` };
     });
     return lazy;
   }
@@ -100,13 +101,13 @@
         const s = ctx.status();
         return `<div class="ins-top"><b class="ins-figure" data-ref="mean"></b><p class="ins-say" data-ref="say"></p></div>
           <div class="ins-plot cap" data-ref="cap"></div>
-          <button class="ins-ladder" data-act="ranks" aria-label="All ranks"><i class="ins-rail"><i data-ref="rail"></i></i>${ctx.ladder.map((t, i) => `<span class="${i < s.tier ? "won" : ""}${i === s.tier - 1 ? " mine" : ""}" style="--at:${(i + .5) / ctx.ladder.length}"><i></i><b>${fmt(t, t % 1 ? 1 : 0)}</b></span>`).join("")}</button>`;
+          <button class="ins-ladder" data-act="ranks" aria-label="All ranks"><i class="ins-rail"><i data-ref="rail"></i></i>${ctx.ladder().map((t, i) => `<span class="${i < s.tier ? "won" : ""}${i === s.tier - 1 ? " mine" : ""}" style="--at:${(i + .5) / ctx.ladder().length}"><i></i><b>${fmt(t, decimals(t))}</b></span>`).join("")}</button>`;
       },
       bind(k) {
         const { f, ctx, fmt, ref } = k, v = f.latest, b = M.bins(v, 28), end = b.from + b.step * b.counts.length;
         if (!v.length) return;
         let cap = Math.min(end, Math.ceil((M.quantile(v, .9) ?? end) * 10) / 10);
-        const s = ctx.status(), L = ctx.ladder, place = (m) => { let i = L.findIndex((t) => m >= t); if (i < 0) return 1; const over = i ? L[i - 1] : L[0] * 1.5; return (i + .5 - clamp((m - L[i]) / (over - L[i]), 0, 1)) / L.length; };
+        const s = ctx.status(), L = ctx.ladder(), place = (m) => { let i = L.findIndex((t) => m >= t); if (i < 0) return 1; const over = i ? L[i - 1] : L[0] * 1.5; return (i + .5 - clamp((m - L[i]) / (over - L[i]), 0, 1)) / L.length; };
         let node = null;
         const say = () => {
           const m = M.capped(v, cap), over = v.filter((t) => t > cap).length, g = f.goal;
@@ -119,7 +120,7 @@
           node.style.setProperty("--x", `${k.capX(cap)}px`);
           node.querySelector("b").textContent = fmt(cap, 1); node.querySelector("small").textContent = over ? `${count(over)} over` : "none over";
           node.setAttribute("aria-valuenow", cap); node.setAttribute("aria-valuetext", `No solve over ${fmt(cap, 1)}: mean ${fmt(m)}`);
-          node.classList.toggle("flip", k.capX(cap) > k.capW - 110);
+          node.classList.toggle("flip", k.capX(cap) > k.capW - 170);
           k.host.querySelectorAll(".cap .ins-bar").forEach((bar, i) => bar.classList.toggle("out", b.from + (i + .5) * b.step > cap));
         };
         k.box(ref("cap"), () => (k.phone() ? 250 : Math.max(170, room() - 118)), (w, h, animate) => {
@@ -188,7 +189,7 @@
         const show = () => {
           const t = ctx.target(), now = under(f.values, t), was = f.before && under(f.before, t), points = was == null ? 0 : Math.round(now * 100) - Math.round(was * 100);
           k.number("share", now * 100, (v) => `${Math.round(v)}%`);
-          ref("goal").textContent = `< ${fmt(t, t % 1 ? 1 : 0)}`;
+          ref("goal").textContent = `< ${fmt(t, decimals(t))}`;
           ref("moved").textContent = was == null ? "under your goal" : points ? `${Math.abs(points)} points ${points > 0 ? "more" : "less"} than before` : "the same as before";
           ref("moved").classList.toggle("won", points > 0);
           [...ref("dots").children].forEach((dot, i) => dot.classList.toggle("on", i < Math.round(now * 100)));
@@ -320,7 +321,7 @@
       const s = ctx.status(), g = f.goal, building = !s.ready, spoilt = f.latest.filter((v) => !Number.isFinite(v)).length;
       const value = Number.isFinite(s.current) ? s.current : M.mean(f.latest);   // a DNF leaves the 500 without a mean: the rank waits until it is out
       const foot = building ? `${count(500 - s.count)} solves to your first rank` : spoilt ? `${plural(spoilt, "DNF")} in your last 500` : g ? `${fmt(Math.max(.01, s.current - g.at))} ${g.words}` : "The last rank there is";
-      host.innerHTML = `<div class="ins-front${animate ? " enter" : ""}"><button class="ins-banner rank-card${s.rusty ? " is-rusty" : ""}" data-go="rank" data-tier="${s.tier}" style="--p:${building ? Math.min(s.count, 500) / 500 : 1}" aria-label="Rank">${ctx.rankLayers()}<span class="rank-title">${s.threshold ? `Sub ${fmt(s.threshold, s.threshold % 1 ? 1 : 0)}` : "Your first rank"}</span><b class="metric-value">${building ? `${count(s.count)}<small>/ 500</small>` : fmt(value)}</b><span class="metric-foot">${foot}</span></button>
+      host.innerHTML = `<div class="ins-front${animate ? " enter" : ""}"><button class="ins-banner rank-card${s.rusty ? " is-rusty" : ""}" data-go="rank" data-tier="${s.tier}" style="--p:${building ? Math.min(s.count, 500) / 500 : 1}" aria-label="Rank">${ctx.rankLayers()}<span class="rank-title">${s.threshold ? `Sub ${fmt(s.threshold, decimals(s.threshold))}` : "Your first rank"}</span><b class="metric-value">${building ? `${count(s.count)}<small>/ 500</small>` : fmt(value)}</b><span class="metric-foot">${foot}</span></button>
         <div class="ins-doors">${visible().map((d, i) => `<button data-go="${d.id}" style="--i:${i}"><span><b>${d.name}</b><small>${ctx.esc(d.tile(kit).value)}</small></span><i class="ins-mini" data-mini="${d.id}"></i></button>`).join("")}</div></div>`;
       ctx.mountRank(host);
       const mini = () => host.querySelectorAll("[data-mini]").forEach((el) => { const w = el.clientWidth, h = el.clientHeight; if (w > 20 && h > 10) el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${SCREENS.find((d) => d.id === el.dataset.mini).tile(kit).draw(w, h)}</svg>`; });

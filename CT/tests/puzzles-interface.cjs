@@ -20,7 +20,7 @@ const C = require('../assets/core.js');
       await page.locator('#category-form button[type="submit"]').click();
       await page.waitForTimeout(700); await ready();
       assert.equal(await stickers(), 6 * size * size, `${name}: the timer's cube`);
-      const moves = await scramble(); assert.equal(moves.split(/\s+/).length, size === 2 ? 11 : 40, moves);
+      const moves = await scramble(); const count = moves.split(/\s+/).length; assert.ok(size === 2 ? count === 11 : count >= 38 && count <= 52, moves);
       assert.equal(await page.locator('.scramble-warning').count(), 0, 'its own scramble is not flagged');
       await page.waitForTimeout(700); await snap(`timer-${name}`);
       const painted = await net(), want = new C.Cube(size).apply(moves).facelets(), order = ['U', 'L', 'F', 'R', 'B', 'D'];

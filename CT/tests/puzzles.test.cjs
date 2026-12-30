@@ -1,5 +1,6 @@
 /* The 2x2 and the 4x4: the engine at every size, and their scrambles. */
 const { test } = require("node:test"), assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
 const C = require("../assets/core.js"), T = require("../assets/scramble-2x2.js");
 const cube = (size, moves = "") => new C.Cube(size).apply(moves);
 
@@ -59,6 +60,19 @@ test("the solver and the engine agree on how far a state is", () => {
   }
   assert.equal(found.size, 1 + 9 + 54 + 321 + 1847);
   for (let i = 0; i < 200; i++) assert.ok(!(found.get(cube(2, T.scramble(C.secureRandom)).signature()) < 4));
+});
+test("4x4 scrambles reach the random state they stand for, in turns a hand can follow", () => {
+  const S = require("../assets/vendor/threephase.js"), box = { console }; box.globalThis = box; vm.createContext(box);
+  for (const file of ["cube.js", "solve.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../assets/vendor", file), "utf8"), box);
+  vm.runInContext("Cube.initSolver()", box);
+  // The solver reads and writes the engine's stickers.
+  for (let i = 0; i < 20; i++) { const s = cube(4, C.randomTurns(4)).signature(); assert.equal(S.facelets(S.read(s)), s); }
+  const holds = ["", "y", "y2", "y'"].flatMap((b) => ["", "x", "x2", "x'", "z", "z'"].map((a) => `${a} ${b}`));
+  for (let i = 0; i < 6; i++) {
+    const state = S.randomCube(C.secureRandom), scramble = C.collapse(S.scrambleFor(state, (f) => box.Cube.fromString(f).solve()));
+    assert.ok(holds.some((h) => cube(4, `${scramble} ${h}`).signature() === S.facelets(state)), scramble);
+    assert.match(scramble, /^(([UDRLFB]|[URF]w)[2']? ?)+$/); assert.ok(scramble.split(" ").length <= 52, scramble);
+  }
 });
 test("random turns never touch the same layer twice along one axis", () => {
   for (const size of [2, 4]) for (let i = 0; i < 200; i++) {

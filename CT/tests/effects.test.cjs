@@ -181,3 +181,16 @@ test('every level has its own material, its colours and its pictures', () => {
     for (const kind of ['', '-rusty', '-banner', '-banner-rusty', '-sway', '-turn', '-rusty-sway', '-empty']) assert.ok(fs.existsSync(path.join(assets, 'ranks', `${id}${kind}.webp`)), `${id}${kind}.webp exists`);
   }
 });
+test('each cube has its own twelve ranks, about as hard as the 3x3 ones', () => {
+  const { PUZZLES } = require('../assets/core.js');
+  const five = PUZZLES['2x2'].ladder, big = PUZZLES['4x4'].ladder;
+  for (const { ladder } of Object.values(PUZZLES)) { assert.equal(ladder.length, 12); assert.deepEqual([...ladder].sort((a, b) => b - a), ladder); }
+  const many = (time) => Array.from({ length: 500 }, () => solve(time));
+  assert.equal(subStatus(many(4.9), five).tier, 6); assert.equal(subStatus(many(14.9)).tier, 6); assert.equal(subStatus(many(44), big).tier, 6);
+  const before = profile(many(4.9).slice(1), five), all = many(4.9), after = appendProfile(before, all, all.at(-1));
+  assert.deepEqual([after.sub.tier, after.sub.threshold], [6, 5]);
+  const event = achievements(before, all, after), card = plan(event, () => 0).card;
+  assert.equal(event.special, 5); assert.deepEqual([card.tier, card.hero, card.eyebrow], [6, 'SUB 5', 'Rank 6 of 12']);
+  assert.equal(plan(achievements(profile(many(89).slice(1), big), many(89)), () => 0).card.hero, 'SUB 1:30');
+  assert.equal(interval(1.75, five), .25); assert.equal(interval(3), .5);
+});

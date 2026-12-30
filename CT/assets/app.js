@@ -361,8 +361,9 @@
   }
   function recordProfile() {
     const data = solves();
-    if (!recordCache || recordCache.data !== data || recordCache.length !== data.length)
-      recordCache = { data, length: data.length, value: typeof CTEffects !== "undefined" ? CTEffects.profile(data) : null };
+    const { ladder } = C.PUZZLES[activePuzzle()];
+    if (!recordCache || recordCache.data !== data || recordCache.length !== data.length || recordCache.value?.sub.ladder !== ladder)
+      recordCache = { data, length: data.length, value: typeof CTEffects !== "undefined" ? CTEffects.profile(data, ladder) : null };
     return recordCache.value;
   }
   let storedPref = {};
@@ -1280,7 +1281,7 @@ ${rankCard(status, true)}
   }
   // The scramble runs along the top in one line; the cube and the time share the row under it.
   function scrambleLine(refresh = true) {
-    return `<div class="focus-top">${refresh ? scrambleWarning() : ""}<div class="focus-scramble-wrap"><p class="focus-scramble" data-copyable>${esc(scramblePending ? "Preparing scramble…" : currentScramble)}</p>${refresh ? `<button class="icon-btn focus-scramble-refresh" data-action="new-scramble" title="New scramble" aria-label="New scramble">${icon("reset")}</button>` : ""}</div></div>`;
+    return `<div class="focus-top">${refresh ? scrambleWarning() : ""}<div class="focus-scramble-wrap" data-puzzle="${currentPuzzle}"><p class="focus-scramble" data-copyable>${esc(scramblePending ? "Preparing scramble…" : currentScramble)}</p>${refresh ? `<button class="icon-btn focus-scramble-refresh" data-action="new-scramble" title="New scramble" aria-label="New scramble">${icon("reset")}</button>` : ""}</div></div>`;
   }
   function focusPage() {
     const last = solves().find((x) => x.id === latestId),
@@ -1541,8 +1542,8 @@ ${rankCard(status, true)}
       all: solves,
       data: rangeSolves,
       status: () => recordProfile()?.sub || { count: solves().length, ready: false, best: Infinity, current: Infinity, threshold: null, tier: 0, rusty: false },
-      ladder: CTEffects.SPECIAL,
-      interval: CTEffects.interval,
+      ladder: () => C.PUZZLES[activePuzzle()].ladder,
+      interval: (mean) => CTEffects.interval(mean, C.PUZZLES[activePuzzle()].ladder),
       target: targetTime,
       setTarget: (v) => { pref.targets[active().id] = v; savePref(); },
       value: C.value,
@@ -4637,22 +4638,26 @@ ${rankCard(status, true)}
   }
   // Scrambles ready to use, and how many are being made, for each kind of cube.
   const scrambleQueues = {}, scramblesAsked = {}, queueOf = (puzzle) => (scrambleQueues[puzzle] ||= []);
-  const RESERVE = "cubetracker.scrambles.v1", RESERVE_SIZE = 3, QUEUE_SIZE = 2;
+  // The kinds slow to start leave some for the next session, each under its own key.
+  const RESERVES = { "3x3": "cubetracker.scrambles.v1", "4x4": "cubetracker.scrambles.4x4" }, RESERVE_SIZE = 3, QUEUE_SIZE = 2;
+  // The 4x4 takes about a second each: it works apart, so nothing else waits for it.
+  let bigWorker = null, listenTo = null;
+  function workerFor(puzzle) {
+    if (puzzle !== "4x4") return scrambleWorker;
+    if (!bigWorker) listenTo(bigWorker = new Worker("assets/scramble-worker.js"));
+    return bigWorker;
+  }
   function askScrambles(puzzle, wanted) {
     for (let have = queueOf(puzzle).length + (scramblesAsked[puzzle] || 0); have < wanted; have++) {
       scramblesAsked[puzzle] = (scramblesAsked[puzzle] || 0) + 1;
-      scrambleWorker.postMessage({ puzzle });
+      workerFor(puzzle).postMessage({ puzzle });
     }
   }
   const randomTurnScramble = () => (currentPuzzle === "3x3" ? C.scramble() : C.randomTurns(C.sizeOf(currentPuzzle)));
   function takeScramble() {
     currentPuzzle = activePuzzle();
     scramblePending = false;
-    if (currentPuzzle === "4x4") {
-      // No random-state generator for this one: forty random turns are its normal scramble, not a fallback.
-      currentScramble = randomTurnScramble();
-      scrambleSource = "random-turns";
-    } else if (scrambleWorker) {
+    if (scrambleWorker) {
       currentScramble = queueOf(currentPuzzle).shift() || "";
       scramblePending = !currentScramble;
       if (currentScramble) scrambleSource = "random-state";
@@ -4665,17 +4670,17 @@ ${rankCard(status, true)}
   }
   // The random-state generator needs a couple of seconds to start. Each session leaves a few
   // verified scrambles behind for the next one, which takes them all, so none is used twice.
-  let scrambleReserve = [];
-  function keepReserve(unused = []) {
-    const left = [...scrambleReserve, ...unused].slice(0, RESERVE_SIZE);
-    if (left.length) try { localStorage.setItem(RESERVE, JSON.stringify(left)); } catch {}
+  let scrambleReserves = {};
+  function keepReserve(puzzle, unused = []) {
+    const left = [...(scrambleReserves[puzzle] || []), ...unused].slice(0, RESERVE_SIZE);
+    if (left.length) try { localStorage.setItem(RESERVES[puzzle], JSON.stringify(left)); } catch {}
   }
   // Scrambles still waiting when the page closes were never shown, so they are good for next time.
-  window.addEventListener("pagehide", () => scrambleWorker && keepReserve(queueOf("3x3")));
-  function takeReserve() {
+  window.addEventListener("pagehide", () => scrambleWorker && Object.keys(RESERVES).forEach((puzzle) => keepReserve(puzzle, queueOf(puzzle))));
+  function takeReserve(puzzle) {
     try {
-      const saved = JSON.parse(localStorage.getItem(RESERVE) || "[]");
-      localStorage.removeItem(RESERVE);
+      const saved = JSON.parse(localStorage.getItem(RESERVES[puzzle]) || "[]");
+      localStorage.removeItem(RESERVES[puzzle]);
       return Array.isArray(saved) ? saved.filter((alg) => { try { return typeof alg === "string" && C.tokens(alg).length > 0; } catch { return false; } }) : [];
     } catch {
       return [];
@@ -4686,14 +4691,15 @@ ${rankCard(status, true)}
       return;
     try {
       scrambleWorker = new Worker("assets/scramble-worker.js");
-      queueOf("3x3").push(...takeReserve());
-      scrambleReserve = [];
+      for (const puzzle in RESERVES) queueOf(puzzle).push(...takeReserve(puzzle));
+      scrambleReserves = {};
       currentScramble = queueOf("3x3").shift() || "";
       scramblePending = !currentScramble;
       if (currentScramble) scrambleSource = "random-state";
       const fallback = () => {
         scrambleWorker?.terminate();
-        scrambleWorker = null;
+        bigWorker?.terminate();
+        scrambleWorker = bigWorker = null;
         for (const puzzle in scrambleQueues) scrambleQueues[puzzle] = [];
         if (scramblePending) {
           scramblePending = false;
@@ -4706,8 +4712,7 @@ ${rankCard(status, true)}
           true,
         );
       };
-      scrambleWorker.onerror = fallback;
-      scrambleWorker.onmessage = (e) => {
+      const receive = (e) => {
         if (e.data.error) {
           fallback();
           return;
@@ -4721,11 +4726,13 @@ ${rankCard(status, true)}
           fitScramble();
           showScramble();
         } else if (queue.length < QUEUE_SIZE) queue.push(e.data.algorithm);
-        else if (puzzle === "3x3" && scrambleReserve.length < RESERVE_SIZE) {
-          scrambleReserve.push(e.data.algorithm);
-          keepReserve();
+        else if (RESERVES[puzzle] && (scrambleReserves[puzzle] ||= []).length < RESERVE_SIZE) {
+          scrambleReserves[puzzle].push(e.data.algorithm);
+          keepReserve(puzzle);
         }
       };
+      listenTo = (worker) => { worker.onerror = fallback; worker.onmessage = receive; };
+      listenTo(scrambleWorker);
       // One to show, the queue, and the reserve for next time.
       askScrambles("3x3", 1 + QUEUE_SIZE + RESERVE_SIZE);
     } catch {
@@ -5713,7 +5720,7 @@ ${rankCard(status, true)}
   // Just the title on each card; the rank you hold is bigger and carries the trophy.
   function ranks() {
     const level = recordProfile()?.sub?.tier || 0;
-    const steps = CTEffects.SPECIAL.map((n, i) => {
+    const steps = C.PUZZLES[activePuzzle()].ladder.map((n, i) => {
       const here = i + 1 === level;
       return `<div class="metric rank-card${here ? " is-here" : ""}" data-tier="${i + 1}"${here ? ' aria-current="true"' : ""} >${Rank.layers()}<div class="rank-title">Sub <b>${CTEffects.timeLabel(n)}</b></div></div>`;
     }).join("");

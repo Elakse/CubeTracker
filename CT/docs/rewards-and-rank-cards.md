@@ -43,7 +43,7 @@ Every rank is the **same object**, the QBo corner piece, made of something bette
 | 11 | Sub 6 | `nebula` | sky: gas and stars | the gas has gone dark | the gas stirs and the stars twinkle |
 | 12 | Sub 5 | `eclipse` | sky: it blocks the light | the corona dies down | the corona flares |
 
-Level = index in `SPECIAL` + 1, and it is also `data-tier` on a card. `CTRank.RANKS` maps it to the material id, and `CTRankWorlds.WORLDS` has its small addition to the unlock under that id.
+Level = index in the ladder of its cube + 1 (`C.PUZZLES[kind].ladder`; `SPECIAL` is the 3x3's), and it is also `data-tier` on a card. `CTRank.RANKS` maps it to the material id, and `CTRankWorlds.WORLDS` has its small addition to the unlock under that id.
 
 Each piece lies on a **banner** from its own world, whose pattern spreads out from the piece: potter's rings, a quarry face, hammered copper, turned rings in blued steel, crimson silk, cold ash lit only by the ember, shock rings in struck glass, a brilliant cut, a rainbow on a white wall, the sky as cloth, drifting gas, rings in orbit. The piece's shadow or light on it is real, and it arrives with the piece: `<id>-empty.webp` is the same banner without it, and during an unlock the difference between the two is laid on, wide and vague while the piece is on its way and exact when it is home.
 
@@ -102,7 +102,7 @@ Clicking (or pressing Enter on) the Overview rank card opens `ranks()` in `app.j
 
 1. The pictures: describe the material in `tools/ranks/looks.py` or `looks_light.py`, its banner in `banners.py`, and render them (see `tools/ranks/README.md`).
 2. Its colours: a `.rank-card[data-tier="N"]` line and its `.is-rusty` line in `rank-cards.css`.
-3. Its id in `RANKS` (`rank-cards.js`), and an entry in `WORLDS` (`reward-ranks.js`; it can be empty). For a new level also extend `SPECIAL` and `TITLES` in `timer-effects.js`.
+3. Its id in `RANKS` (`rank-cards.js`), and an entry in `WORLDS` (`reward-ranks.js`; it can be empty). For a new level also extend the ladder of every cube in `core.js` and `TITLES` in `timer-effects.js`.
 
 `tests/effects.test.cjs` fails if any of these is missing. The server serves `/assets/ranks/*.webp` by pattern, so new pictures need no change there.
 
