@@ -1,0 +1,28 @@
+name = "qbo-cloud"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+
+[vars]
+MAIL_FROM = "QBo <hello@example.com>"   # an address on a domain verified with the mail provider
+ORIGINS = ""                            # web addresses allowed to call from a browser, separated by commas
+
+# Secrets, never written here:  npx wrangler secret put SECRET | MAIL_KEY | BILLING_SECRET
+
+[[d1_databases]]
+binding = "ACCOUNTS"
+database_name = "qbo-accounts"
+database_id = "fill in after: npx wrangler d1 create qbo-accounts"
+
+[[r2_buckets]]
+binding = "VIDEOS"
+bucket_name = "qbo-videos"
+
+[durable_objects]
+bindings = [{ name = "LIBRARIES", class_name = "Library" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Library"]
+
+[triggers]
+crons = ["17 5 * * *"]

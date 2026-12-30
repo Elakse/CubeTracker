@@ -83,16 +83,40 @@ class Turn private constructor(val token: String) {
     }
 }
 
-/** A 3x3 as what each sticker position shows. Values are home positions, so a sticker can be followed. */
-class Cube(val at: IntArray = IntArray(54) { it }) {
+/** How a piece is held: what each axis of its solved place has become. */
+class Stance(val x: V3, val y: V3, val z: V3) {
+    /** Where a place or direction of the solved piece is now. */
+    fun of(v: V3) = x * v.x + y * v.y + z * v.z
+}
+
+/**
+ * A 3x3 as what each sticker position shows. Values are home positions, so a sticker can be followed.
+ * [marks] says which way round each centre is, by side: the direction its solved "down" points in now.
+ */
+class Cube(val at: IntArray = IntArray(54) { it }, private val marks: Array<V3> = Array(6) { Face.entries[it].down }) {
     fun turn(turn: Turn): Cube {
         val before = at.copyOf()
         for (i in 0 until 54) at[i] = before[turn.source[i]]
+        val was = marks.copyOf()
+        for (f in Face.entries) if (turn.moves(f.normal)) marks[Face.at(f.normal.turned(turn.axis, -turn.quarters)).ordinal] = was[f.ordinal].turned(turn.axis, -turn.quarters)
         return this
     }
 
+    /** How each of [HOMES] is held now. A piece keeps its own shape and tiny flaws wherever it goes, so it is drawn from here. */
+    fun stances(): List<Stance> {
+        val place = IntArray(54); for (i in 0 until 54) place[at[i]] = i
+        return PIECES.map { spots ->
+            val a = spots[0].face.normal; val now = Spot.all[place[spots[0].index]].face
+            val b = if (spots.size > 1) spots[1].face.normal else spots[0].face.down
+            val na = now.normal; val nb = if (spots.size > 1) Spot.all[place[spots[1].index]].face.normal else marks[now.ordinal]
+            val c = a cross b; val nc = na cross nb
+            fun of(v: V3) = na * (v dot a) + nb * (v dot b) + nc * (v dot c)
+            Stance(of(V3(1, 0, 0)), of(V3(0, 1, 0)), of(V3(0, 0, 1)))
+        }
+    }
+
     fun apply(alg: String): Cube { for (t in Alg.tokens(alg)) turn(Turn.of(t)); return this }
-    fun copy() = Cube(at.copyOf())
+    fun copy() = Cube(at.copyOf(), marks.copyOf())
     fun colour(position: Int): Face = Face.entries[at[position] / 9]
     fun colours(): List<Face> = List(54) { colour(it) }
 
@@ -102,6 +126,10 @@ class Cube(val at: IntArray = IntArray(54) { it }) {
     fun signature() = colours().joinToString("")
 
     companion object {
+        /** The 26 places of a solved cube that hold a piece. */
+        val HOMES: List<V3> = buildList { for (x in -1..1) for (y in -1..1) for (z in -1..1) if (x != 0 || y != 0 || z != 0) add(V3(x, y, z)) }
+        private val PIECES = HOMES.map { home -> Spot.all.filter { it.cubie == home } }
+
         /** A cube from the colours it shows. Every piece has to be a real one (see [Reading.fault]). */
         fun of(faces: List<Face>): Cube {
             val homes = Spot.all.groupBy { it.cubie }.values.associateBy { spots -> spots.mapTo(HashSet()) { it.face } }

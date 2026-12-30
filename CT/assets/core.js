@@ -21,6 +21,18 @@
     ];
     return v.map((x, i) => x * c + cross[i] * s + axis[i] * d * (1 - c));
   }
+  /* 0 ≤ n < 1 with 53 bits from the system's secure source: for anything that has to be fair, such as a scramble. */
+  function secureRandom() {
+    const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+    return ((high >>> 5) * 67108864 + (low >>> 6)) / 9007199254740992;
+  }
+  /* Blindfolded events also turn the whole cube at random (WCA 4b3a), written as wide turns the way the official
+     program does: one of six faces on top, then one of four around it. */
+  const isBlindfolded = (name) => /(^|[^a-z])((m|3)?bld|blind(fold(ed)?)?)([^a-z]|$)/i.test(name || "");
+  function orientationTurns(random = secureRandom) {
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    return [pick(["", "Rw", "Rw2", "Rw'", "Fw", "Fw'"]), pick(["", "Uw", "Uw2", "Uw'"])].filter(Boolean).join(" ");
+  }
   function tokens(alg) {
     if (!alg || alg.trim() === "N/A") return [];
     return alg
@@ -582,6 +594,9 @@
     isSolved,
     trainingScramble,
     scramble,
+    secureRandom,
+    isBlindfolded,
+    orientationTurns,
     parseTime,
     typedTime,
     parseCSV,

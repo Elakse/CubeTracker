@@ -1,5 +1,6 @@
 package com.elakse.cube.settings
 
+import com.elakse.cube.design.Swap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,7 @@ fun VideoPage() {
                 BarKey(Glyph.Clock, "Film the inspection", on = s.videoInspection) { app.prefs.update { it.copy(videoInspection = !it.videoInspection) } }
                 Box(Modifier.weight(1f))
                 fun step(by: Int) = app.prefs.update { it.copy(videoMax = LIMITS[(LIMITS.indexOf(it.videoMax).coerceAtLeast(0) + by).coerceIn(0, LIMITS.lastIndex)]) }
-                IconKey(Glyph.Minus, "Shorter") { step(-1) }; Box(Modifier.width(86.dp).height(48.dp), Alignment.Center) { Label(if (s.videoMax == 0) "All" else "≤ ${s.videoMax} s", 19.sp, weight = 600, color = if (s.videoMax == 0) p.muted else p.ink) }; IconKey(Glyph.Plus, "Longer") { step(1) }
+                IconKey(Glyph.Minus, "Shorter") { step(-1) }; Box(Modifier.width(86.dp).height(48.dp), Alignment.Center) { Swap(s.videoMax, at = Alignment.Center) { Label(if (it == 0) "All" else "≤ $it s", 19.sp, weight = 600, color = if (it == 0) p.muted else p.ink) } }; IconKey(Glyph.Plus, "Longer") { step(1) }
             }
         }
     }

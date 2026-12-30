@@ -25,7 +25,7 @@ const server = http.createServer(async (req,res) => {
   try {
     const page=await browser.newPage({viewport:{width:1440,height:900}}), errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.addInitScript(()=>{ window.Worker=undefined; localStorage.setItem('cubetracker.preferences.v2',JSON.stringify({version:2,theme:'dark',accent:'violet'})); });
+    await page.addInitScript(()=>{ window.Worker=undefined; localStorage.setItem('cubetracker.preferences.v2',JSON.stringify({version:2,theme:'dark',accent:'green'})); });
     await page.goto(`http://127.0.0.1:${server.address().port}/#overview`);
     await page.locator('.rank-card').waitFor();
     assert.match(await page.locator('.rank-title').innerText(),/Rusty sub 10s/);
@@ -83,11 +83,11 @@ const server = http.createServer(async (req,res) => {
     await page.clock.runFor(1100);
     // All accent families reach previously fixed status, cube and reward colors.
     const colors=[];
-    for (const accent of ['forest','ocean','violet','ember']) {
+    for (const accent of ['qbo','ocean','green','ember']) {
       colors.push(await page.evaluate(accent=>{document.documentElement.dataset.accent=accent;const s=getComputedStyle(document.documentElement);return s.getPropertyValue('--ok').trim();},accent));
     }
     assert.equal(new Set(colors).size,4);
-    await page.evaluate(()=>document.documentElement.dataset.accent='violet');
+    await page.evaluate(()=>document.documentElement.dataset.accent='green');
     await page.setViewportSize({width:390,height:844}); await page.clock.runFor(1000);
     await page.locator('#demo-effect').selectOption('sub-5'); for (let t = 0; t < 14 && !(await page.locator('.timer-achievement.visible').count()); t++) { await page.clock.fastForward(1000); await page.clock.runFor(100); }
     await page.screenshot({path:path.join(output,'reward-mobile.png')});

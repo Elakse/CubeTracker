@@ -39,9 +39,10 @@ data class Palette(
     val accent: Color, val solid: Color, val onSolid: Color, val soft: Color,
     val heat: List<Color>, val holding: Color, val ready: Color, val onFlood: Color,
     val danger: Color, val trend: Color, val gold: Color, val body: Color, val dot: Color,
-    /** From the best time to the worst; see [grade]. The same whatever the accent. */
-    val grades: List<Color>,
 ) {
+    /** From the best time to the worst, see [grade]: the accent dying down like an ember, always light enough to be read. */
+    private val grades = listOf(lerp(accent, ink, .12f), lerp(accent, ink, .58f), lerp(ink, muted, .55f), muted, lerp(muted, bg, if (dark) .2f else .04f))
+
     /** The colour of a time by where it stands among the others, 0 the best and 1 the worst. */
     fun grade(standing: Double?): Color {
         val x = (standing ?: return ink).toFloat().coerceIn(0f, 1f) * (grades.size - 1); val i = x.toInt().coerceAtMost(grades.size - 2)
@@ -55,12 +56,12 @@ private fun heat(vararg hex: Long) = hex.map(::c)
 private val Light = Palette(
     false, c(0xf5f6f2), c(0xffffff), c(0xe9ede3), c(0xe6e9e1), c(0x26342e), c(0x666f67), c(0xc6cdc0),
     c(0x315947), c(0x315947), c(0xffffff), c(0xe4ecd8), heat(0xe6ebde, 0xd7e4b7, 0xb5ce8c, 0x88ab6b, 0x507b50),
-    c(0xecd3a0), c(0xb9dc84), c(0x1d2b20), c(0xa4552f), c(0x9a6a2e), c(0xa97a2c), c(0x28362f), c(0xb9c3b1), heat(0x0b7a43, 0x4f7f10, 0x8a6a00, 0xb0560f, 0xb3261e),
+    c(0xecd3a0), c(0xb9dc84), c(0x1d2b20), c(0xa4552f), c(0x9a6a2e), c(0xa97a2c), c(0x28362f), c(0xb9c3b1),
 )
 private val Dark = Palette(
     true, c(0x0c0f0d), c(0x141816), c(0x1c2320), c(0x262d29), c(0xe7ece4), c(0x97a294), c(0x39433c),
     c(0xa8cf84), c(0xcbe6a1), c(0x14201a), c(0x1e2a1e), heat(0x1a201c, 0x2b4126, 0x456a37, 0x6c9c4e, 0xa8cf84),
-    c(0xd8b775), c(0xcbe6a1), c(0x14201a), c(0xe3906c), c(0xd6a45f), c(0xf0c56a), c(0x050706), c(0x4b5a49), heat(0x4fe08a, 0xb4e05a, 0xf4d35e, 0xf79a4c, 0xf4655c),
+    c(0xd8b775), c(0xcbe6a1), c(0x14201a), c(0xe3906c), c(0xd6a45f), c(0xf0c56a), c(0x050706), c(0x4b5a49),
 )
 private val Contrast = Dark.copy(
     bg = c(0x000000), paper = c(0x0b0d0c), raise = c(0x1d2320), line = c(0x4a554d), ink = c(0xffffff), muted = c(0xc3ccc0), faint = c(0x5b665d),
@@ -84,16 +85,16 @@ private fun Palette.dyed(seed: Color): Palette {
     return copy(
         bg = if (bg == Color.Black) bg else calm(bg), paper = if (paper == Color.White) paper else calm(paper), raise = calm(raise), line = calm(line), ink = calm(ink), muted = calm(muted), faint = calm(faint), dot = calm(dot),
         accent = main, solid = main, onSolid = if (contrast(Color.White, main) >= contrast(deep, main)) Color.White else deep, soft = lerp(paper, main, .16f),
-        heat = listOf(0f, .24f, .46f, .72f, 1f).map { lerp(raise, main, it) },
+        heat = listOf(0f, .24f, .46f, .72f, 1f).map { lerp(calm(raise), main, it) },
         ready = if (hot) ready else if (dark) main else hsl(h, s * .8f, .78f), onFlood = if (hot || !dark) onFlood else deep,
     )
 }
 
 private fun Palette.tinted(accent: Accent, custom: Int): Palette = when (accent) {
-    Accent.Red -> dyed(if (dark) c(0xff4d57) else c(0xc71f2d))
+    Accent.Qbo -> dyed(c(0xff0059))
     Accent.Ocean -> if (dark) copy(accent = c(0x79dcf3), solid = c(0x8ee8fa), onSolid = c(0x001419), soft = c(0x0b2b34), ready = c(0x8ee8fa), onFlood = c(0x001419), heat = heat(0x102125, 0x17434a, 0x216f79, 0x38a7b5, 0x79dcf3))
         else copy(accent = c(0x205d73), solid = c(0x245f73), soft = c(0xd9eaee), ready = c(0x8fd6cc), heat = heat(0xe3eeee, 0xc8e3e1, 0x91cbc7, 0x56a8ad, 0x28788a))
-    Accent.Fuchsia -> dyed(if (dark) c(0xff2fc8) else c(0xc4009a))
+    Accent.Green -> dyed(if (dark) c(0x17b56c) else c(0x0b7a48))
     Accent.Custom -> dyed(c(custom.toLong() and 0xFFFFFF))
 }
 

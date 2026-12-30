@@ -5,20 +5,22 @@
    nothing is drawn, the option disappears from Appearance and the server refuses the files,
    so the images can be left out of the package altogether.
 
-   To swap the artwork (a parody, your own logo), add the PNG to assets/ and point the
+   Both are brands of our own invention: "+2", which wears its penalty as a coat of arms, and "Under Sofa",
+   named after where lost pieces end up. Their drawings are in docs/emblems/.
+   To swap the artwork, add the PNG to assets/ and point the
    entry at it. Fields: file (transparent PNG in assets/), width and height (in pieces),
    roll (degrees), ink ("own" keeps the PNG's colours, "palette" follows the blue sticker,
    or a hex number such as 0x0d73b8). */
 (function (root) {
   "use strict";
-  const GAN = { file: "gan-logo.png", width: .78, height: .78, roll: 0, ink: "palette" };
+  const SPEED = { file: "emblem-speed.png", width: .78, height: .78, roll: 0, ink: "palette" };
   const api = {
     available: true,
     MODELS: {
-      speedcube: GAN,
-      uv: GAN,
-      og: { ...GAN, ink: 0x0d73b8 },
-      stickers: { file: "rubiks-logo.png", width: .88, height: .464, roll: -45, ink: "own" },
+      speedcube: SPEED,
+      uv: SPEED,
+      og: { ...SPEED, ink: 0x0d73b8 },
+      stickers: { file: "emblem-classic.png", width: .88, height: .464, roll: -45, ink: "own" },
     },
     /* The emblem for a cube model, or null when it has none. */
     forModel(model) { return api.available ? api.MODELS[model] || null : null; },

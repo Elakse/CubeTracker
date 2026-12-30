@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const C = require("../assets/core.js");
 const T = require("../assets/trainer.js");
+const androidSets = require("../../android/core/src/main/resources/cube/algsets.json");
 
 const solved = new C.Cube().signature();
 const pllCases = T.PLL.groups.flatMap((g) =>
@@ -11,6 +12,9 @@ const ollCases = T.OLL.groups.flatMap((g) =>
   g.cases.map((c) => ({ ...c, group: g.name })),
 );
 const allCases = [...pllCases, ...ollCases];
+const zbllCases = T.ZBLL.groups.flatMap((g) =>
+  g.cases.map((c) => ({ ...c, group: g.name })),
+);
 
 // A deterministic generator, so a failure can be reproduced.
 function seeded(seed) {
@@ -77,7 +81,7 @@ test("every preloaded case is a distinct last-layer case", () => {
 });
 
 test("OLL contains all 57 distinct cases with one algorithm each", () => {
-  assert.strictEqual(T.SETS.length, 2);
+  assert.ok(T.SETS.includes(T.OLL));
   assert.strictEqual(T.OLL.groups.length, 14);
   assert.strictEqual(ollCases.length, 57);
   assert.deepStrictEqual(
@@ -97,8 +101,32 @@ test("OLL contains all 57 distinct cases with one algorithm each", () => {
   }
 });
 
+test("ZBLL ships the same 493 distinct cases in web and Android", () => {
+  assert.deepStrictEqual(T.SETS, androidSets);
+  assert.strictEqual(zbllCases.length, 493);
+  assert.strictEqual(new Set(zbllCases.map((c) => c.name)).size, 493);
+  assert.strictEqual(zbllCases.flatMap((c) => c.algs).length, 1373);
+  const auf = ["", "U", "U2", "U'"];
+  const keys = new Set();
+  for (const c of zbllCases) {
+    const setup = C.setup(c.algs[0]);
+    const { U } = new C.Cube().apply(setup).facelets();
+    assert.ok(f2lIntact(setup), c.name);
+    assert.ok([1, 3, 5, 7].every((i) => U[i] === "U"), c.name);
+    assert.strictEqual(U.every((sticker) => sticker === "U"), c.group === "PLL", c.name);
+    const key = auf.flatMap((pre) =>
+      auf.map((post) => new C.Cube().apply([pre, setup, post].join(" ")).signature()),
+    ).sort()[0];
+    assert.ok(!keys.has(key), `Duplicate ZBLL case: ${c.name}`);
+    keys.add(key);
+    const scramble = C.trainingScramble(c.algs[0], seeded(keys.size));
+    assert.match(scramble, plain, c.name);
+    assert.notStrictEqual(C.solvesCase(c.algs[0], scramble), null, c.name);
+  }
+});
+
 test("every alternative solves the case its favourite defines", () => {
-  for (const c of allCases) {
+  for (const c of [...allCases, ...zbllCases]) {
     const setup = C.setup(c.algs[0]);
     for (const alg of c.algs.slice(1)) {
       assert.doesNotThrow(() => C.tokens(alg), `${c.name}: ${alg}`);
@@ -112,7 +140,7 @@ test("every alternative solves the case its favourite defines", () => {
 });
 
 test("every algorithm plays its own case back to solved", () => {
-  for (const c of allCases)
+  for (const c of [...allCases, ...zbllCases])
     for (const alg of c.algs) {
       const setup = C.setup(alg);
       assert.ok(f2lIntact(setup), `${c.name}: ${alg} sets up a broken cube`);

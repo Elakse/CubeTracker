@@ -1,5 +1,7 @@
 package com.elakse.cube.train
 
+import com.elakse.cube.design.arrive
+import com.elakse.cube.design.Swap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -43,15 +45,16 @@ import com.elakse.cube.core.Trainer
 import com.elakse.cube.design.Glyph
 import com.elakse.cube.design.Grid
 import com.elakse.cube.design.Icon
-import com.elakse.cube.design.IconKey
 import com.elakse.cube.design.Label
 import com.elakse.cube.design.MainKey
 import com.elakse.cube.design.TopRow
 import com.elakse.cube.design.palette
+import com.elakse.cube.feel.LocalFeel
 import com.elakse.cube.timer.BigTime
 import com.elakse.cube.timer.Flood
 import com.elakse.cube.timer.Phase
 import com.elakse.cube.timer.ScrambleText
+import com.elakse.cube.timer.TimedFeel
 import com.elakse.cube.timer.TimerEngine
 import com.elakse.cube.timer.timerTouch
 import com.elakse.cube.ui.LocalApp
@@ -72,13 +75,12 @@ fun RoundPage(setId: String, ids: List<String>) {
     val done = remember(serial) { mutableStateListOf<Attempt>() }
     // One of the case's own algorithms makes the scramble, so it comes up from different angles.
     val scramble = remember(serial, done.size) { queue.getOrNull(done.size)?.let { id -> set.cases.firstOrNull { it.id == id }?.let { c -> Alg.training(c.algs.random().moves) } }.orEmpty() }
-    val scope = rememberCoroutineScope(); val view = LocalView.current
+    val scope = rememberCoroutineScope(); val view = LocalView.current; val feel = LocalFeel.current
     val engine = remember(serial) {
-        TimerEngine(scope, { TimerEngine.Rules(false, app.prefs.value.tapToStart) }, object : TimerEngine.Events {
+        TimerEngine(scope, { TimerEngine.Rules(false, app.prefs.value.tapToStart) }, object : TimedFeel(feel) {
             override fun mayStart() = done.size < queue.size
-            override fun ready() { view.performHapticFeedback(android.view.HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE) }
             override fun finished(rawMs: Int, penalty: Penalty) {
-                view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                super.finished(rawMs, penalty)
                 val case = app.store.state.value.sets.firstOrNull { it.id == setId }?.cases?.firstOrNull { it.id == queue[done.size] } ?: return
                 app.store.updateCase(setId, case.id) { it.copy(stats = it.stats.plus(rawMs / 1000.0, LibraryFile.date(System.currentTimeMillis()))) }
                 done += Attempt(case.id, case.name, rawMs / 1000.0)
@@ -100,29 +102,30 @@ fun RoundPage(setId: String, ids: List<String>) {
                 val part by animateFloatAsState(done.size / queue.size.coerceAtLeast(1).toFloat(), label = "progress")
                 Box(Modifier.fillMaxWidth().padding(horizontal = Grid.margin).height(4.dp).clip(CircleShape).background(p.raise)) { Box(Modifier.fillMaxWidth(part).height(4.dp).clip(CircleShape).background(p.accent)) }
             }
-            if (over) Results(done, Modifier.weight(1f)) { serial++ }
-            else {
-                Box(Modifier.weight(.9f).fillMaxWidth().padding(horizontal = 16.dp).graphicsLayer { alpha = around }, Alignment.Center) { ScrambleText(scramble) {} }
+            Swap(over, Modifier.weight(1f)) { ended -> if (ended) Results(done, Modifier.fillMaxSize()) { serial++ }
+            else Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(.9f).fillMaxWidth().padding(horizontal = 16.dp).graphicsLayer { alpha = around }, Alignment.Center) { ScrambleText(scramble) }
                 val last = done.lastOrNull()
                 Box(Modifier.fillMaxWidth().height(116.dp).graphicsLayer { scaleX = grow; scaleY = grow }, Alignment.Center) {
                     BigTime(if (engine.phase == Phase.Running) "···" else if (engine.phase == Phase.Stopped && last != null) Times.format(last.seconds) else "0.00", if (engine.phase == Phase.Ready) p.onFlood else p.ink, 104)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = around }, Alignment.TopCenter) { if (last != null) Label(last.name, 30.sp, Modifier.padding(top = 10.dp), weight = 700, color = p.accent) }
-            }
+                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = around }, Alignment.TopCenter) { Swap(last?.name to done.size, at = Alignment.TopCenter) { (name, _) -> if (name != null) Label(name, 30.sp, Modifier.padding(top = 10.dp), weight = 700, color = p.accent) } }
+            } }
         }
     }
 }
 
 @Composable
 private fun Results(done: List<Attempt>, modifier: Modifier, onAgain: () -> Unit) = Column(modifier.fillMaxWidth()) {
+    if (done.isEmpty()) return@Column   // on its way out, with another round already begun
     val p = palette; val best = done.minOf { it.seconds }; val slow = done.maxOf { it.seconds }
     Row(Modifier.fillMaxWidth().padding(horizontal = Grid.margin).padding(top = 34.dp, bottom = 20.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
         Column { Label(Times.format(done.map { it.seconds }.average()), 64.sp, weight = 600, height = 66.sp); Label("mean", 14.sp, color = p.muted) }
         Column(horizontalAlignment = Alignment.End) { Label(Times.format(best), 30.sp, weight = 600, color = p.accent); Label("best", 14.sp, color = p.muted) }
     }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Grid.margin)) {
-        itemsIndexed(done) { _, a ->
-            Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        itemsIndexed(done) { i, a ->
+            Row(Modifier.arrive(i + 2).fillMaxWidth().height(48.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Label(a.name, 18.sp, Modifier.weight(.7f), weight = 600); Box(Modifier.weight(1.5f)) { Box(Modifier.fillMaxWidth((a.seconds / slow).toFloat().coerceIn(.02f, 1f)).height(8.dp).clip(CircleShape).background(if (a.seconds == best) p.accent else p.faint)) }
                 Label(Times.format(a.seconds), 18.sp, mono = true, color = if (a.seconds == best) p.accent else p.ink)
             }

@@ -1,0 +1,38 @@
+/* Coming and going. What is shown and taken away with the `hidden` attribute, or put in the page by the app, says here how
+   it arrives and leaves; the code that shows it does not have to know. To add one: its selector in the lists below.
+   Reduced motion is switched off for the whole app in style.css. */
+:root { --move: cubic-bezier(.2, .8, .2, 1); }
+
+/* 1. Shown and hidden with `hidden`. */
+.activity-popover, .chart-tooltip, .train-bar, .studio-confirm, .play-action-picker, .play-settings [data-app-explosion], .play-settings [data-separation], .play-settings [data-play-speed] {
+  transition: opacity .18s ease, transform .26s var(--move), left .26s var(--move), top .26s var(--move), display .2s allow-discrete, overlay .2s allow-discrete;
+}
+:is(.activity-popover, .chart-tooltip, .train-bar, .studio-confirm, .play-action-picker, .play-settings [data-app-explosion], .play-settings [data-separation], .play-settings [data-play-speed])[hidden] { opacity: 0; }
+@starting-style { .activity-popover, .chart-tooltip, .train-bar, .studio-confirm, .play-action-picker, .play-settings [data-app-explosion], .play-settings [data-separation], .play-settings [data-play-speed] { opacity: 0; } }
+/* The bubble of a day grows out of the day, and glides to the next one. It lands first and grows then, so it never flies in from a corner. */
+.activity-popover { transform-origin: var(--anchor-x, 50%) 0; } .activity-popover[data-placement="above"] { transform-origin: var(--anchor-x, 50%) 100%; }
+.activity-popover[hidden] { transform: scale(.7); } @starting-style { .activity-popover { transform: scale(.7); } }
+.activity-popover.is-landing { transition: none; }
+.chart-tooltip { transition: opacity .15s ease, display .15s allow-discrete; }
+.train-bar[hidden] { transform: translateY(14px); }
+.play-action-picker[hidden] { transform: translateY(6px) scale(.97); } @starting-style { .play-action-picker { transform: translateY(6px) scale(.97); } }
+
+/* 2. Put in the page by the app. */
+#timer-result > *, .case-check, .banner, .solve-empty, .empty-chart, .dialog-body, .play-setting { transition-property: opacity, transform; transition-duration: .24s, .34s; transition-timing-function: ease, var(--move); }
+@starting-style {
+  #timer-result > *, .banner, .solve-empty, .empty-chart { opacity: 0; transform: translateY(7px); }
+  .dialog-body { opacity: 0; }
+}
+#timer-result > :nth-child(2) { transition-delay: .04s; } #timer-result > :nth-child(n + 3) { transition-delay: .08s; }
+
+/* 3. The same screen with other figures: another range. */
+body.changing :is(.ov-stat b, .ov-stat small, .metric-value, .metric-foot) { animation: change-in .4s var(--move) backwards; }
+body.changing .ov-stat:nth-child(2) :is(b, small) { animation-delay: .04s; } body.changing .ov-stat:nth-child(3) :is(b, small) { animation-delay: .08s; }
+@keyframes change-in { from { opacity: 0; transform: translateY(9px); } }
+
+/* 4. Pressed. Everything that can be pressed gives way a little. */
+.btn, .icon-btn, .nav-item, .stat-button, .category-switch + .dd .dd-trigger, .segmented button, .solve-entry button, .timer-styles button, .calendar-day { transition-property: background-color, border-color, color, opacity, filter, transform; transition-duration: .16s; transition-timing-function: ease; }
+:is(.btn, .icon-btn, .segmented button, .timer-styles button, .stat-button):active:not(:disabled) { transform: scale(.96); }
+
+/* 5. From one theme or accent to another. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; }

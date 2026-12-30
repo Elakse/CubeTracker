@@ -1,12 +1,24 @@
 package com.elakse.cube.core
 
+import java.io.BufferedInputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.io.Reader
 import java.time.Instant
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
-/** The web app's `.cubetracker.json`: read to bring a history over, written as the phone's backup. */
+/** A whole library as one file: `.qbo`, compressed, which the web app reads and writes too (`CT/assets/backup.js`), and the plain JSON of earlier versions. */
 object LibraryFile {
     fun date(ms: Long): String = Instant.ofEpochMilli(ms).toString().let { if ('.' in it) it else it.replace("Z", ".000Z") }
     fun dateOrNull(text: String?): Long? = text?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+
+    /** Reads a file, compressed or not. */
+    fun open(input: InputStream): Reader {
+        val buffered = BufferedInputStream(input); buffered.mark(2); val zipped = buffered.read() == 0x1f && buffered.read() == 0x8b; buffered.reset()
+        return (if (zipped) GZIPInputStream(buffered) else buffered).bufferedReader()
+    }
+    fun pack(library: Library, output: OutputStream) = GZIPOutputStream(output).bufferedWriter().use { write(library, it) }
 
     /** Reads a library. A virtual category is the computer's unless it says it was made on a phone. */
     fun read(input: Reader): Library {
@@ -15,7 +27,7 @@ object LibraryFile {
         var sets = emptyList<AlgSet>(); var schemes = emptyList<Scheme>(); var revision = 0L; var known = false
         json.obj { key ->
             when (key) {
-                "categories" -> { known = true; json.array {
+                "categories", "archivedCategories" -> { known = true; json.array {
                     var id = ""; var name = ""; var type = "physical"; var device = ""; var puzzle: String? = null; val solves = ArrayList<Solve>()
                     json.obj { field ->
                         when (field) {
@@ -63,6 +75,7 @@ object LibraryFile {
         put("date", s.date?.let(::date)); put("note", s.note); put("source", if (kind.virtual) "virtual" else "physical")
         if (replay && s.replay != null) put("reconstruction", Replay.of(s.replay).map())
     }
+    fun map(v: Video): Map<String, Any?> = mapOf("mimeType" to v.mimeType, "size" to v.size, "width" to v.width, "height" to v.height, "fps" to v.fps)
     fun map(s: AlgSet): Map<String, Any?> = mapOf(
         "id" to s.id, "name" to s.name, "builtin" to s.builtin, "groups" to s.groups.map { mapOf("id" to it.id, "name" to it.name) },
         "cases" to s.cases.map { c ->
@@ -76,7 +89,7 @@ object LibraryFile {
 
     fun write(library: Library, out: Appendable) = Json.write(
         mapOf(
-            "version" to 1, "revision" to library.revision,
+            "app" to "QBo", "version" to 1, "revision" to library.revision, "made" to date(System.currentTimeMillis()),
             "categories" to library.categories.map { c -> buildMap {
                 put("id", c.id); put("name", c.name); put("type", if (c.kind.virtual) "virtual" else "physical"); put("puzzle", c.puzzle.id)
                 if (c.kind == Kind.Phone) put("device", "phone")

@@ -1,6 +1,7 @@
 package com.elakse.cube.data
 
 import com.elakse.cube.core.AlgSet
+import com.elakse.cube.core.Event
 import com.elakse.cube.core.Kind
 import com.elakse.cube.core.Penalty
 import com.elakse.cube.core.Profile
@@ -15,6 +16,7 @@ class History(val id: String, val name: String, val solves: List<Solve>, val seq
     val values: DoubleArray = DoubleArray(solves.size) { solves[it].value }
     val profile: Profile by lazy { known ?: Titles.profile(values) }
     val size get() = solves.size
+    val event = Event.of(puzzle, name)
     private val sorted: DoubleArray by lazy { values.filter { it.isFinite() }.toDoubleArray().also { it.sort() } }
 
     /** Where a time stands among all of these: 0 the best, 1 the worst, null when it has nothing to be compared with. */
@@ -30,9 +32,9 @@ class History(val id: String, val name: String, val solves: List<Solve>, val seq
         val at = indexOf(solve.id)
         return if (at < 0) this else with(solves.toMutableList().also { it[at] = solve })
     }
-    fun minus(solve: Solve): History {
-        val at = indexOf(solve.id)
-        return if (at < 0) this else with(solves.toMutableList().also { it.removeAt(at) }, seqs.filterIndexed { i, _ -> i != at }.toLongArray())
+    fun minus(gone: List<Solve>): History {
+        val ids = gone.mapTo(HashSet()) { it.id }; val left = solves.indices.filter { solves[it].id !in ids }
+        return with(left.map { solves[it] }, LongArray(left.size) { seqs[left[it]] })
     }
     /** Puts a removed solve back where it was. */
     fun restored(solve: Solve, seq: Long): History {

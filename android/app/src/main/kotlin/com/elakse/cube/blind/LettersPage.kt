@@ -1,5 +1,6 @@
 package com.elakse.cube.blind
 
+import com.elakse.cube.design.Swap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -79,8 +80,8 @@ fun LettersPage(id: String) {
         // A repeated letter shows with a mark until it is unique again.
         val shown = Blind.lettered.associateWith { id2 -> letters[id2]?.takeIf { it.isNotBlank() }?.let { if (id2 in problems) "$it!" else it } ?: "·" }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), Alignment.Center) {
-            if (net) CubeNet(pose, settings.cube.vivid, Modifier.fillMaxSize().padding(horizontal = 12.dp).orbit(orbit) { pos, size -> pickNet(pos, size)?.name?.takeIf { it in Blind.lettered }?.let { at = it } }, shown, at)
-            else FlatCube(pose, settings.cube.vivid, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).orbit(orbit) { pos, size -> pick(pos, size, -28f + orbit.pitch, -36f + orbit.yaw)?.name?.takeIf { it in Blind.lettered }?.let { at = it } }, -28f + orbit.pitch, -36f + orbit.yaw, shown, at)
+            Swap(net, Modifier.fillMaxSize(), Alignment.Center) { flat -> if (flat) CubeNet(pose, settings.cube.vivid, Modifier.fillMaxSize().padding(horizontal = 12.dp).orbit(orbit) { pos, size -> pickNet(pos, size)?.name?.takeIf { it in Blind.lettered }?.let { at = it } }, shown, at)
+            else FlatCube(pose, settings.cube.vivid, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).orbit(orbit) { pos, size -> pick(pos, size, -28f + orbit.pitch, -36f + orbit.yaw)?.name?.takeIf { it in Blind.lettered }?.let { at = it } }, -28f + orbit.pitch, -36f + orbit.yaw, shown, at) }
             IconKey(if (net) Glyph.Cube else Glyph.Net, "Switch view", Modifier.align(Alignment.TopEnd).padding(end = 12.dp)) { net = !net }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

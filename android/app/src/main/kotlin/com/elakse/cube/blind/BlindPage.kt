@@ -1,11 +1,14 @@
 package com.elakse.cube.blind
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateDpAsState
+import com.elakse.cube.design.Unfold
+import com.elakse.cube.design.Reveal
+import com.elakse.cube.design.Swap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,7 +45,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elakse.cube.core.Blind
@@ -64,6 +66,8 @@ import com.elakse.cube.design.Sheet
 import com.elakse.cube.design.SheetRow
 import com.elakse.cube.design.palette
 import com.elakse.cube.design.press
+import com.elakse.cube.feel.Cue
+import com.elakse.cube.feel.LocalFeel
 import com.elakse.cube.timer.ScrambleText
 import com.elakse.cube.ui.LocalApp
 import com.elakse.cube.ui.LocalState
@@ -85,7 +89,7 @@ fun hold(settings: Settings): Pair<Face, Face> {
 /** Memo practice: write the letters, then see whether they solve the cube. */
 @Composable
 fun BlindPage() {
-    val app = LocalApp.current; val state = LocalState.current; val settings = settings(); val p = palette; val view = LocalView.current
+    val app = LocalApp.current; val state = LocalState.current; val settings = settings(); val p = palette; val feel = LocalFeel.current
     val schemes = workspace().schemes; val scheme = schemes.firstOrNull { it.id == settings.scheme } ?: schemes.firstOrNull() ?: Blind.speffz()
     val (top, front) = hold(settings)
     var scramble by rememberSaveable { mutableStateOf("") }; var edges by rememberSaveable { mutableStateOf("") }; var corners by rememberSaveable { mutableStateOf("") }
@@ -100,7 +104,7 @@ fun BlindPage() {
     fun judge() {
         val c = Blind.check(scramble, top, front, scheme, edges, corners); tries++
         check = c; showing = true
-        view.performHapticFeedback(if (c.solved) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.REJECT)
+        feel.play(if (c.solved) Cue.Success else Cue.Mistake)
         if (c.solved) { right++; scope.launch { win.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) } }
     }
     val colours = remember(scramble, top, front) { runCatching { Blind.scrambled(scramble, top, front) }.getOrNull() }
@@ -110,7 +114,7 @@ fun BlindPage() {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp)) {
                 IconKey(Glyph.Back, "Back", Modifier.align(Alignment.CenterStart), color = p.ink, onClick = state::back)
-                if (tries > 0) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) { Label("$right", 18.sp, weight = 700, color = p.accent); Label(" / $tries", 18.sp, weight = 600, color = p.muted) }
+                Reveal(tries > 0, Modifier.align(Alignment.Center)) { Row(verticalAlignment = Alignment.CenterVertically) { Label("$right", 18.sp, weight = 700, color = p.accent); Label(" / $tries", 18.sp, weight = 600, color = p.muted) } }
                 Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).press("Letters on the cube") { app.prefs.update { it.copy(blindLetters = !it.blindLetters) } }, Alignment.Center) { Label("Aa", 18.sp, weight = 700, color = if (settings.blindLetters) p.accent else p.muted) }
                     IconKey(Glyph.Tune, "Scheme and hold") { options = true }
@@ -131,7 +135,7 @@ fun BlindPage() {
         // Solved: the page turns the colour of a ready timer. Tap for the next one.
         if (win.value > 0f) Box(Modifier.fillMaxSize().press("Next scramble") { next() }, Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) { val c = Offset(size.width * .75f, size.height * .93f); drawCircle(p.ready, hypot(size.width, size.height) * win.value, c) }
-            if (win.value > .5f) Icon(Glyph.Check, size = 190.dp, color = p.onFlood, weight = 2.2f)
+            Icon(Glyph.Check, Modifier.graphicsLayer { val k = ((win.value - .45f) / .55f).coerceIn(0f, 1f); alpha = k; scaleX = .6f + .4f * k; scaleY = scaleX }, size = 190.dp, color = p.onFlood, weight = 2.2f)
         }
         Sheet(options, { options = false }) {
             val colors = Stickers.of(settings.cube.vivid)
@@ -155,14 +159,15 @@ fun Swatch(color: Color, on: Boolean, label: String, modifier: Modifier = Modifi
 @Composable
 private fun MemoRow(corners: Boolean, memo: String, on: Boolean, off: Int, parity: Boolean, answer: String?, onClick: () -> Unit) {
     val p = palette; val back by animateColorAsState(if (on) p.raise else Color.Transparent, label = "memo")
-    Row(Modifier.fillMaxWidth().height(if (answer != null) 68.dp else 50.dp).press(if (corners) "Corners" else "Edges", onClick = onClick).clip(RoundedCornerShape(18.dp)).background(back).padding(horizontal = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    val tall by animateDpAsState(if (answer != null) 68.dp else 50.dp, label = "tall"); var said by remember { mutableStateOf(answer) }; if (answer != null) said = answer
+    Row(Modifier.fillMaxWidth().height(tall).press(if (corners) "Corners" else "Edges", onClick = onClick).clip(RoundedCornerShape(18.dp)).background(back).padding(horizontal = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         CellIcon(corners, if (on) p.accent else p.muted)
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Pairs(memo, 21, p.ink); if (on) Box(Modifier.size(2.5.dp, 24.dp).clip(CircleShape).background(p.accent)) }
-            if (answer != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Pairs(answer, 16, p.accent) }
+            Unfold(answer != null) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Pairs(said.orEmpty(), 16, p.accent) } }
         }
-        if (parity) Icon(Glyph.Parity, size = 20.dp, color = p.danger)
-        if (off > 0) Label("×$off", 16.sp, weight = 700, color = p.danger)
+        Reveal(parity) { Icon(Glyph.Parity, size = 20.dp, color = p.danger) }
+        Swap(off) { if (it > 0) Label("×$it", 16.sp, weight = 700, color = p.danger) }
     }
 }
 @Composable private fun Pairs(memo: String, size: Int, color: Color) { for (pair in Blind.pairs(memo)) if (pair == "${Blind.PARITY}") Icon(Glyph.Parity, size = size.dp, color = color) else Label(pair, size.sp, weight = 600, mono = true, color = color) }

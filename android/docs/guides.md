@@ -9,7 +9,7 @@
 **Add an icon.** An entry in `Glyph` (`design/Icons.kt`): an SVG path on a 24-unit grid, drawn as a 1.9 stroke.
 
 **Change or add a rank.** Thresholds are `LADDER` and materials `MATERIAL`, in the same order, in `core/Titles.kt`; the colours of
-its words are a line in `DYES` (`reward/RankLook.kt`), copied from `CT/assets/rank-cards.css`. Its pictures are rendered by the
+its words are a line in `DYES` (`reward/RankLook.kt`), copied from `CT/assets/rank-cards.css`. What it adds when it unlocks is in `reward/RankWorlds.kt`, after `CT/assets/reward-ranks.js`. Its pictures are rendered by the
 web project (`CT/tools/ranks/README.md`) and named after the material. Look at it with the routes `stats-<level>`,
 `stats-<level>-rusty`, `ranks-<level>` and `reward-unlock-<level>`.
 
@@ -19,8 +19,10 @@ web project (`CT/tools/ranks/README.md`) and named after the material. Look at i
 of them. Keep it equal to `CT/assets/intro.js`.
 
 **Add an effect.** A value in `Effect` (`core/Titles.kt`), when it happens in `Titles.reward`, how long it lasts
-and what it draws in `reward/RewardStage.kt` (or `TitleStage.kt` if it belongs on a rank card), and a sample in `reward/Samples.kt` (route `reward-<name>`),
+and what it draws, an `Act` in `reward/RewardStage.kt` (or `TitleStage.kt` if it belongs on a rank card), and a sample in `reward/Samples.kt` (route `reward-<name>`),
 and its icon in `EFFECTS` (`settings/DebugPage.kt`).
+
+**Add a timer style.** A name in `TimerStyle` (`data/Prefs.kt`) and an object in `timer/TimerLooks.kt` with what it draws at the inspection, the start and the expiry; what it leaves out is Water's. Its stop is an `Act` chosen in `Act.stop` (`reward/RewardStage.kt`), like `reward/Compass.kt` and `reward/Cloth.kt`, which share `reward/Touched.kt`. The running time may be hidden: draw nothing that depends on it. See each moment from the debug panel, under Timer; the stop is Ripple, under Effects.
 
 **Add a debug tool.** A line in `TOOLS` (`settings/DebugPage.kt`) with its name and content.
 
@@ -39,3 +41,8 @@ then add it to `Model` (`data/Prefs.kt`) and its surface to `CubePainter`.
 
 **Change what is saved for a solve.** `Solve` (`core/Model.kt`), `LibraryFile`, a new version in `Database`
 (`onUpgrade`), and `Merge.same` if both devices share it.
+
+**Add a haptic cue.** An entry in `feel/Cue.kt` and its phrase in `feel/Voices.kt` (`underway` if it belongs to a turn not yet completed: Settings can silence those); play it with `LocalFeel.current.play(...)`.
+Controls made with `press` already have one (`cue =`). Never call Android's vibrator from a screen.
+
+**Tune how the cube turns.** The constants of `core/Ratchet.kt`, in quarters of finger movement; `RatchetTest` says what must hold.

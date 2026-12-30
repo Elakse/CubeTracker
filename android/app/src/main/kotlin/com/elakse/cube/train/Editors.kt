@@ -55,10 +55,11 @@ private enum class Step { Sets, NewSet, Rename, NewCase, NewGroup, Groups }
 fun SetSheet(open: Boolean, active: AlgSet?, onClose: () -> Unit) {
     val app = LocalApp.current; val state = LocalState.current; val sets = workspace().sets; val p = palette
     var step by remember { mutableStateOf(Step.Sets) }
-    LaunchedEffect(open) { if (open) step = if (active == null) Step.NewSet else Step.Sets }
+    LaunchedEffect(open) { if (open) step = Step.Sets }
     Sheet(open, onClose) {
         when (step) {
             Step.Sets -> {
+                val missing = Trainer.builtinKeys - sets.mapNotNull { it.builtin }.toSet()
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                     items(sets, { it.id }) { s ->
                         SheetRow(s.name, { app.prefs.update { it.copy(algSet = s.id) }; onClose() }, on = s.id == active?.id) { Label("${s.cases.size}", 15.sp, color = p.muted) }
@@ -70,7 +71,10 @@ fun SetSheet(open: Boolean, active: AlgSet?, onClose: () -> Unit) {
                         IconKey(Glyph.Cube, "New case") { step = Step.NewCase }; IconKey(Glyph.Layers, "Groups") { step = Step.Groups }; IconKey(Glyph.Edit, "Rename set") { step = Step.Rename }
                         IconKey(Glyph.Trash, "Delete set") { state.undo.action = app.store.swapSets(sets - active); onClose() }
                     }
-                    if (sets.none { it.builtin == "pll" } || sets.none { it.builtin == "oll" }) IconKey(Glyph.Reset, "Restore PLL and OLL") { app.store.saveSets(sets + Trainer.builtin().filter { b -> sets.none { it.builtin == b.builtin } }); onClose() }
+                    if (missing.isNotEmpty()) IconKey(Glyph.Reset, "Restore built-in sets") {
+                        app.store.saveSets(sets + Trainer.builtin(missing))
+                        onClose()
+                    }
                 }
             }
             Step.NewSet -> NameField("", "Set", { n -> sets.none { it.name.equals(n, true) } }) { n -> val s = AlgSet(newId(), n, emptyList(), emptyList()); app.store.saveSets(sets + s); app.prefs.update { it.copy(algSet = s.id) }; onClose() }

@@ -1,6 +1,7 @@
 package com.elakse.cube.solver
 
-import android.view.HapticFeedbackConstants
+import com.elakse.cube.design.Reveal
+import com.elakse.cube.design.Swap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -29,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +50,8 @@ import com.elakse.cube.design.Label
 import com.elakse.cube.design.MainKey
 import com.elakse.cube.design.TopRow
 import com.elakse.cube.design.palette
+import com.elakse.cube.feel.Cue
+import com.elakse.cube.feel.LocalFeel
 import com.elakse.cube.ui.LocalApp
 import com.elakse.cube.ui.settings
 import kotlin.math.abs
@@ -63,7 +65,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun GuideStop(cube: RealCube, onLeave: () -> Unit) {
-    val app = LocalApp.current; val view = LocalView.current; val p = palette; val look = settings().cube.copy(shadow = false)
+    val app = LocalApp.current; val feel = LocalFeel.current; val p = palette; val look = settings().cube.copy(shadow = false)
     val start = remember { Cube.of(cube.faces) }
     val moves by produceState<List<String>?>(null) { value = withContext(Dispatchers.Default) { if (start.solved) emptyList() else Alg.tokens(app.scrambles.solver.solve(start)) } }
     var step by remember { mutableIntStateOf(0) }
@@ -72,21 +74,22 @@ fun GuideStop(cube: RealCube, onLeave: () -> Unit) {
     val over = list != null && step > list.size
     val move = list?.getOrNull(step - 1)
     val before = remember(list, step) { start.copy().also { c -> list?.take((step - 1).coerceAtLeast(0))?.forEach { c.turn(Turn.of(it)) } } }
+    val still = remember(before) { Pose.of(before) }
     val turned = remember(step) { Animatable(0f) }
     LaunchedEffect(move, step) {
         if (move == null) return@LaunchedEffect
         val quarters = abs(Turn.of(move).quarters)
-        while (true) { turned.snapTo(0f); delay(450); turned.animateTo(1f, tween(1300 * quarters, easing = FastOutSlowInEasing)); delay(900) }
+        while (true) { turned.snapTo(0f); delay(450); turned.animateTo(1f, tween(1300 * quarters, easing = FastOutSlowInEasing)); feel.play(Cue.Notch(quarters > 1)); delay(900) }
     }
-    LaunchedEffect(over) { if (over) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); Animatable(orbit.yaw).animateTo(orbit.yaw + 360f, tween(5200, easing = LinearEasing)) { orbit.yaw = value } } }
-    fun go(to: Int) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); step = to; orbit.yaw = FACING; orbit.pitch = 0f }
+    LaunchedEffect(over) { if (over) { feel.play(Cue.Solved); Animatable(orbit.yaw).animateTo(orbit.yaw + 360f, tween(5200, easing = LinearEasing)) { orbit.yaw = value } } }
+    fun go(to: Int) { step = to; orbit.yaw = FACING; orbit.pitch = 0f }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopRow(if (list == null || move == null) "" else "$step / ${list.size}", { cube.stop = Stop.Check }) { if (move != null) IconKey(Glyph.Scan, "Lost? Scan again") { cube.rescan() } }
+        TopRow(if (list == null || move == null) "" else "$step / ${list.size}", { cube.stop = Stop.Check }) { Reveal(move != null) { IconKey(Glyph.Scan, "Lost? Scan again") { cube.rescan() } } }
         val part by animateFloatAsState(if (list.isNullOrEmpty()) 0f else (step - 1f).coerceAtLeast(0f) / list.size, label = "progress")
         Box(Modifier.fillMaxWidth().padding(horizontal = Grid.margin).height(4.dp).clip(CircleShape).background(p.raise)) { Box(Modifier.fillMaxWidth(part).height(4.dp).clip(CircleShape).background(p.accent)) }
-        CubePicture(if (move == null || turned.value == 0f) Pose.of(before) else Pose(before.colours(), Turn.of(move), turned.value), look, orbit, Modifier.weight(1f).fillMaxWidth().padding(8.dp).orbit(orbit))
-        AnimatedContent(step to (list == null), Modifier.fillMaxWidth().height(136.dp).padding(horizontal = 24.dp), label = "words") { (at, waiting) ->
+        CubePicture(if (move == null || turned.value == 0f) still else still.turning(Turn.of(move), turned.value), look, orbit, Modifier.weight(1f).fillMaxWidth().padding(8.dp).orbit(orbit))
+        Swap(step to (list == null), Modifier.fillMaxWidth().height(136.dp).padding(horizontal = 24.dp)) { (at, waiting) ->
             val m = list?.getOrNull(at - 1)
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 when {
@@ -103,7 +106,7 @@ fun GuideStop(cube: RealCube, onLeave: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
             if (list != null) {
-                if (step > 0 && !over) BarKey(Glyph.Back, "Back one turn") { go(step - 1) }
+                Reveal(step > 0 && !over) { BarKey(Glyph.Back, "Back one turn") { go(step - 1) } }
                 val text = if (over) "Done" else if (step == 0) (if (list.isEmpty()) "Next" else "Ready") else if (step == list.size) "Last one, done" else "Done, next"
                 MainKey(text, { if (over) onLeave() else go(step + 1) }, Modifier.weight(1f)) { ink -> Icon(if (step == 0) Glyph.Next else Glyph.Check, color = ink, weight = 2.4f); Label(text, 18.sp, weight = 700, color = ink) }
             } else Box(Modifier.height(Grid.bar))

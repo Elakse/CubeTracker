@@ -32,7 +32,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ size: body.length, mimeType: "video/webm" }));
       return;
     }
-    if (req.method === "GET") {
+    if (req.method === "GET" || req.method === "HEAD") {
       const body = videos.get(id);
       if (!body) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, {
@@ -40,7 +40,7 @@ const server = http.createServer(async (req, res) => {
         "Content-Length": body.length,
         "Accept-Ranges": "bytes",
       });
-      res.end(body);
+      res.end(req.method === "HEAD" ? undefined : body);
       return;
     }
     if (req.method === "DELETE") {
@@ -184,6 +184,14 @@ const server = http.createServer(async (req, res) => {
     await page.locator("#solve-video").click();
     assert.equal(await page.locator("#solve-video").evaluate((video) => video.paused), true);
     await page.screenshot({ path: path.join(output, "solve-video.png") });
+    // The exported file is another video, with the time and the logo in its picture.
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator('[data-action="export-video"]').click()]);
+    assert.match(download.suggestedFilename(), /^QBo [\dm.]+ \d{4}-\d\d-\d\d\.(mp4|webm)$/);
+    const exported = path.join(output, `exported${path.extname(download.suggestedFilename())}`);
+    await download.saveAs(exported);
+    assert.ok(fs.statSync(exported).size > 1000);
+    assert.notDeepEqual(fs.readFileSync(exported), [...videos.values()].at(-1));
+
     assert.deepEqual(errors, []);
     console.log("PASS: configurable camera capture, immediate hold-mode recording, async video storage and balanced looping player.");
   } finally {

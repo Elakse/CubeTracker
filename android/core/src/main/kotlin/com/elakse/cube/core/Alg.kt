@@ -23,6 +23,9 @@ object Alg {
         if ('2' in it) it else if (it.endsWith("'")) it.dropLast(1) else "$it'"
     }
 
+    /** The turns that make [scramble] on a cube already held as [hold] says, as they are seen from there. */
+    fun held(scramble: String, hold: String): List<String> = runCatching { tokens(if (hold.isEmpty()) scramble else normalize(inverse(hold) + " " + scramble)) }.getOrElse { emptyList() }
+
     // Which slice a rotated slice axis becomes, and whether its direction flips.
     private val SLICE_AS = mapOf(
         Face.L to ("M" to false), Face.R to ("M" to true), Face.D to ("E" to false),

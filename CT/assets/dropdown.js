@@ -147,7 +147,10 @@
       open = null;
       this.menu.classList.remove("show");
       if (this.menu.matches(":popover-open")) this.menu.hidePopover();
-      this.menu.remove();
+      /* It leaves the page once it has faded, unless it was opened again meanwhile. */
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches || !this.root.isConnected;
+      if (still) this.menu.remove();
+      else setTimeout(() => { if (!this.isOpen) this.menu.remove(); }, 190);
       this.root.classList.remove("open");
       this.trigger.setAttribute("aria-expanded", "false");
       if (restoreFocus) this.trigger.focus({ preventScroll: true });

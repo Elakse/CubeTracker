@@ -27,6 +27,9 @@ class TimerEngine(private val scope: CoroutineScope, private val rules: () -> Ru
         fun mayStart(): Boolean = true
         fun attemptBegan(inspecting: Boolean) {}
         fun attemptDropped() {}
+        /** The finger has landed and the light begins to spread, or has left before time. */
+        fun holding() {}
+        fun letGo() {}
         fun ready() {}
         fun started() {}
         fun cue(second: Int) {}
@@ -38,25 +41,34 @@ class TimerEngine(private val scope: CoroutineScope, private val rules: () -> Ru
     var touch by mutableStateOf(Offset.Zero); private set
     var startedAt by mutableLongStateOf(0L); private set
     var inspectingSince by mutableLongStateOf(0L); private set
-    private var inspected = false
+    /** When the inspection ran out without a start, or 0. */
+    var expiredAt by mutableLongStateOf(0L); private set
+    private var inspected by mutableStateOf(false)
     private var hold: Job? = null
     private var watch: Job? = null
     private var restartAt = 0L
     private var swallow = false
 
+    /** The inspection is being counted, also while the finger is already down to start. */
+    val inspecting get() = phase == Phase.Inspecting || (inspected && (phase == Phase.Holding || phase == Phase.Ready))
     val busy get() = phase == Phase.Inspecting || phase == Phase.Holding || phase == Phase.Ready || phase == Phase.Running
     /** Everything but the time steps aside. */
     val focused get() = phase == Phase.Ready || phase == Phase.Running || phase == Phase.Inspecting || (phase == Phase.Holding && inspected)
 
+    /** Starting takes holding, and not just a touch. */
+    val holds get() = rules().let { !it.tapToStart && !it.inspection }
+    /** False for a moment after stopping, when a second hand can still be landing. */
+    fun rested(time: Long) = time >= restartAt
+
     fun down(at: Offset, time: Long) {
-        if (phase == Phase.Running) { stop(time); swallow = true; return }
+        if (phase == Phase.Running) { touch = at; stop(time); swallow = true; return }
         if (phase == Phase.Holding || phase == Phase.Ready || time < restartAt || !events.mayStart()) { swallow = phase != Phase.Holding && phase != Phase.Ready; return }
-        swallow = false; touch = at
+        swallow = false; touch = at; expiredAt = 0L
         val r = rules()
         if (r.inspection && phase != Phase.Inspecting) { inspected = true; inspectingSince = time; phase = Phase.Inspecting; swallow = true; events.attemptBegan(true); watchInspection(); return }
         if (phase != Phase.Inspecting) { inspected = false; events.attemptBegan(false) }
         if (r.tapToStart) { phase = Phase.Ready; events.ready(); return }
-        phase = Phase.Holding
+        phase = Phase.Holding; events.holding()
         hold = scope.launch { delay(HOLD_MS); if (phase == Phase.Holding) { phase = Phase.Ready; events.ready() } }
     }
 
@@ -64,7 +76,7 @@ class TimerEngine(private val scope: CoroutineScope, private val rules: () -> Ru
         hold?.cancel()
         if (swallow) { swallow = false; return }
         when (phase) {
-            Phase.Holding -> if (inspected) phase = Phase.Inspecting else { phase = Phase.Idle; events.attemptDropped() }
+            Phase.Holding -> { events.letGo(); if (inspected) phase = Phase.Inspecting else { phase = Phase.Idle; events.attemptDropped() } }
             Phase.Ready -> { watch?.cancel(); startedAt = time; penalty = if (inspected) judge(time) else Penalty.None; phase = Phase.Running; events.started() }
             else -> Unit
         }
@@ -86,13 +98,13 @@ class TimerEngine(private val scope: CoroutineScope, private val rules: () -> Ru
                 if (second < 17) events.cue(second)
             }
             hold?.cancel(); swallow = true
-            phase = Phase.Stopped; restartAt = SystemClock.uptimeMillis() + COOLDOWN_MS
+            expiredAt = SystemClock.uptimeMillis(); phase = Phase.Stopped; restartAt = expiredAt + COOLDOWN_MS
             events.finished(0, Penalty.Dnf)
         }
     }
 
     /** Leaves an attempt without recording it. */
-    fun cancel() { hold?.cancel(); watch?.cancel(); if (busy) events.attemptDropped(); swallow = false; phase = Phase.Idle }
+    fun cancel() { hold?.cancel(); watch?.cancel(); if (busy) { events.letGo(); events.attemptDropped() }; swallow = false; phase = Phase.Idle }
     fun reset() { if (!busy) phase = Phase.Idle }
 
     companion object { const val HOLD_MS = 350L; const val COOLDOWN_MS = 600L }

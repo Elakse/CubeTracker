@@ -43,6 +43,7 @@
     expand: "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",
     check: "m5 12 4 4L19 6",
     trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
+    user: "M20 21a8 8 0 0 0-16 0M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z",
     folder: "M3 7V4h6l2 3h10v13H3V7Z",
     sun: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
     moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z",
@@ -222,7 +223,7 @@
       insightsRange: 1000,
       active: null,
       theme: "system",
-      accent: "forest",
+      accent: "qbo",
       cubeMode: "3d",
       cubePalette: "classic",
       cubeFinish: "standard",
@@ -234,6 +235,7 @@
       cubeCross: "D",
       scrambleAnimation: true,
       rewardAnimations: true,
+      timerStyle: "water",
       libraryGroup: true,
       targets: {},   // the time to beat, per category; Insights and the library share it
       cubeLogos: true,
@@ -261,7 +263,7 @@
     view = "timer",
     server = false,
     serverPatches = false,   // the server can save one change at a time
-    dataLocation = null,     // where the server keeps the library: { path, synced }
+    dataLocation = null,     // where the server keeps the library: { path, database }
     saveChain = Promise.resolve(),
     dirty = false,
     writeError = false,
@@ -275,7 +277,7 @@
     libraryCtl = null,       // the mounted library component, null on every other screen
     insightsCtl = null,      // the mounted insights component, null on every other screen
     blindCtl = null,         // the Blind screen (practice and scheme editor), null elsewhere
-    insightsSeen = false,    // charts draw in once per visit to the Insights screen, not on every re-render
+    insightsPage = "",       // the screen of Insights that is open, "" for its front
     playCtl = null,
     virtualSessions = new Map(),
     scene = null,
@@ -337,7 +339,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let motion = null, recordCache = null, demoRaf = 0, demoEffect = "sub-10";
   function effects() {
-    if (!motion && typeof CTEffects !== "undefined") motion = new CTEffects.Motion();
+    if (!motion && typeof CTEffects !== "undefined") motion = new CTEffects.Motion(pref.timerStyle);
     return motion;
   }
   function recordProfile() {
@@ -374,8 +376,10 @@
     pref.timerMeanRange = "all";
   if (!["system", "light", "dark", "contrast"].includes(pref.theme))
     pref.theme = "system";
-  if (!["forest", "ocean", "violet", "ember"].includes(pref.accent))
-    pref.accent = "forest";
+  // Two accents gave their place to others: whoever had them gets what is there now.
+  pref.accent = { forest: "qbo", violet: "green" }[pref.accent] || pref.accent;
+  if (!["qbo", "ocean", "green", "ember"].includes(pref.accent))
+    pref.accent = "qbo";
   if (!Object.hasOwn(CUBE_PALETTES, pref.cubePalette)) pref.cubePalette = "classic";
   if (pref.cubeFinish === "realistic") pref.cubeFinish = "tiles";
   if (!Object.hasOwn(CUBE_MODELS, pref.cubeFinish)) pref.cubeFinish = "standard";
@@ -390,6 +394,7 @@
     pref.cubeQuality = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 4) <= 4 ? "low" : "balanced";
   if (typeof pref.scrambleAnimation !== "boolean") pref.scrambleAnimation = true;
   if (typeof pref.rewardAnimations !== "boolean") pref.rewardAnimations = true;
+  if (!Object.hasOwn(CTTimerStyles.STYLES, pref.timerStyle)) pref.timerStyle = CTTimerStyles.DEFAULT;
   if (typeof pref.libraryGroup !== "boolean") pref.libraryGroup = true;
   if (!pref.targets || typeof pref.targets !== "object" || Array.isArray(pref.targets)) pref.targets = {};
   if (typeof pref.cubeLogos !== "boolean") pref.cubeLogos = true;
@@ -452,6 +457,11 @@
   darkQuery.addEventListener?.("change", () => {
     if (pref.theme === "system") applyTheme();
   });
+  /* Something the whole page wears at once: the old look melts into the new one. */
+  function crossFade(apply) {
+    if (reduced || typeof document.startViewTransition !== "function") { apply(); return; }
+    document.startViewTransition(apply).ready.catch(() => {});
+  }
   applyTheme();
   // One switch for every reward: effects, the rank cards' moving materials and the title label.
   // Off by choice (Settings) or because the device asks for reduced motion.
@@ -778,12 +788,23 @@
       body: JSON.stringify({ revision: state.revision, ...body }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Could not save your solves.");
+    if (!res.ok) throw Object.assign(new Error(data.error || "Could not save your solves."), { status: res.status });
     state.revision = data.revision;
     // Only the file names are taken from a full save: adopting the rest would undo an
     // edit made while it was in flight.
     for (const c of data.categories ? state.categories : [])
       c.file = data.categories.find((d) => d.id === c.id)?.file || c.file;
+  }
+  /* Takes the library as the server has it, with these changes and any still waiting on top. */
+  async function rebase(ops = []) {
+    const res = await fetch("/api/library"), data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Your solves could not be read.");
+    delete data.capabilities; delete data.location;
+    CTLibraryOps.applyOps(data, [...ops, ...unsaved.ops]);
+    state = data;
+    recordCache = null;
+    if (!state.categories.some((c) => c.id === pref.active)) { pref.active = state.categories[0]?.id || null; savePref(); }
+    if (!timerBusy()) render();
   }
   function persist(preserveRecordCache = false, defer = false, change = null) {
     if (!preserveRecordCache) recordCache = null;
@@ -822,7 +843,14 @@
               categoryTypesVersion: state.categoryTypesVersion,
               archivedCategories: state.archivedCategories || [],
             });
-          else await sendChanges("PATCH", { ops });
+          else await sendChanges("PATCH", { ops }).catch(async (error) => {
+            // The library moved on: another window, or another device through the cloud. A few named
+            // changes can go on top of what is there now.
+            if (error.status !== 409) throw error;
+            await rebase(ops);
+            await sendChanges("PATCH", { ops });
+          });
+          account?.changed();
           writeError = false;
           if (generation === saveGeneration || (!unsaved.whole && !unsaved.ops.length)) dirty = false;
           try {
@@ -853,6 +881,7 @@
     enqueue();
     return saveChain;
   }
+  const holds = (handle, name) => handle.getFileHandle(name).then(() => true, () => false);
   let folderHandle = null,
     folderManifestText = null,
     folderChain = Promise.resolve();
@@ -917,6 +946,7 @@
         id: "cubetracker",
         mode: "readwrite",
       });
+      if (await holds(selectedFolder, "library.db") || await holds(selectedFolder, "data-location.json")) throw new Error("This folder belongs to the installed app. Open Start CubeTracker.cmd there.");
       const recent = await selectedFolder.getFileHandle(".cubetracker.journal").then((h) => h.getFile()).catch(() => null);
       if (recent?.size) throw new Error("This folder has solves the launcher has not finished filing. Open Start CubeTracker.cmd there first.");
       const manifestText = await readFolderManifest(selectedFolder);
@@ -1040,7 +1070,7 @@ ${rankCard(status, true)}
       l = 38, r = 12, t = 12, b = 26;
     let min = Infinity, max = -Infinity;
     for (const v of finite) { if (v < min) min = v; if (v > max) max = v; }
-    const axis = CTInsights.niceTicks(min, max, Math.max(2, Math.min(5, Math.floor((h - t - b) / 34)))),
+    const axis = CTInsightsModel.niceTicks(min, max, Math.max(2, Math.min(5, Math.floor((h - t - b) / 34)))),
       x = (i) => l + (i / Math.max(1, data.length - 1)) * (w - l - r),
       y = (v) => t + (1 - (v - axis.min) / (axis.max - axis.min)) * (h - t - b),
       digits = axis.step % 1 ? 1 : 0;
@@ -1069,7 +1099,7 @@ ${rankCard(status, true)}
     });
     svg += `<path class="chart-average" d="${d}"/>`;
     // Fitted to the solves themselves, so it shows the direction of the underlying times.
-    const fit = CTInsights.regression(times);
+    const fit = CTInsightsModel.regression(times);
     if (fit) {
       const inside = (v) => y(Math.max(axis.min, Math.min(axis.max, v))).toFixed(1);
       svg += `<path class="chart-trend" d="M${x(fit.i0).toFixed(1)},${inside(fit.v0)}L${x(fit.i1).toFixed(1)},${inside(fit.v1)}"/>`;
@@ -1116,7 +1146,8 @@ ${rankCard(status, true)}
     return `<section class="panel cube-panel"><div class="panel-heading"><div><h2>Scramble</h2>${label ? `<p class="cube-scramble-label${invalid ? " is-flagged" : ""}">${invalid ? icon("warning") : ""}${label}</p>` : ""}</div></div><div id="cube-mount"></div><div class="cube-bottom"><p class="scramble-mini" data-copyable>${esc(currentScramble)}</p><button class="btn btn-dark" data-action="practice">${icon("play")}Solve ${icon("arrow")}</button></div></section>`;
   }
   const activityMonths = () => (innerWidth < 600 ? 3 : innerWidth < 1050 ? 4 : 6);
-  function activity(data) {
+  /* The calendar, a block per month, with the bubble that says how many solves a day had. Shared with Insights. */
+  function monthBlocks(data, countMonths) {
     const dayCounts = new Map();
     for (const s of data) {
       const k = solveDay(s);
@@ -1124,7 +1155,6 @@ ${rankCard(status, true)}
     }
     const last = new Date();
     last.setHours(12, 0, 0, 0);
-    const countMonths = activityMonths();
     const first = new Date(last.getFullYear(), last.getMonth() - countMonths + 1, 1, 12);
     let max = 1, activeDays = 0, total = 0;
     for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
@@ -1148,7 +1178,11 @@ ${rankCard(status, true)}
       }
       months += `<div class="activity-month"><h3>${start.toLocaleDateString("en", { month: "short" })}${m === 0 || start.getMonth() === 0 ? `<span>${start.getFullYear()}</span>` : ""}</h3><div class="calendar-weekdays" aria-hidden="true">${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span>${x}</span>`).join("")}</div><div class="month-grid">${cells}</div></div>`;
     }
-    return `<section class="panel panel-pad activity-panel" data-months="${countMonths}"><div class="panel-heading"><h2 title="${activeDays} active days · ${total.toLocaleString()} solves · ${countMonths} months">Activity</h2><div class="heat-legend"><span>Less</span>${[0,1,2,3,4].map(x => `<i class="heat-cell" data-level="${x}"></i>`).join("")}<span>More</span></div></div><div class="activity-months" style="--months:${countMonths}">${months}</div><div id="activity-day-popover" class="activity-popover" role="status" hidden></div></section>`;
+    return { activeDays, total, html: `<div class="activity-months" style="--months:${countMonths}">${months}</div><div id="activity-day-popover" class="activity-popover" role="status" hidden></div>` };
+  }
+  function activity(data) {
+    const countMonths = activityMonths(), { activeDays, total, html } = monthBlocks(data, countMonths);
+    return `<section class="panel panel-pad activity-panel" data-months="${countMonths}"><div class="panel-heading"><h2 title="${activeDays} active days · ${total.toLocaleString()} solves · ${countMonths} months">Activity</h2><div class="heat-legend"><span>Less</span>${[0,1,2,3,4].map(x => `<i class="heat-cell" data-level="${x}"></i>`).join("")}<span>More</span></div></div>${html}</section>`;
   }
   function overview() {
     const a = rangeSolves();
@@ -1260,11 +1294,13 @@ ${rankCard(status, true)}
         // of prepending a duplicate on top of a stale list.
         const wanted = [];
         for (let i = 0; i < panelCount && i < total; i++) wanted.push(current[total - 1 - i].id);
-        const shown = $$(".solve-entry", list).map(
+        const shown = $$(".solve-entry:not(.is-leaving)", list).map(
           (entry) => entry.querySelector("[data-solve]")?.dataset.solve,
         );
         const unchanged =
           shown.length === wanted.length && wanted.every((id, i) => id === shown[i]);
+        const gone = shown.findIndex((id, i) => id !== wanted[i]);
+        const oneGone = !unchanged && gone >= 0 && shown.length >= wanted.length && shown.slice(gone + 1).every((id, i) => id === wanted[gone + i]);
         const prependOnly =
           !unchanged &&
           shown.length > 0 &&
@@ -1274,9 +1310,15 @@ ${rankCard(status, true)}
           wanted.every((id, i) => i === 0 || id === shown[i - 1]);
         if (prependOnly) {
           list.insertAdjacentHTML("afterbegin", solveRow(current.at(-1), total));
-          $$(".solve-entry", list)
+          foldRow($(".solve-entry", list), true);
+          $$(".solve-entry:not(.is-leaving)", list)
             .slice(panelCount)
             .forEach((entry) => entry.remove());
+        } else if (oneGone) {
+          const entry = $$(".solve-entry:not(.is-leaving)", list)[gone];
+          entry.classList.add("is-leaving");   // no longer one of them: the numbers skip it while it goes
+          foldRow(entry, false);
+          if (wanted.length === shown.length) $$(".solve-entry:not(.is-leaving)", list).at(-1).insertAdjacentHTML("afterend", solveRow(current[total - wanted.length], total - wanted.length + 1));
         } else if (!unchanged) {
           const scroll = list.scrollTop;
           panelObserver?.disconnect();
@@ -1285,7 +1327,7 @@ ${rankCard(status, true)}
           list.scrollTop = Math.min(scroll, Math.max(0, list.scrollHeight - list.clientHeight));
           bindSolvePanel();
         }
-        $$(".solve-entry", list).forEach((entry, index) => {
+        $$(".solve-entry:not(.is-leaving)", list).forEach((entry, index) => {
           entry.querySelector(".solve-entry-num").textContent = `#${total - index}`;
         });
         const sentinel = $("#solve-sentinel");
@@ -1296,6 +1338,13 @@ ${rankCard(status, true)}
     panelIdleHandle = typeof requestIdleCallback === "function"
       ? requestIdleCallback(refreshPanel, { timeout: 700 })
       : setTimeout(refreshPanel, 60);
+  }
+  /* A row of the solve panel opens its place, or closes it behind. */
+  function foldRow(row, opening) {
+    if (reduced || !row?.animate) { if (!opening) row?.remove(); return; }
+    const open = { height: `${row.offsetHeight}px`, opacity: 1 }, shut = { height: "0px", opacity: 0, paddingTop: 0, paddingBottom: 0 };
+    row.style.overflow = "hidden";
+    row.animate(opening ? [shut, open] : [open, shut], { duration: opening ? 340 : 240, easing: "cubic-bezier(.2, .8, .2, 1)" }).onfinish = () => { if (opening) row.style.overflow = ""; else row.remove(); };
   }
   function refreshTimerAfterRecord(last) {
     const card = $(".timer-card");
@@ -1445,19 +1494,34 @@ ${rankCard(status, true)}
   /* What the Insights component needs from the app (see the header of insights.js). */
   function insightsContext() {
     return {
-      animate: !insightsSeen,
+      page: () => insightsPage,
+      setPage: (id) => { insightsPage = id; history.replaceState(null, "", `#insights${id ? `/${id}` : ""}`); },
+      title: (name, back) => {
+        const h1 = $(".page-title h1");
+        h1.innerHTML = back ? `<button class="title-back" aria-label="Back to Insights">${icon("left")}<span>${name}</span></button>` : name;
+        if (back) h1.firstElementChild.onclick = back;
+      },
+      all: solves,
       data: rangeSolves,
+      status: () => recordProfile()?.sub || { count: solves().length, ready: false, best: Infinity, current: Infinity, threshold: null, tier: 0, rusty: false },
+      ladder: CTEffects.SPECIAL,
+      interval: CTEffects.interval,
       target: targetTime,
+      setTarget: (v) => { pref.targets[active().id] = v; savePref(); },
       value: C.value,
       format: fmt,
       average: C.average,
-      bestAverage: C.bestAverage,
-      ranged: () => rangeSolves().length < solves().length,
-      subSeries: C.subSeries,
-      stats: C.stats,
+      rolling: C.rolling,
       dateOf: dated,
       dayLabel: shortDate,
-      number: (s) => solves().indexOf(s) + 1,
+      /* Only what was turned against the clock: the turns of inspection and those of the whole cube are left out. */
+      replay: (s) => (s.reconstruction ? { ms: s.rawMs, at: s.reconstruction.moves.slice(s.reconstruction.inspectionCount || 0).filter((m) => !/^[xyz]/.test(m.move)).map((m) => m.atMs) } : null),
+      virtual: () => V.isVirtual(active()),
+      months: (list, n) => monthBlocks(list, n).html,
+      rankLayers: Rank.layers,
+      mountRank: Rank.mount,
+      unmountRank: Rank.unmount,
+      ranks,
       esc,
       icon,
       open: openSolve,
@@ -1465,13 +1529,11 @@ ${rankCard(status, true)}
     };
   }
   function insights() {
-    return heading("Insights", rangeSelect()) + `<div id="insights-host">${'<div class="skeleton"></div>'.repeat(3)}</div>`;
+    return heading("Insights", rangeSelect()) + '<div id="insights-host"></div>';
   }
   function bindInsights() {
     const host = $("#insights-host");
-    if (!host) return;
-    insightsCtl = CTInsights.create(host, insightsContext());
-    insightsSeen = true;
+    if (host) insightsCtl = CTInsights.create(host, insightsContext());
   }
   // ---------------------------------------------------------------- Trainer
   // A case is whatever its algorithm solves: the cube on a card is the solved
@@ -2577,6 +2639,7 @@ ${rankCard(status, true)}
     cancelPanelRefresh();
     if (!preserveEffects) cancelAnimationFrame(demoRaf);
     if (!timerBusy() && !preserveEffects) motion?.clear();
+    if (!timerBusy() && !scramblePending) fitScramble();
     playCtl?.destroy();
     playCtl = null;
     scene?.destroy();
@@ -2592,7 +2655,6 @@ ${rankCard(status, true)}
     insightsCtl = null;
     blindCtl?.destroy();
     blindCtl = null;
-    if (view !== "insights") insightsSeen = false;
     trainerObserver?.disconnect();
     trainerObserver = null;
     trainerResizeObserver?.disconnect();
@@ -2698,6 +2760,7 @@ ${rankCard(status, true)}
     if (timerBusy()) return;
     motion?.clear();
     view = next;
+    insightsPage = "";
     history.replaceState(null, "", "#" + view);
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -2747,17 +2810,17 @@ ${rankCard(status, true)}
 
   // Where one sticker sits, in the page's own 3D space. Shared so a still case
   // preview is the same cube as the interactive one, minus the scene around it.
+  // The lamp over the standard cube, in the page's axes: above, a little to the left. It stays put while the cube turns.
+  const CUBE_LAMP = [-.38, -.8, .46];
+  const CUBE_STEP = 46, CUBE_PLANE = 69;
+  function planeMatrix(right, down, normal, at) {
+    const css = (v) => [v[0], -v[1], v[2]];
+    return `matrix3d(${[...css(right), 0, ...css(down), 0, ...css(normal), 0, ...css(at), 1].map((v) => (Math.abs(v) < 1e-9 ? 0 : v)).join(",")})`;
+  }
   function stickerMatrix(s, separation = null) {
-    const css = (v) => [v[0], -v[1], v[2]],
-      r = css(s.right),
-      d = css(s.down),
-      n = css(s.n),
-      step = 46 + (separation ?? 0) * .52,
-      plane = 69 + (separation ?? 0) * 1.05,
-      p = css(s.p.map((v, j) => v * step + s.n[j] * (plane - step)));
-    return `matrix3d(${[...r, 0, ...d, 0, ...n, 0, ...p, 1]
-      .map((v) => (Math.abs(v) < 1e-9 ? 0 : v))
-      .join(",")})`;
+    const step = CUBE_STEP + (separation ?? 0) * .52,
+      plane = CUBE_PLANE + (separation ?? 0) * 1.05;
+    return planeMatrix(s.right, s.down, s.n, s.p.map((v, j) => v * step + s.n[j] * (plane - step)));
   }
   // The throbber is a 96px window over a sprite sheet; its <i> is translated
   // frame by frame. Transform animations run on the compositor, so the cube
@@ -2875,6 +2938,8 @@ ${rankCard(status, true)}
       this.materializes = !this.gameplay;
       this.world = $(".cube-world", mount);
       this.fit = 1;
+      this.held = [];
+      this.lights = [];
       if (this.world && !options.gameplay && typeof ResizeObserver === "function") {
         this.fitObserver = new ResizeObserver(() => this.refit());
         this.fitObserver.observe(this.stage);
@@ -2882,7 +2947,15 @@ ${rankCard(status, true)}
       this.elements = this.cube.stickers.map((s) => {
         const el = document.createElement("div");
         el.className = "sticker";
-        el.style.background = C.FACES[s.face].color;
+        el.style.setProperty("--tile", C.FACES[s.face].color);
+        this.world.append(el);
+        return el;
+      });
+      // What is seen inside while a layer turns: a dark plate on each side of each cut.
+      this.cuts = Array.from({ length: 4 }, () => {
+        const el = document.createElement("div");
+        el.className = "cube-cut";
+        el.hidden = true;
         this.world.append(el);
         return el;
       });
@@ -2944,7 +3017,7 @@ ${rankCard(status, true)}
       this.crossRequest = (this.crossRequest || 0) + 1;
       const request = this.appearanceRequest = (this.appearanceRequest || 0) + 1;
       const colors = CUBE_PALETTES[this.appearance.cubePalette].colors;
-      this.elements.forEach((el, i) => { el.style.background = colors[this.cube.stickers[i].face]; });
+      this.elements.forEach((el, i) => { el.style.setProperty("--tile", colors[this.cube.stickers[i].face]); });
       if (this.mode === "net") this.drawNet();
       this.stage.setAttribute("aria-label", "3 by 3 cube. Drag or use arrow keys to rotate, click to switch to the flat net, Home to reset.");
       this.realisticWanted = this.appearance.cubeFinish !== "standard";
@@ -3047,6 +3120,41 @@ ${rankCard(status, true)}
             s[k] = C.rotate(st[k], shownSpec.axis, shownSpec.angle * fraction);
         }
         this.elements[i].style.transform = stickerMatrix(s, this.gameplay && (!this.gameplay.useAppCube || this.gameplay.explodeAppCube) ? this.gameplay.separation : null);
+        this.held[i] = s;
+      });
+      this.drawCuts(shownSpec, fraction);
+      this.shade();
+    }
+    // True for the plain cube; the playground's own squares and its pulled-apart cube keep their flat look.
+    get solid() { return !this.realistic && !(this.gameplay && (!this.gameplay.useAppCube || this.gameplay.explodeAppCube)); }
+    drawCuts(spec, fraction) {
+      let used = 0;
+      if (spec && this.solid) {
+        const { axis } = spec, side = Math.abs(axis[1]) > .5 ? [1, 0, 0] : [0, 1, 0],
+          down = [axis[1] * side[2] - axis[2] * side[1], axis[2] * side[0] - axis[0] * side[2], axis[0] * side[1] - axis[1] * side[0]],
+          moves = [-1, 0, 1].map((k) => Boolean(spec.select(axis.map((v) => v * k))));
+        for (const k of [0, 1]) if (moves[k] !== moves[k + 1]) for (const turning of [false, true]) {
+          const spin = (v) => (turning ? C.rotate(v, axis, spec.angle * fraction) : v), el = this.cuts[used++];
+          // A hair apart, so neither flickers through the other.
+          const at = (k - .5) * CUBE_STEP + (turning === moves[k + 1] ? .25 : -.25);
+          el.hidden = false;
+          el.style.transform = planeMatrix(spin(side), spin(down), axis, axis.map((v) => v * at));
+        }
+      }
+      for (; used < this.cuts.length; used++) if (!this.cuts[used].hidden) this.cuts[used].hidden = true;
+    }
+    // Lights each sticker from the lamp: a whole side is one even tone.
+    shade() {
+      if (!this.solid || this.mode === "net" || !this.held.length) return;
+      const a = this.pitch * Math.PI / 180, b = this.yaw * Math.PI / 180, [x, y, z] = CUBE_LAMP,
+        y1 = y * Math.cos(a) + z * Math.sin(a), z1 = -y * Math.sin(a) + z * Math.cos(a),
+        lamp = [x * Math.cos(b) - z1 * Math.sin(b), y1, x * Math.sin(b) + z1 * Math.cos(b)],
+        toward = (v) => v[0] * lamp[0] - v[1] * lamp[1] + v[2] * lamp[2];
+      this.held.forEach((s, i) => {
+        const lit = Math.max(0, toward(s.n)).toFixed(2);
+        if (this.lights[i] === lit) return;
+        this.lights[i] = lit;
+        this.elements[i].style.setProperty("--lit", lit);
       });
     }
     orbit() {
@@ -3055,6 +3163,7 @@ ${rankCard(status, true)}
       if (this.world) {
         const z = this.zoom * this.fit;
         this.world.style.transform = `scale3d(${z},${z},${z}) rotateX(${this.pitch}deg) rotateY(${this.yaw}deg)`;
+        this.shade();
       }
     }
     // The flat-CSS cube has a fixed pixel size. In a box too small for it (the Overview on a
@@ -3134,7 +3243,7 @@ ${rankCard(status, true)}
       this.moves = [];
       this.index = 0;
       const colors = CUBE_PALETTES[this.appearance.cubePalette].colors;
-      this.elements.forEach((el, i) => { el.style.background = colors[this.cube.stickers[i].face]; });
+      this.elements.forEach((el, i) => { el.style.setProperty("--tile", colors[this.cube.stickers[i].face]); });
       this.decorate();
       this.draw();
     }
@@ -3855,6 +3964,7 @@ ${rankCard(status, true)}
     videoDeleteTimers.delete(id);
   }
   function disposeSolveVideoUrl() {
+    exporting?.abort();
     if (!solveVideoUrl) return;
     URL.revokeObjectURL(solveVideoUrl);
     solveVideoUrl = "";
@@ -3931,6 +4041,25 @@ ${rankCard(status, true)}
     } catch (error) {
       const status = $(".solve-video-status", player.parentElement);
       if (status) status.textContent = error?.message || "Video unavailable";
+    }
+  }
+  // The recording as a file, with its time and the logo in the picture (video-export.js), named after its solve:
+  // "QBo 9.41 2026-12-30.mp4". There is no way to take it out of the app without them.
+  let exporting = null;
+  async function exportSolveVideo() {
+    const solve = findSolveAnywhere(drawerId), player = $("#solve-video"), button = $(".solve-video-export");
+    if (exporting) { exporting.abort(); return; }
+    if (!solve?.video || !player?.src) return;
+    const job = exporting = new AbortController(), time = fmt(C.value(solve)), day = solve.date ? ` ${new Date(solve.date).toLocaleDateString("sv-SE")}` : "";
+    const tell = (part) => { button.style.setProperty("--done", part); button.title = button.ariaLabel = `Exporting, ${Math.round(part * 100)} %. Press to cancel.`; };
+    button.classList.add("is-working"); tell(0);
+    try {
+      const { blob, extension } = await CTVideoExport.burn(player.src, { time, progress: tell, signal: job.signal });
+      saveFile(`QBo ${time.replace(":", "m")}${day}.${extension}`, blob);
+    } catch (error) {
+      if (error.name !== "AbortError") toast(error?.message || "The video could not be exported.", true);
+    } finally {
+      exporting = null; button.classList.remove("is-working"); button.title = button.ariaLabel = "Export video";
     }
   }
   function refreshCameraSettingsUI(preparing = false) {
@@ -4238,6 +4367,21 @@ ${rankCard(status, true)}
     setTimerPhase("idle");
     if (view === "timer" || view === "training") render();
   }
+  /* Holds or stops with a finger or a mouse: the effect of the stop begins where it landed. */
+  function pressTimer({ clientX: x, clientY: y }) {
+    const fx = effects();
+    if (fx) fx.touch = { x, y };
+    beginHold();
+    if (fx) fx.touch = null;
+  }
+  /* While the clock runs the whole page stops it, as any key does. */
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || timer.phase !== "running" || virtualTimer() || !["timer", "training"].includes(view) || e.target.closest?.("#timer-surface, dialog")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    timer.pointerActive = true;
+    pressTimer(e);
+  }, true);
   function bindTimerSurface() {
     const el = $("#timer-surface");
     el.addEventListener("pointerdown", (e) => {
@@ -4246,7 +4390,7 @@ ${rankCard(status, true)}
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
       timer.pointerActive = true;
-      beginHold();
+      pressTimer(e);
     });
     el.addEventListener("pointercancel", () => {
       timer.pointerActive = false;
@@ -4458,6 +4602,15 @@ ${rankCard(status, true)}
     if (scramblePending || !scrambleInvalid()) return "";
     return `<p class="scramble-warning${className ? ` ${className}` : ""}" role="status">${icon("warning")}<span>Random-state generator unavailable. This scramble is not valid for records and the solve will be saved flagged.</span></p>`;
   }
+  // A blindfolded category adds a random orientation to the scramble; leaving it takes it off again.
+  let fitted = null;   // the scramble as it was left, so it is only decided once
+  function fitScramble() {
+    const blind = C.isBlindfolded(active()?.name) && !V.isVirtual(active());
+    if (!currentScramble || (fitted?.scramble === currentScramble && fitted.blind === blind)) return;
+    const plain = currentScramble.split(" ").filter((move) => !/^[RFU]w/.test(move)).join(" ");
+    currentScramble = blind ? [plain, C.orientationTurns()].filter(Boolean).join(" ") : plain;
+    fitted = { scramble: currentScramble, blind };
+  }
   const RESERVE = "cubetracker.scrambles.v1", RESERVE_SIZE = 3, QUEUE_SIZE = 2;
   function takeScramble() {
     if (scrambleWorker) {
@@ -4473,6 +4626,7 @@ ${rankCard(status, true)}
       currentScramble = C.scramble();
       scrambleSource = "practice";
     }
+    fitScramble();
   }
   // The random-state generator needs a couple of seconds to start. Each session leaves a few
   // verified scrambles behind for the next one, which takes them all, so none is used twice.
@@ -4527,6 +4681,7 @@ ${rankCard(status, true)}
           currentScramble = e.data.algorithm;
           scrambleSource = "random-state";
           scramblePending = false;
+          fitScramble();
           showScramble();
         } else if (scrambleQueue.length < QUEUE_SIZE) scrambleQueue.push(e.data.algorithm);
         else if (scrambleReserve.length < RESERVE_SIZE) {
@@ -4804,10 +4959,9 @@ ${rankCard(status, true)}
       toast(`Created ${name}.`);
     };
   }
-  function download(name, text) {
-    const url = URL.createObjectURL(
-        new Blob([text], { type: "text/csv;charset=utf-8" }),
-      ),
+  const download = (name, text) => saveFile(name, new Blob([text], { type: "text/csv;charset=utf-8" }));
+  function saveFile(name, blob) {
+    const url = URL.createObjectURL(blob),
       a = document.createElement("a");
     a.href = url;
     a.download = name;
@@ -4973,7 +5127,7 @@ ${rankCard(status, true)}
       videoWidth = Math.max(1, Number(s.video?.width) || 16),
       videoHeight = Math.max(1, Number(s.video?.height) || 9),
       videoPane = hasVideo
-        ? `<div class="solve-video-frame" style="--video-aspect:${videoWidth} / ${videoHeight}"><video id="solve-video" autoplay loop muted playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback noplaybackrate" tabindex="0" aria-label="Solve recording. Click to pause or play, hold to play at half speed."></video><span class="solve-video-hint">Click to pause · hold for 0.5×</span><span class="solve-video-status">Paused</span></div>`
+        ? `<div class="solve-video-frame" style="--video-aspect:${videoWidth} / ${videoHeight}"><video id="solve-video" autoplay loop muted playsinline preload="metadata" disablepictureinpicture disableremoteplayback oncontextmenu="return false" controlslist="nodownload nofullscreen noremoteplayback noplaybackrate" tabindex="0" aria-label="Solve recording. Click to pause or play, hold to play at half speed."></video><button class="solve-video-export" data-action="export-video" aria-label="Export video" title="Export video">${icon("download")}</button><span class="solve-video-hint">Click to pause · hold for 0.5×</span><span class="solve-video-status">Paused</span></div>`
         : "";
     const playback = `<div class="playback"><button class="icon-btn" data-cube="first" aria-label="${reconstruction ? "Show starting scramble" : "Show solved cube"}">${icon("first")}</button><button class="icon-btn" data-cube="prev" aria-label="Previous move">${icon("left")}</button><button class="icon-btn play-btn" data-cube="play" aria-label="${reconstruction ? "Play reconstruction" : "Play scramble"}">${icon("play")}</button><button class="icon-btn" data-cube="next" aria-label="Next move">${icon("chevron")}</button><button class="icon-btn" data-cube="last" aria-label="${reconstruction ? "Show solved cube" : "Show full scramble"}">${icon("last")}</button></div>`;
     showDialog(
@@ -5053,6 +5207,15 @@ ${rankCard(status, true)}
   function settingsGroup(label, content, cls = "") {
     return `<section class="settings-group${cls ? ` ${cls}` : ""}"><h3 class="group-label">${label}</h3>${content}</section>`;
   }
+  function timerStyleChoices() {
+    return `<div class="timer-styles" role="group" aria-label="Timer effects">${Object.entries(CTTimerStyles.STYLES).map(([id, style]) => `<button data-timer-style="${id}" aria-pressed="${pref.timerStyle === id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="${style.icon}"/></svg><span>${style.label}</span></button>`).join("")}</div>`;
+  }
+  function chooseTimerStyle(id) {
+    pref.timerStyle = id;
+    if (motion) motion.style = id;
+    savePref();
+    $$("[data-timer-style]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.timerStyle === id)));
+  }
   function settings() {
     const timer = [
         ["inspection", pref.inspection, "15-second inspection", "Press once to start it. +2 at 15 s, DNF at 17 s."],
@@ -5069,13 +5232,13 @@ ${rankCard(status, true)}
       ],
       rows = (list) => list.map((row) => toggleRow(...row)).join(""),
       video = `<div class="camera-settings${pref.videoRecording ? " enabled" : ""}">${toggleRow("video-recording", pref.videoRecording, "Record solves on video", "Save a clip of every timed attempt. No audio.")}<div class="camera-options"><label class="field">Camera<select data-control="camera-device"><option value="">Detecting cameras…</option></select></label><div class="camera-setting-grid"><label class="field">Resolution<select data-control="video-resolution" id="camera-resolution">${Object.entries(VIDEO_RESOLUTIONS).map(([value, mode]) => `<option value="${value}"${pref.videoResolution === value ? " selected" : ""}>${mode.label}</option>`).join("")}</select></label><label class="field">Frame rate<select data-control="video-fps">${VIDEO_FPS.map((value) => `<option value="${value}"${pref.videoFps === value ? " selected" : ""}>${value} fps</option>`).join("")}</select></label><label class="field">Keep under (s)<input type="number" data-control="video-max-seconds" min="0" max="3600" step="1" inputmode="numeric" placeholder="No limit" value="${pref.videoMaxSeconds || ""}"></label></div><p class="field-hint">Leave “Keep under” empty to keep every clip. With a number, only faster solves keep their video; DNFs always do.</p>${toggleRow("video-record-inspection", pref.videoRecordInspection, "Record inspection")}<p class="camera-status" id="camera-status" role="status"></p></div></div>`,
-      workspace = `<div class="settings-links">${linkTile("appearance", "palette", "Appearance", "Theme and cube")}${linkTile("import", "upload", "Import CSV", "Bring in solves")}${linkTile("storage", "folder", "Storage", "Files and backups")}</div>`;
+      workspace = `<div class="settings-links">${linkTile("appearance", "palette", "Appearance", "Theme and cube")}${linkTile("import", "upload", "Import CSV", "Bring in solves")}${linkTile("storage", "folder", "Storage", "Files and backups")}${account?.available() ? linkTile("account", "user", account.signedIn() ? "Account" : "Sync", "Your solves on every device") : ""}</div>`;
     // One scrollable list. The group that grows (camera options) sits near the
     // end so opening it moves only what is below it, and new settings can be
     // added to any group without redesigning the dialog.
     showDialog(
       "Settings",
-      `<div class="settings-scroll scroll-fade">${settingsGroup("Timer", rows(timer))}${settingsGroup("Cube", rows(cube))}${settingsGroup("Video", video)}${settingsGroup("Workspace", workspace)}</div>`,
+      `<div class="settings-scroll scroll-fade">${settingsGroup("Timer", timerStyleChoices() + rows(timer))}${settingsGroup("Cube", rows(cube))}${settingsGroup("Video", video)}${settingsGroup("Workspace", workspace)}</div>`,
       "settings-dialog",
     );
     refreshCameraSettingsUI();
@@ -5141,9 +5304,9 @@ ${rankCard(status, true)}
         ["contrast", "High contrast"],
       ],
       accents = [
-        ["forest", "Forest"],
+        ["qbo", "QBo"],
         ["ocean", "Ocean"],
-        ["violet", "Violet"],
+        ["green", "Green"],
         ["ember", "Ember"],
       ],
       crossSetting = `<div class="cube-cross-setting"><h3 class="group-label">Cross color</h3>${crossChoices("cube", pref.cubeCross, pref.cubePalette)}</div>`,
@@ -5416,9 +5579,55 @@ ${rankCard(status, true)}
     showDialog(
       "Storage",
       `${server
-        ? `<p>Every change is saved right away. Your data lives in</p><p class="data-path" data-copyable><code>${esc(dataLocation?.path || "the app’s folder")}</code></p>${dataLocation?.synced ? `<p class="data-hint">${icon("warning")}<span>${esc(dataLocation.synced)} copies this folder to the cloud after every solve and can lock a file mid-save. Close QBo and open <strong>Move data folder.cmd</strong> to keep it on this computer only.</span></p>` : ""}`
-        : "<p>Solves are kept in this browser. For automatic CSV files beside the HTML, open Start CubeTracker.cmd, or connect a folder below in a supported browser.</p>"}<div class="file-list">${state.categories.map((c) => row(esc(c.name), `${esc(c.file || "No folder file yet")} · ${c.solves.length.toLocaleString()} solves`)).join("") || "<div>No categories yet.</div>"}${recorded.length ? row("Video recordings", `${recorded.length.toLocaleString()} clips · ${size} · ${server ? "videos folder" : "browser video storage"}`) : ""}</div>${!server ? '<p class="chart-note">Video recordings stay in this browser’s own storage. Reconnect the folder after reopening the page.</p>' : ""}<div class="dialog-actions">${!server ? '<button class="btn btn-dark" data-action="connect-folder">Connect a folder</button>' : ""}${writeError ? '<button class="btn btn-dark" data-action="retry-save">Retry save</button>' : ""}<button class="btn btn-quiet" data-action="export">Export current CSV</button></div>`,
+        ? `<p>Every change is saved right away. Your data lives in</p><p class="data-path" data-copyable><code>${esc(dataLocation?.database || "the app’s folder")}</code></p>`
+        : "<p>Solves are kept in this browser. For automatic CSV files beside the HTML, open Start CubeTracker.cmd, or connect a folder below in a supported browser.</p>"}<div class="file-list">${state.categories.map((c) => row(esc(c.name), `${esc(c.file || "No folder file yet")} · ${c.solves.length.toLocaleString()} solves`)).join("") || "<div>No categories yet.</div>"}${recorded.length ? row("Video recordings", `${recorded.length.toLocaleString()} clips · ${size} · ${server ? "videos folder" : "browser video storage"}`) : ""}</div><p class="chart-note">A backup holds every solve, note, algorithm and setting in one file, for this app or the phone.${server ? " One is also made each day in the backups folder." : ""} Recordings stay where they are.</p>${!server ? '<p class="chart-note">Video recordings stay in this browser’s own storage. Reconnect the folder after reopening the page.</p>' : ""}<div class="dialog-actions">${!server ? '<button class="btn btn-dark" data-action="connect-folder">Connect a folder</button>' : ""}${writeError ? '<button class="btn btn-dark" data-action="retry-save">Retry save</button>' : ""}<button class="btn btn-dark" data-action="backup">Back up</button><button class="btn btn-quiet" data-action="restore">Restore</button><button class="btn btn-quiet" data-action="export">Export CSV</button></div>`,
     );
+  }
+  /* The account appears only when this installation has a cloud (account.js). */
+  const account = typeof CTAccount === "undefined" ? null : CTAccount.create({
+    esc, icon, toast,
+    show(title, html) { showDialog(title, html, "account-dialog"); return $("#dialog-content"); },
+    close: () => closeDialog(),
+    idle: () => !timerBusy() && !dirty && !$("#dialog").open,
+    refresh: () => rebase(),
+  });
+  async function backUp() {
+    try { saveFile(CTBackup.name(), await CTBackup.pack(state, pref)); toast("Backup saved in your downloads."); }
+    catch (error) { toast(error.message, true); }
+  }
+  $("#backup-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const library = await CTBackup.unpack(file), { solves: found, categories } = CTBackup.count(library);
+      showDialog(
+        "Restore",
+        `<p><strong>${found.toLocaleString()} solves</strong> in ${categories} ${categories === 1 ? "category" : "categories"}${library.made ? `, backed up ${esc(new Date(library.made).toLocaleDateString(undefined, { dateStyle: "long" }))}` : ""}.</p><p class="chart-note">Adding keeps everything you have and brings what is missing. Replacing leaves exactly what is in the file${server ? "; a copy of what you have now goes to the backups folder first" : ""}.</p><div class="error-text" id="form-error"></div><div class="dialog-actions"><button class="btn btn-quiet" data-restore="replace">Replace everything</button><button class="btn btn-dark" data-restore="add">Add what is missing</button></div>`,
+      );
+      for (const button of $$("[data-restore]")) button.onclick = () => restore(library, button.dataset.restore).catch((error) => { $("#form-error").textContent = error.message; });
+    } catch (error) { toast(error.message, true); }
+  });
+  async function restore(library, how) {
+    if (server) {
+      const res = await fetch("/api/backup", { method: "POST" });
+      if (!res.ok) throw new Error("Your current solves could not be copied first, so nothing was changed.");
+    }
+    demo = null;
+    let added = 0;
+    if (how === "add") added = CTBackup.add(state, library, uid);
+    else CTBackup.replace(state, library, uid);
+    V.initialize(state, uid);
+    if (how === "replace" && library.settings) for (const key of Object.keys(pref)) if (key in library.settings && !["cameraDeviceId", "active"].includes(key)) pref[key] = library.settings[key];
+    if (!state.categories.some((c) => c.id === pref.active)) pref.active = state.categories[0]?.id || null;
+    latestId = null;
+    savePref();
+    await persist();
+    if (writeError) return;   // persist() already said why, and keeps a copy
+    if (how === "replace") { window.location.reload(); return; }
+    closeDialog();
+    render();
+    toast(added ? `Added ${added.toLocaleString()} solves.` : "Everything in that backup was already here.");
   }
   // Every rank as its normal card, lowest first, so the progression reads top to bottom. Rusty variants are left out on purpose.
   // Just the title on each card; the rank you hold is bigger and carries the trophy.
@@ -5552,6 +5761,10 @@ ${rankCard(status, true)}
       return;
     }
     if (!b || b.disabled) return;
+    if (b.dataset.timerStyle) {
+      chooseTimerStyle(b.dataset.timerStyle);
+      return;
+    }
     if (timerBusy() && !b.closest(".timer-surface")) return;
     if (b.matches("[data-copyable]") && selectionInside(b)) return;
     if (b.matches("a.brand")) {
@@ -5603,8 +5816,11 @@ ${rankCard(status, true)}
       b.setAttribute("aria-expanded", "true");
       popover.innerHTML = `<strong>${count.toLocaleString()} ${count === 1 ? "solve" : "solves"}</strong><span>${esc(b.dataset.dayDate)}</span>`;
       popover.setAttribute("aria-label", b.dataset.dayInfo);
+      const landing = getComputedStyle(popover).display === "none";
+      popover.classList.toggle("is-landing", landing);
       popover.hidden = false;
       positionActivityPopover(b, popover, panel);
+      if (landing) { void popover.offsetWidth; popover.classList.remove("is-landing"); }
       return;
     }
     if (b.hasAttribute("data-penalty")) {
@@ -5679,13 +5895,13 @@ ${rankCard(status, true)}
     if (b.dataset.themeChoice) {
       pref.theme = b.dataset.themeChoice;
       savePref();
-      applyTheme();
+      crossFade(applyTheme);
       return;
     }
     if (b.dataset.accentChoice) {
       pref.accent = b.dataset.accentChoice;
       savePref();
-      applyTheme();
+      crossFade(applyTheme);
       return;
     }
     if (b.dataset.trainerView) {
@@ -5776,6 +5992,18 @@ ${rankCard(status, true)}
         break;
       case "copy":
         copyScramble();
+        break;
+      case "account":
+        account.open();
+        break;
+      case "backup":
+        backUp();
+        break;
+      case "restore":
+        $("#backup-input").click();
+        break;
+      case "export-video":
+        exportSolveVideo();
         break;
       case "copy-reconstruction":
         copyText(solves().find(s => s.id === drawerId)?.reconstruction?.moves.map(event => event.move).join(" ") || "");
@@ -5901,7 +6129,7 @@ ${rankCard(status, true)}
       case "theme":
         pref.theme = resolvedTheme() === "dark" ? "light" : "dark";
         savePref();
-        applyTheme();
+        crossFade(applyTheme);
         break;
       case "demo":
         loadDemo();
@@ -6059,8 +6287,15 @@ ${rankCard(status, true)}
         trainerSelection.clear();
         break;
       case "range":
-        if (view === "insights") pref.insightsRange = e.target.value;
-        else pref.range = e.target.value;
+        if (view === "insights") {
+          pref.insightsRange = e.target.value;
+          savePref();
+          insightsCtl?.update();
+          return;
+        }
+        pref.range = e.target.value;
+        document.body.classList.add("changing");
+        setTimeout(() => document.body.classList.remove("changing"), 700);
         break;
       case "category":
         if (e.target.value === "__new__") {
@@ -6200,6 +6435,7 @@ ${rankCard(status, true)}
         dataLocation = data.location || null;
         delete data.capabilities;
         delete data.location;
+        account?.start();
         // Solves that only this browser has (an old session opened without its server).
         const known = new Set([...data.categories, ...(data.archivedCategories || [])].flatMap((c) => c.solves.map((s) => s.id)));
         const strays = (cached?.categories || []).some((c) => c.solves?.some((s) => !known.has(s.id)));
@@ -6225,7 +6461,8 @@ ${rankCard(status, true)}
       } catch {}
     if (!state.categories.some((c) => c.id === pref.active))
       pref.active = state.categories[0]?.id || null;
-    const initial = location.hash.slice(1);
+    const [initial, inner = ""] = location.hash.slice(1).split("/");
+    if (initial === "insights") insightsPage = inner;
     if (
       ["overview", "timer", "trainer", "blind", "solves", "insights", "effects"].includes(
         initial,

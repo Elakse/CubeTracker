@@ -15,8 +15,10 @@ android {
         applicationId = "com.elakse.cube"
         minSdk = 33
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 6
+        versionName = "1.5"
+        // Where the cloud is (cloud/README.md). Empty, the app shows no trace of accounts: gradlew -PqboCloud=https://...
+        buildConfigField("String", "CLOUD", "\"${providers.gradleProperty("qboCloud").getOrElse("")}\"")
     }
     buildTypes {
         release {
@@ -52,6 +54,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":haptics"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
@@ -62,4 +65,7 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.video)
     implementation(libs.camera.view)
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
+    implementation(libs.media3.common)
 }

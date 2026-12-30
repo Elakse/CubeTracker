@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $cubeRoot = $PSScriptRoot
 $cubeUrl = 'http://127.0.0.1:4173'
 # What the page needs from the server. A process that lacks one of these is an old version still in memory.
-$cubeNeeds = @{ video = 1; environments = 11; surfaces = 2; environmentTuning = 2; patch = 1 }
+$cubeNeeds = @{ video = 1; environments = 12; surfaces = 2; environmentTuning = 2; patch = 1; database = 1; backup = 1 }
 function Test-CubeServer {
     # /api/status is a few bytes; the library itself is many megabytes, too slow to parse here.
     try { $cubeStatus = Invoke-RestMethod -Uri "$cubeUrl/api/status" -TimeoutSec 2 } catch { return $false }
@@ -31,7 +31,16 @@ if (-not $cubeReady) {
         }
         Start-Sleep -Milliseconds 300
     }
-    Start-Process -FilePath 'node' -ArgumentList ('"' + (Join-Path $cubeRoot 'server.mjs') + '"') -WorkingDirectory $cubeRoot -WindowStyle Hidden
+    # The solves are kept with the SQLite that comes with Node. The flag is for 22.5 to 22.12, where it is still optional.
+    $cubeNode = try { [version]((& node --version) -replace '^v') } catch { $null }
+    if ($null -eq $cubeNode -or $cubeNode -lt [version]'22.5.0') {
+        Write-Host ''
+        Write-Host 'QBo needs a newer Node.js to keep your solves. Install it from https://nodejs.org and open QBo again.'
+        Write-Host 'Your solves have not been touched.'
+        Read-Host 'Press Enter to close'
+        exit 1
+    }
+    Start-Process -FilePath 'node' -ArgumentList ('--experimental-sqlite "' + (Join-Path $cubeRoot 'server.mjs') + '"') -WorkingDirectory $cubeRoot -WindowStyle Hidden
     for ($cubeAttempt = 0; $cubeAttempt -lt 60 -and -not $cubeReady; $cubeAttempt++) {
         Start-Sleep -Milliseconds 100
         $cubeReady = Test-CubeServer

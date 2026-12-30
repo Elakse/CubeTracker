@@ -1,5 +1,6 @@
 package com.elakse.cube.train
 
+import com.elakse.cube.design.Swap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elakse.cube.core.Alg
@@ -34,17 +36,17 @@ import com.elakse.cube.core.Times
 import com.elakse.cube.core.Trainer
 import com.elakse.cube.core.newId
 import com.elakse.cube.cube.Cross
-import com.elakse.cube.cube.CubePicture
 import com.elakse.cube.cube.Drive
+import com.elakse.cube.cube.Fill
 import com.elakse.cube.cube.MoveGrid
 import com.elakse.cube.cube.Orbit
 import com.elakse.cube.cube.PlayKey
+import com.elakse.cube.cube.PlayerCube
 import com.elakse.cube.cube.orbit
 import com.elakse.cube.cube.rememberPlayer
 import com.elakse.cube.design.BarKey
 import com.elakse.cube.design.Field
 import com.elakse.cube.design.Fmt
-import com.elakse.cube.design.Gap
 import com.elakse.cube.design.Glyph
 import com.elakse.cube.design.Grid
 import com.elakse.cube.design.IconKey
@@ -53,6 +55,7 @@ import com.elakse.cube.design.Sheet
 import com.elakse.cube.design.TopRow
 import com.elakse.cube.design.palette
 import com.elakse.cube.design.press
+import com.elakse.cube.feel.Cue
 import com.elakse.cube.ui.LocalApp
 import com.elakse.cube.ui.LocalState
 import com.elakse.cube.ui.settings
@@ -72,15 +75,16 @@ fun CasePage(setId: String, id: String) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopRow(case.name, state::back, Glyph.Down) { IconKey(Glyph.Edit, "Edit case", size = 22.dp) { editing = true } }
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { CubePicture(player.pose, settings.cube, orbit, Modifier.fillMaxHeight().aspectRatio(1.06f, matchHeightConstraintsFirst = true).orbit(orbit)) }
+        // The cube keeps its size whatever the case has below; a long list scrolls in what is left.
+        Box(Modifier.height(minOf(Fill.watched, (LocalConfiguration.current.screenHeightDp * .36f).dp)).fillMaxWidth(), Alignment.Center) { PlayerCube(player, settings.cube, orbit, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).orbit(orbit)) }
         MoveGrid(player, Modifier.padding(horizontal = 24.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             val speeds = listOf(.5f, 1f, 2f)
-            Box(Modifier.size(56.dp).press("Speed") { app.prefs.update { it.copy(speed = speeds[(speeds.indexOf(it.speed) + 1) % 3]) } }, Alignment.Center) { Label(when (settings.speed) { .5f -> "½×"; 2f -> "2×"; else -> "1×" }, 18.sp, weight = 600, color = p.muted) }
+            Box(Modifier.size(56.dp).press("Speed", cue = Cue.Select) { app.prefs.update { it.copy(speed = speeds[(speeds.indexOf(it.speed) + 1) % 3]) } }, Alignment.Center) { Swap(settings.speed, at = Alignment.Center) { Label(when (it) { .5f -> "½×"; 2f -> "2×"; else -> "1×" }, 18.sp, weight = 600, color = p.muted) } }
             PlayKey(player)
             IconKey(Glyph.Reset, "Again", box = 56.dp) { player.restart() }
         }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp).padding(start = 12.dp, end = 12.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 12.dp)) {
             items(case.algs, { it.id }) { a ->
                 val on = a.id == alg.id; val star = a.id == case.favorite.id
                 Row(Modifier.animateItem().fillMaxWidth().heightIn(min = 48.dp).press(onLong = if (case.algs.size > 1) ({ val before = case; app.store.updateCase(setId, id) { c -> val left = c.algs - a; c.copy(algs = left, favoriteId = if (star) left.first().id else c.favoriteId) }; state.undo.action = { app.store.updateCase(setId, id) { before.copy(stats = it.stats) } } }) else null) { picked = a.id }, verticalAlignment = Alignment.CenterVertically) {
@@ -108,7 +112,7 @@ fun CasePage(setId: String, id: String) {
             null -> { val a = CaseAlg(newId(), text.trim().replace(Regex("[()]"), "").replace(Regex("\\s+"), " ")); app.store.updateCase(setId, id) { it.copy(algs = it.algs + a) }; picked = a.id; adding = false }
         } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Field(text, { text = it; wrong = "" }, "R U R' U'", Modifier.weight(1f), focus = true, mono = true, onDone = ::save); BarKey(Glyph.Check, "Save", on = text.isNotBlank(), onClick = ::save) }
-        Box(Modifier.height(30.dp).padding(horizontal = 36.dp), Alignment.CenterStart) { Label(wrong, 15.sp, weight = 600, color = p.danger) }
+        Box(Modifier.height(30.dp).padding(horizontal = 36.dp), Alignment.CenterStart) { Swap(wrong) { Label(it, 15.sp, weight = 600, color = p.danger) } }
     }
 }
 

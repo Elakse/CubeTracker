@@ -21,9 +21,9 @@ class EngineTest {
         }
     }
 
-    @Test fun `every shipped algorithm solves its case`() {
+    @Test fun `PLL and OLL algorithms match the web engine`() {
         val golden = lines("cases.txt")
-        val shipped = Trainer.builtin().flatMap { set -> set.cases.flatMap { c -> c.algs.map { c to it.moves } } }
+        val shipped = Trainer.builtin(setOf("pll", "oll")).flatMap { set -> set.cases.flatMap { c -> c.algs.map { c to it.moves } } }
         assertEquals(golden.size, shipped.size)
         golden.zip(shipped).forEach { (g, s) ->
             assertEquals(g[0], s.second)
@@ -32,6 +32,23 @@ class EngineTest {
             repeat(3) { val scramble = Alg.training(s.second); assertNotNull(scramble, Alg.solvesCase(s.second, scramble)) }
         }
         assertNull(Alg.solvesCase("R U R' U'", Alg.setup("M2 U M2 U2 M2 U M2")))
+    }
+
+    @Test fun `ZBLL can be restored and each algorithm solves its case`() {
+        val missing = Trainer.builtinKeys - setOf("pll", "oll")
+        val zbll = Trainer.builtin(missing).single()
+        assertEquals("zbll", zbll.builtin)
+        assertEquals(493, zbll.cases.size)
+        assertEquals(1373, zbll.cases.sumOf { it.algs.size })
+        for (case in zbll.cases) {
+            val favorite = case.favorite.moves
+            val setup = Alg.setup(favorite)
+            for (alg in case.algs) {
+                assertTrue(alg.moves, Alg.valid(alg.moves))
+                assertNotNull(case.name + ": " + alg.moves, Alg.solvesCase(alg.moves, setup))
+            }
+            assertNotNull(case.name, Alg.solvesCase(favorite, Alg.training(favorite)))
+        }
     }
 
     @Test fun `memos match the web engine`() {

@@ -2,8 +2,8 @@ package com.elakse.cube.ui
 
 import android.content.Intent
 import com.elakse.cube.App
-import com.elakse.cube.core.Effect
 import com.elakse.cube.core.Category
+import com.elakse.cube.core.Effect
 import com.elakse.cube.core.Penalty
 import com.elakse.cube.core.Puzzle
 import com.elakse.cube.core.Solve
@@ -11,6 +11,7 @@ import com.elakse.cube.core.Titles
 import com.elakse.cube.data.Mode
 import com.elakse.cube.reward.Samples
 import com.elakse.cube.reward.Tilt
+import com.elakse.cube.stats.Topic
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,7 +28,7 @@ object Preview {
         }
         app.greeted = true; Tilt.posed = intent.getStringExtra("tilt")?.toFloatOrNull()
         val (page, detail) = route.substringBefore('-') to route.substringAfter('-', "")
-        val state = AppState(when (page) { "stats", "ranks" -> Tab.Stats; "solves", "solve" -> Tab.Solves; "train", "case", "round", "blind", "letters", "solver", "check" -> Tab.Train; else -> Tab.Timer })
+        val state = AppState(when (page) { "stats", "ranks", "insight" -> Tab.Stats; "solves", "solve" -> Tab.Solves; "train", "case", "round", "blind", "letters", "solver", "check" -> Tab.Train; else -> Tab.Timer })
         val set = space.sets.firstOrNull()
         if (route.startsWith("reward-")) state.demo = detail.substringAfter('-', "").toIntOrNull()?.let(Titles::rankUp) ?: Samples.of(Effect.entries.first { it.name.equals(detail, true) })
         // "intro" plays it; "intro-1500" stops it after that many milliseconds.
@@ -38,6 +39,7 @@ object Preview {
             "settings" -> state.open(Page.Settings)
             "appearance" -> state.open(Page.Appearance)
             "debug" -> state.open(Page.Debug)
+            "haptics" -> state.open(Page.Haptics)
             "solver" -> state.open(Page.Solver())
             "check" -> state.open(Page.Solver("R U2 F' L D2 B R2 U' F L2 D B2"))
             "virtual" -> app.store.select(Category.virtualId(Puzzle.Three))
@@ -51,6 +53,8 @@ object Preview {
             "round" -> set?.let { s -> state.open(Page.Round(s.id, s.cases.take(4).map { it.id })) }
         }
         if (page == "ranks") state.open(Page.Ranks)
+        // "insight-progress": a screen of Insights over the open library.
+        if (page == "insight") Topic.entries.firstOrNull { it.name.equals(detail, true) }?.let { state.open(Page.Insight(it)) }
         return state
     }
 

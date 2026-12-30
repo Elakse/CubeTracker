@@ -12,7 +12,7 @@ Nine shared holder geometries reuse the mitered skirts, rounded shoulders and
 center transition. Glossy ABS (.23 roughness, .42 clearcoat) provides narrow rim
 highlights; inset vinyl has softer reflections. Holders follow the selected
 core color. Edge stickers curve inward, corners stay squarer, and six circular
-centers carry the existing GAN mark on white. Holders are children of the film
+centers carry the "+2" emblem on white. Holders are children of the film
 meshes, inheriting the same tilt, scramble orientation and partial turn.
 
 The existing damage atlas wraps onto these outlines using perimeter UVs;

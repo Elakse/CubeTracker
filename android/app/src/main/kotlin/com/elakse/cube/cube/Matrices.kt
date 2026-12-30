@@ -1,5 +1,6 @@
 package com.elakse.cube.cube
 
+import com.elakse.cube.core.Stance
 import com.elakse.cube.core.V3
 import kotlin.math.cos
 import kotlin.math.sin
@@ -24,6 +25,8 @@ internal object M {
         right.x.toFloat(), right.y.toFloat(), right.z.toFloat(), 0f, up.x.toFloat(), up.y.toFloat(), up.z.toFloat(), 0f,
         normal.x.toFloat(), normal.y.toFloat(), normal.z.toFloat(), 0f, normal.x * at, normal.y * at, normal.z * at, 1f,
     )
+    /** From a piece's solved place to where it is held now. */
+    fun stance(s: Stance) = floatArrayOf(s.x.x.toFloat(), s.x.y.toFloat(), s.x.z.toFloat(), 0f, s.y.x.toFloat(), s.y.y.toFloat(), s.y.z.toFloat(), 0f, s.z.x.toFloat(), s.z.y.toFloat(), s.z.z.toFloat(), 0f, 0f, 0f, 0f, 1f)
     /** A small offset and tilt: offset xyz, then a quaternion. */
     fun rest(v: FloatArray): FloatArray {
         val x = v[3]; val y = v[4]; val z = v[5]; val w = v[6]

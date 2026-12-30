@@ -4,7 +4,7 @@
   "private": true,
   "description": "A local speedcubing timer and analytics workspace",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "node server.mjs",

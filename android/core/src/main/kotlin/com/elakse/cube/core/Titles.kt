@@ -52,7 +52,7 @@ object Titles {
     private const val NEAR = 1e-9
 
     fun material(level: Int) = MATERIAL[level - 1]
-    fun label(seconds: Double): String = if (seconds % 1.0 == 0.0) seconds.toInt().toString() else seconds.toString()
+    fun label(seconds: Double): String = (Math.round(seconds * 1000) / 1000.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
 
     /** Distance between ordinary barriers, and the slack before rust, for someone averaging [mean]. */
     fun interval(mean: Double): Double = when {

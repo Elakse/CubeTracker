@@ -1,6 +1,7 @@
 package com.elakse.cube
 
 import android.app.Application
+import com.elakse.cube.data.Cloud
 import com.elakse.cube.data.Prefs
 import com.elakse.cube.data.Scrambles
 import com.elakse.cube.data.Store
@@ -20,10 +21,11 @@ class App : Application() {
     lateinit var scrambles: Scrambles; private set
     lateinit var sync: Sync; private set
     lateinit var videos: VideoFiles; private set
+    lateinit var cloud: Cloud; private set
 
     override fun onCreate() {
         super.onCreate()
-        prefs = Prefs(this); store = Store(this, prefs); scrambles = Scrambles(); videos = VideoFiles(this); sync = Sync(this, store, prefs)
+        prefs = Prefs(this); store = Store(this, prefs); scrambles = Scrambles(); videos = VideoFiles(this); sync = Sync(this, store, prefs); cloud = Cloud(this, store, prefs, videos); sync.paused = { cloud.on }
         CoroutineScope(Dispatchers.IO).launch { val space = store.state.first { it.ready }; val alive = space.histories.flatMapTo(HashSet()) { h -> h.solves.map { it.id } }; if (alive.isNotEmpty()) videos.prune(alive) }
     }
 }

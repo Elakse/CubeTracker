@@ -15,7 +15,8 @@ nothing here changes `CT/`, though each build takes the pictures of the ranks fr
 - [docs/architecture.md](docs/architecture.md) — modules, where each thing lives, how data flows
 - [docs/design.md](docs/design.md) — the visual rules every screen follows
 - [docs/guides.md](docs/guides.md) — how to add a setting, a screen, a rank, an effect, a cube, an icon
-- [docs/sync.md](docs/sync.md) — how the phone and the computer agree
+- [docs/sync.md](docs/sync.md) — how the phone and the computer agree over WiFi, until the cloud replaces it
+- [../cloud/README.md](../cloud/README.md) — accounts and sync through the cloud: ready, not connected
 - [docs/build.md](docs/build.md) — building, testing, screenshots, releases
 
 Keep these files true: a change that makes a sentence here false includes fixing that sentence.
@@ -28,5 +29,5 @@ Keep these files true: a change that makes a sentence here false includes fixing
 - The phone has a virtual cube of its own, turned by touch. Its library is built in and stays on the phone: the
   web app's saver accepts a single virtual library. The computer's virtual solves are shown as another one, never mixed.
 - Every library has a cube type. 3x3 is the only one so far (`Puzzle` in `core/Model.kt`).
-- Videos stay on the device that filmed them.
+- Videos stay on the device that filmed them, and leave the app only with the time and the logo in the picture (`video/Exporter.kt`).
 - The cubes carry no brand logos.

@@ -245,7 +245,10 @@
     return event;
   }
   class Motion {
-    constructor() {
+    /* `style`: which of timer-styles.js draws the start, the stop and the inspection. */
+    constructor(style) {
+      this.style = style;
+      this.touch = null;   // where the finger that stops the clock is, while it does
       this.canvas = document.createElement("canvas");
       this.canvas.className = "timer-effects";
       this.canvas.setAttribute("aria-hidden", "true");
@@ -266,7 +269,7 @@
       this.reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
       this.raf = 0; this.mode = ""; this.cueBanks = {}; this.lastCueClip = {};
       // The effects engine (reward-fx.js) draws on this canvas and shows its card through present().
-      this.rewards = root.CTRewardFX?.create({ canvas: this.canvas, present: card => this.present(card), card: () => this.label });
+      this.rewards = root.CTRewardFX?.create({ canvas: this.canvas, present: card => this.present(card), card: () => this.label, style: () => this.style });
       (root.requestIdleCallback || setTimeout)(() => { if (!this.still) this.rewards?.warm(); });
     }
     /* True when rewards must be still: Settings → Reward animations is off, or the OS asks for reduced motion. */
@@ -320,7 +323,7 @@
     start(mode, options = {}) {
       this.clear(); this.mode = mode; this.options = options; this.lastCue = 0;
       if (mode === "inspection" && options.voice) this.prepareInspectionAudio();
-      if (!this.still) this.rewards?.motion(mode, { ...options, tone: s => s >= 15 ? "#ce675e" : s >= 12 ? "#cc854e" : s >= 8 ? "#b69855" : null });
+      if (!this.still) this.rewards?.motion(mode, { from: this.touch, ...options, tone: s => s >= 15 ? "#ce675e" : s >= 12 ? "#cc854e" : s >= 8 ? "#b69855" : null });
       this.frame(performance.now());
     }
     /* Shows a reward card. card = { skin | tier+rusty, eyebrow, hero, title, lines, modal, big }.
@@ -385,7 +388,7 @@
     celebrate(event, rng) {
       const p = plan(event, rng);
       this.clear();
-      if (p.id === "none") { this.start("stop"); return; }
+      if (p.id === "none" || p.id === "stop") { this.start("stop"); return; }   // an ordinary solve: the chosen style has its own stop
       if (this.still || !this.rewards) { if (p.card) this.present(p.card); return; }
       this.rewards.play(p);
     }

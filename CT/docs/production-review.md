@@ -55,20 +55,20 @@ Source references below use repository-relative paths and current line numbers. 
 | ID | Topic | Priority | State |
 | --- | --- | --- | --- |
 | CT-01 | Define the release target | P1 | Open |
-| CT-02 | Separate personal data and release contents | P1 | Open |
-| CT-03 | Preserve branded cubes locally, exclude them publicly | P1 | Partly done: one switch, see cube-logos.md |
-| CT-04 | Asset rights, dependency notices and app license | P1 | Open |
+| CT-02 | Separate personal data and release contents | P1 | Done 2026-12-30: out of the repository and its history |
+| CT-03 | Preserve branded cubes locally, exclude them publicly | P1 | Done: invented emblems, see cube-logos.md |
+| CT-04 | Asset rights, dependency notices and app license | P1 | Partly done: `LICENSE.md`, `THIRD_PARTY.md`; some origins to confirm |
 | CT-05 | File structure and navigation | P2 | Open |
 | CT-06 | Split the application controller by responsibility | P2 | Open |
 | CT-07 | Explicit module contracts and shared registries | P2 | Open |
-| CT-08 | Choose authoritative storage for each platform | P1 | Open |
-| CT-09 | Transactional saves and complete recovery | P1 | Partly done: journal, see storage.md |
-| CT-10 | Full workspace backups and restore | P1 | Open |
+| CT-08 | Choose authoritative storage for each platform | P1 | Done: SQLite, see library-schema.md |
+| CT-09 | Transactional saves and complete recovery | P1 | Done: SQLite, see storage.md |
+| CT-10 | Full workspace backups and restore | P1 | Done, except recordings: see storage.md |
 | CT-11 | Video durability, retention and camera behavior | P1 | Open |
 | CT-12 | One versioned settings system | P1 | Open |
 | CT-13 | Turn Alejo's current selections into defaults | P1 | Open |
 | CT-14 | Unified settings export, import and reset | P1 | Open |
-| CT-15 | Accounts and optional cloud sync | Decision / conditional P1 | Open |
+| CT-15 | Accounts and optional cloud sync | Decision / conditional P1 | Ready, not connected: `cloud/README.md` |
 | CT-16 | Security boundaries for local and hosted releases | P1 for hosted; P2 for local | Open |
 | CT-17 | Complete validation and safe CSV exports | P2 | Open |
 | CT-18 | Video range and asset response bugs | P2 | Open |
@@ -115,7 +115,7 @@ Source references below use repository-relative paths and current line numbers. 
 
 ### CT-03 — Keep the cubes; separate the brand decals
 
-**Evidence:** `assets/cube-realistic.js:1839` selects `rubiks-logo.png` or `gan-logo.png` from the model itself. `server.mjs:534` onward explicitly serves both logos. `assets/gan-logo-edit.md` and `tools/make-rubiks-logo.py` describe supplied brand artwork. Branding is coupled to rendering rather than a release asset profile.
+**Evidence:** `assets/cube-realistic.js:1839` selected the brands' logos from the model itself. `server.mjs:534` onward explicitly serves both logos. (Those files are gone since 2026-12-30). Branding is coupled to rendering rather than a release asset profile.
 
 **Recommendation:** Keep the cube models and materials, give the public profile a neutral center cap, and load Alejo's existing decals from a private local asset pack. The release generator should exclude the original logo files and any branded previews. Prefer a small declarative asset manifest over executable third-party plugins.
 

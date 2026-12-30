@@ -1,5 +1,5 @@
 /* Reward effects: what happens on screen after a solve.
-   CTRewardFX.create({ canvas, present(card), card() }) → { play(plan), motion(name, options), warm(), reset() }
+   CTRewardFX.create({ canvas, present(card), card(), style() }) → { play(plan), motion(name, options), warm(), reset() }
    `plan` comes from CTEffects.plan(): { id, card, data }. Three layers:
      the kit      maths, and the rings on water that the timer's own motions are made of
      the scene S  the live digits, the clock, the two canvases (S.gpu: light and matter; S.ink: hairlines), the card
@@ -211,11 +211,11 @@ if(uDark<.5){rgb=mix(rgb,vec3(al),spec);}float fade=smoothstep(1.15,.55,uFly)*sm
         const { R } = S.g; S.water(t => ({ tone: S.col.dark ? "#ffffff" : S.col.ink, rings: [{ r: R * .6 + 760 * E.out(t / 1.6), power: .8 * (1 - clamp(t / 1.2)) ** 1.6, wave: 48, width: 80 }] }), 1.2);
         label.classList.add("is-bare");   /* the banner before the piece: its shadow and light come with it */
         const url = kind => `${base}${d.rank}${kind}.webp`, { TURN, LAST, framesAt, cellOf } = worlds;
-        onCard(label, [gl.picture(url("-sway")), gl.picture(url("-turn")), gl.picture(url(""), true), gl.picture(`${base}mould.webp`, true), gl.picture(url("-empty"), true), gl.picture(url("-banner"), true), gl.prepare(`rank-${d.rank}`, world.shader)], ([front, back, still, mould, empty, banner, paint], { w, h }) => {
+        onCard(label, [gl.picture(url("-sway")), gl.picture(url("-turn")), gl.picture(url(""), true), gl.picture(url("-empty"), true), gl.picture(url("-banner"), true), gl.prepare(`rank-${d.rank}`, world.shader)], ([front, back, still, empty, banner, paint], { w, h }) => {
           const P = { x: w * .82857, y: h * .52, s: h * 1.25 }, sparks = world.sparks?.(P), run = sparks && gl.sparks(sparks.list), { h: high = 0, soft = 0 } = world.drop || {}, LAND = .42;
           return { dur: LAST, draw(t) {
             const u = clamp(t / TURN), yaw = back ? 360 * (1 - (1 - u) ** 3.2) : 0, home = u >= 1, [a, b, mix] = framesAt(yaw), s = t - LAND, wob = high && s > 0 ? Math.exp(-s * 7) * Math.cos(s * 20) * soft : 0, fall = high ? -(1 - clamp(t / LAND) ** 2) * high * P.s : 0, grow = high ? 1 : lerp(.72, 1, E.out(t / .7)), near = high ? clamp(t / LAND) ** 2 : E.soft(t / (TURN * .8));
-            gl.fill(paint, { uEmpty: empty || banner, uBanner: banner, uNear: near, uFront: front, uBack: back || front, uStill: still, uMould: mould, uA: cellOf(a), uB: cellOf(b), uSide: [a[0] === "back" ? 1 : 0, b[0] === "back" ? 1 : 0], uMix: mix, uHome: home ? 1 : 0, uPiece: [P.x, P.y, P.s, fall + wob * P.s * .3], uStretch: [grow * (1 + wob), grow * (1 - wob)], uShow: E.soft(t / .22), uT: t });
+            gl.fill(paint, { uEmpty: empty || banner, uBanner: banner, uNear: near, uFront: front, uBack: back || front, uStill: still, uMould: still, uA: cellOf(a), uB: cellOf(b), uSide: [a[0] === "back" ? 1 : 0, b[0] === "back" ? 1 : 0], uMix: mix, uHome: home ? 1 : 0, uPiece: [P.x, P.y, P.s, fall + wob * P.s * .3], uStretch: [grow * (1 + wob), grow * (1 - wob)], uShow: E.soft(t / .22), uT: t });
             if (run) run.draw(t, sparks.look);
           } };
         });
@@ -275,7 +275,7 @@ vec3 lit=mix(uTone,vec3(1),.35*hot*uDark);float a=clamp(body+line*.85,0.,1.)*uIn
       const eat = `uniform sampler2D uBanner,uPiece,uMould;uniform float uK;void main(){vec2 p=v/uRes;float R=uRes.x/uRes.y;vec2 q=(vec2(p.x*R,p.y)-vec2(R*.82857,.52))/1.25+.5;vec4 s=q.x<0.||q.y<0.||q.x>1.||q.y>1.?vec4(0):texture(uPiece,q);vec3 c=texture(uBanner,p).rgb*(1.-s.a)+s.rgb;vec2 z=vec2(p.x*R,p.y);float n=fbm(z*5.)*.62+fbm(z*19.+7.)*.38;
 ${clean ? "float x=p.x+(p.y-.5)*.10+(n-.5)*.09-mix(.30,1.16,uK);float a=smoothstep(-.004,.004,x);float hot=exp(-abs(x)*90.)+.35*exp(-abs(x)*16.);vec3 g=vec3(1.,.93,.80)*hot*(.75+.5*noise(z*60.+uT*9.))*step(.001,uK)*step(uK,.999);o=vec4(c*a+g,a);"
     : "float in_=q.x<0.||q.y<0.||q.x>1.||q.y>1.?0.:textureLod(uMould,q,3.5).a;n+=.16*in_-.10*smoothstep(.9,.4,in_)*step(.05,in_);float t=mix(.12,.98,uK);float a=smoothstep(t-.012,t+.02,n);float rim=smoothstep(t+.13,t,n)*a;c*=1.-.62*rim;o=vec4(c*a,a);"}}`;
-      onCard(label, [gl.picture(`${base}${d.rank}-banner${old}.webp`), gl.picture(`${base}${d.rank}${old}.webp`), gl.picture(`${base}mould.webp`, true), gl.prepare(clean ? "restore" : "weather", eat)], ([banner, piece, mould, paint]) => {
+      onCard(label, [gl.picture(`${base}${d.rank}-banner${old}.webp`), gl.picture(`${base}${d.rank}${old}.webp`), gl.picture(`${base}${d.rank}.webp`, true), gl.prepare(clean ? "restore" : "weather", eat)], ([banner, piece, mould, paint]) => {
         const dur = clean ? 1.35 : 2.6;
         return { dur: dur + .6, over: true, draw(t) { gl.fill(paint, { uBanner: banner, uPiece: piece, uMould: mould, uK: clamp((t - .5) / dur), uT: t }); } };
       });
@@ -301,7 +301,8 @@ ${clean ? "float x=p.x+(p.y-.5)*.10+(n-.5)*.09-mix(.30,1.16,uK);float a=smoothst
     /* The timer's own motions: "start", "stop", "inspection" { since, tone(seconds) }, "expiry". They leave the number alone. */
     function motion(name, options) {
       reset(); digits = doc.querySelector("#timer-digits"); if (!digits?.getClientRects().length) { digits = null; return; }
-      ready(); try { FX[name](options); } catch (error) { console.error(error); reset(); }
+      ready(); const style = root.CTTimerStyles?.of(host.style?.());
+      try { if (style?.[name]) style[name](S, options); else FX[name](options); } catch (error) { console.error(error); reset(); }
     }
     /* Gets the rings ready while nothing else is going on, so the first start does not have to. */
     function warm() { try { gpu()?.prepare("rings", WATER).catch(() => {}); } catch { /* no rings, then */ } }

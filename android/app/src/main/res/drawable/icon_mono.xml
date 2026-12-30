@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The QBo piece, from CT/assets/logo/qbo-icon.svg, inside the 66 dp every launcher shows. -->
+<!-- The QBo piece as Alejo left it in the logo studio (docs/design.md), inside the 66 dp every launcher shows. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M32.83,30.02L62.22,30.02A2.80,2.80 0 0 1 65.03,32.83L65.03,62.22A2.80,2.80 0 0 1 62.22,65.03L32.83,65.03A2.80,2.80 0 0 1 30.02,62.22L30.02,32.83A2.80,2.80 0 0 1 32.83,30.02Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M67.30,52.56C70.24,51.26 73.09,50.41 74.69,50.88C75.37,51.09 76.10,51.53 76.40,52.21C77.13,53.86 78.24,70.94 77.91,73.14C77.71,74.39 77.20,75.38 76.30,76.30C75.38,77.20 74.39,77.71 73.14,77.91C70.94,78.24 53.86,77.13 52.21,76.40C51.53,76.10 51.09,75.37 50.88,74.69C50.41,73.09 51.26,70.24 52.56,67.30L62.22,67.30A5.07,5.07 0 0 0 67.30,62.22Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M35.68,32.55L60.73,32.55A3.13,3.13 0 0 1 63.87,35.68L63.87,60.73A3.13,3.13 0 0 1 60.73,63.87L35.68,63.87A3.13,3.13 0 0 1 32.55,60.73L32.55,35.68A3.13,3.13 0 0 1 35.68,32.55Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M67.31,52.12C69.42,51.32 71.34,50.87 72.51,51.21C73.12,51.40 73.78,51.80 74.05,52.41C74.70,53.88 75.69,69.16 75.39,71.13C75.22,72.24 74.76,73.13 73.95,73.95C73.13,74.76 72.24,75.22 71.13,75.39C69.16,75.69 53.88,74.70 52.41,74.05C51.80,73.78 51.40,73.12 51.21,72.51C50.87,71.34 51.32,69.42 52.12,67.31L60.73,67.31A6.58,6.58 0 0 0 67.31,60.73Z" />
 </vector>

@@ -28,6 +28,14 @@ enum class Puzzle(val id: String, val label: String) {
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: Three }
 }
 
+/** What a scramble is for: a blindfolded one also turns the whole cube. A library is blindfolded by its name. */
+data class Event(val puzzle: Puzzle, val blind: Boolean = false) {
+    companion object {
+        private val BLIND = Regex("(^|[^a-z])((m|3)?bld|blind(fold(ed)?)?)([^a-z]|$)", RegexOption.IGNORE_CASE)
+        fun of(puzzle: Puzzle, name: String) = Event(puzzle, BLIND.containsMatchIn(name))
+    }
+}
+
 /** Where a library's solves are made. Virtual solves from the phone and from the computer are never mixed. */
 enum class Kind(val id: String) {
     Physical("physical"), Phone("phone"), Computer("computer");

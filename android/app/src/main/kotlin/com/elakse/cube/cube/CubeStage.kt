@@ -8,10 +8,12 @@ import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLExt
 import android.opengl.EGLSurface
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.TextureView
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,11 +73,17 @@ internal class CubeView(context: Context, private val onFirst: () -> Unit) : Tex
     private var texture: SurfaceTexture? = null
     @Volatile private var queued = false
     private var drawn = false
+    private var quick = false
     private val app = context.applicationContext
 
     init { isOpaque = false; surfaceTextureListener = this }
 
-    fun show(next: Scene) { scene = next; ask() }
+    fun show(next: Scene) {
+        // The screen drops to a slower rate a few seconds after the last touch; a cube that is turning asks for the fast one.
+        val turning = next.pose.turn != null
+        if (turning != quick && Build.VERSION.SDK_INT >= 35) { quick = turning; requestedFrameRate = if (turning) View.REQUESTED_FRAME_RATE_CATEGORY_HIGH else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT }
+        scene = next; ask()
+    }
     private fun ask() {
         if (queued) return
         queued = true

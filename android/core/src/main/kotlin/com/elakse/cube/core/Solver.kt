@@ -25,6 +25,10 @@ class Solver {
         private val EDGES = listOf("U5 R1", "U7 F1", "U3 L1", "U1 B1", "D5 R7", "D1 F7", "D3 L7", "D7 B7", "F5 R3", "F3 L5", "B5 L3", "B3 R5")
             .map { e -> e.split(" ").map(Spot::index) }
         private const val FACES = "URFDLB"
+        private val TILT = listOf("", "Rw", "Rw2", "Rw'", "Fw", "Fw'")
+        private val SPIN = listOf("", "Uw", "Uw2", "Uw'")
+        /** What a blindfolded scramble ends with (WCA 4b3a): the whole cube in one of its 24 positions, as the wide turns the official program writes. */
+        fun orientation(random: SecureRandom = SecureRandom()) = listOf(TILT[random.nextInt(TILT.size)], SPIN[random.nextInt(SPIN.size)]).filter { it.isNotEmpty() }.joinToString(" ")
         private val NAMES = Array(18) { "${FACES[it / 3]}${arrayOf("", "2", "'")[it % 3]}" }
 
         fun read(cube: Cube): Pieces {
@@ -187,13 +191,18 @@ class Solver {
 
     fun solve(cube: Cube) = solve(read(cube))
 
-    /** A scramble for a uniformly random cube. */
+    /** A scramble for a uniformly random cube, leaving out the solved one and those a single turn away from it (WCA 4b3b). */
     fun scramble(random: SecureRandom = SecureRandom()): String {
+        while (true) solve(state(random)).let { solution -> if (Alg.tokens(solution).size > 1) return Alg.inverse(solution) }
+    }
+
+    /** Any reachable cube, all equally likely. */
+    private fun state(random: SecureRandom): Pieces {
         val cp = (0 until 8).shuffled(random).toIntArray()
         val ep = (0 until 12).shuffled(random).toIntArray()
         if (odd(cp) != odd(ep)) { val t = ep[0]; ep[0] = ep[1]; ep[1] = t }
         val co = IntArray(8) { random.nextInt(3) }.also { it[7] = (3 - it.take(7).sum() % 3) % 3 }
         val eo = IntArray(12) { random.nextInt(2) }.also { it[11] = it.take(11).sum() % 2 }
-        return Alg.inverse(solve(Pieces(cp, co, ep, eo)))
+        return Pieces(cp, co, ep, eo)
     }
 }

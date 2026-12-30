@@ -2,6 +2,12 @@
 
 The Trainer screen is one page: heading, summary strip, groups of case cards, and a floating Train bar.
 
+## Built-in sets
+
+New libraries include PLL, OLL, and ZBLL. To add ZBLL to an existing library, open **Manage set → Restore built-in sets** on the web or **Trainer → set picker → Edit sets → Restore built-in sets** on Android. This adds missing built-in sets with their own case stats. A deleted set stays deleted until restored.
+
+ZBLL has 493 cases (472 across T, U, L, Pi, H, Sune and Antisune, plus the 21 PLL cases) and 1,373 algorithms. The web catalog lives in `assets/trainer.js`. Android ships the same catalog in `android/core/src/main/resources/cube/algsets.json`. The Trainer tests check that the catalogs match and replay the algorithms against the cube engine.
+
 ## Layout
 - **Heading**: title on the left; on the right the algorithm-set picker and the set menu (`manage-set`, rename or delete the set).
 - **Summary strip**: reuses the Solve library's `.lib-summary` / `.lib-stat` (cases, groups). On the right: the 3D / Top preview toggle (the shared `.segmented`) and a Select all button (`#trainer-select`); the count and Clear live in the Train bar.

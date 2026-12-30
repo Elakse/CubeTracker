@@ -2,11 +2,12 @@
 
 ```
 core/   pure Kotlin, no Android. The rules of cubing and of the library. Tested.
+haptics/ the vibration engine (Tacto, in Java), copied from Uaverse. Knows nothing about cubes.
 app/    the Android app: screens, drawing, storage, camera, network.
 tools/  what runs on the computer: the build loop and the phone link.
 ```
 
-`app` depends on `core`, never the other way round. If a rule can be tested without a phone, it goes in `core`.
+`app` depends on `core` and `haptics`, never the other way round. If a rule can be tested without a phone, it goes in `core`.
 
 ## core (`core/src/main/kotlin/com/elakse/cube/core`)
 
@@ -16,8 +17,11 @@ tools/  what runs on the computer: the build loop and the phone link.
 | `Solver.kt` | Two-phase solver; random-state scrambles |
 | `Model.kt` | Solve, category with its kind and cube type, algorithm set, case, library |
 | `Virtual.kt` | A virtual solve: its rules, its record of moves, and which layer a finger grabs |
+| `Ratchet.kt` | How a layer follows the finger: every quarter turn catches, the starting one included when a partial turn is taken back; it rests there and goes on with the finger |
 | `Reading.kt` | From six photographs to a cube: colours, impossible cubes, holding still, moves in plain words |
 | `Times.kt`, `Stats.kt` | Parsing and writing times; averages, records, distribution, consistency |
+| `Insight.kt` | The maths of Insights, twin of the web's |
+| `Records.kt` | The library as records, for the cloud (`CT/docs/library-schema.md`) |
 | `Titles.kt` | Ranks and their materials, records, barriers and which effect a solve earns |
 | `Piece.kt` | How a rank's piece moves: which frames show it from where, chasing the tilt, sticking when rusty, the turn of an unlock |
 | `Blind.kt` | Lettering schemes, memo checking, a solution |
@@ -31,15 +35,17 @@ These match the web app's engine. `EngineTest` checks them against results expor
 
 | Package | Holds |
 |---|---|
-| `ui` | `AppState` (tab, open pages), `Shell` (navigation and everything that floats), `Preview` (debug routes) |
-| `design` | Colours, type, icons, controls. See design.md |
-| `data` | `Store` (the library), `Database`, `Prefs`, `Scrambles`, `Sync` |
+| `ui` | `AppState` (tabs, open pages), `Shell` (the pager of tabs, navigation and everything that floats), `Preview` (debug routes) |
+| `design` | Colours, type, icons, controls. See design.md. `Motion` and `Morph` are how things come, go and change (`CT/docs/motion.md`) |
+| `data` | `Store` (the library), `Database`, `Prefs`, `Scrambles`, `Cloud` (accounts and sync, ready but not connected), `Sync` (over WiFi, temporary) |
 | `cube` | The simple cube on a canvas, the realistic one in OpenGL ES 3, playback, turning by touch (`Turner`) |
-| `timer` `stats` `solves` `train` `blind` `look` `settings` | One package per screen; the debug panel is in `settings` |
+| `timer` `stats` `solves` `train` `blind` `look` `settings` | One package per screen; the debug panel is in `settings`. In `timer`, `TimerLooks` is what each timer style draws and `TimerMotion` when |
+| `stats` | Insights: `StatsScreen` (the front), `InsightPage` (a screen per `Topic`), `Figures` (worked out once for both), `Plots` (what they draw with), `RanksPage`. See `CT/docs/insights.md` |
 | `solver` | Solve my cube: camera (`Scanner`), scan, check, guide |
-| `reward` | Rank cards (`RankArt`), their pictures and colours, the tilt, the title card and the effects |
-| `intro` | The startup animation |
-| `video` | Camera, files, player |
+| `feel` | Haptics: what happened (`Cue`), how it feels (`Voices`) and what plays it (`Feel`, `PhoneFeel`) |
+| `reward` | Rank cards (`RankArt`), their pictures and colours, the tilt, the title card and the effects. `RewardStage` plays the acts, `Shaders` holds their AGSL, `RankWorlds` what each material adds to its unlock, `Rings`, `Sparks` and `Glass` what they share. `Digits` is the time itself, which the Timer lends to an effect so that it can move it, with where the finger that stopped the clock landed (`touch`) |
+| `intro` | The startup animation (`IntroFilm`) and the logo it draws (`Logo.kt`) |
+| `video` | Camera, files, player, and `Exporter`, which burns `Watermark` into every copy that leaves the app |
 
 ### Data
 
@@ -58,10 +64,22 @@ rewards and recordings. The Trainer uses the same engine with other events.
 
 A library (`Category`, `History`) has a `Puzzle` and a `Kind`: `Physical`, `Phone` (this phone's virtual cube, one per
 puzzle, made by `Store.builtIn` and never removed) or `Computer` (the web app's, which can be looked at and judged but not
-added to). The Timer shows a different pane for each kind. Scrambles come per puzzle from `Scrambles`.
+added to). The Timer shows a different pane for each kind. Scrambles come per event from `Scrambles`: a library named 3BLD or similar also gets a random orientation.
+
+### The tabs
+
+`AppState.tabs` is the pager's own state and the only place that knows the tab. The Timer keeps every touch, so it hands sideways drags
+to the pager itself (`Slide` in `TimerTouch.kt`). A neighbour is alive while it is being dragged in: whatever a tab asks of the whole screen
+(`immersed`, `darkTop`) counts only while it is the current one.
+
+### Insights
+
+`Figures` works everything out off the main thread for the chosen range and for as many solves just before it (`before`), which is what every
+chart is compared with. Without at least half as many there is no comparison, nor with the range "all".
 
 ### The virtual cube
 
+A `Pose` carries how each piece is held (`Stance`), so the painter draws the piece itself and not whatever sits at a place.
 `turnable` turns touches into moves with the same camera the cube is drawn with (`lens`), `Turner` animates the layer,
 `VirtualAttempt` keeps the time and the record. The clock starts when the finger begins the first turn and stops when it
 completes the last; animations never delay it. It opens in the hold chosen in Appearance, as on the web.

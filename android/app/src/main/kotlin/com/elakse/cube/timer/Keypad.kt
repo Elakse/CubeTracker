@@ -42,7 +42,7 @@ fun Keypad(model: TimerModel, modifier: Modifier = Modifier) = Column(modifier) 
         }
     }
     Row(Modifier.weight(1f).fillMaxWidth()) {
-        Key("New scramble", { app.store.state.value.active?.let { app.scrambles.next(it.puzzle) } }) { Icon(Glyph.Reset, size = 26.dp, color = p.muted) }
+        Key("New scramble", { app.store.state.value.active?.let { app.scrambles.next(it.event) } }) { Icon(Glyph.Reset, size = 26.dp, color = p.muted) }
         Key("0", { model.type(0) }) { Label("0", 32.sp) }
         val some = model.typed.isNotEmpty() || model.typedPenalty == Penalty.Dnf
         val back by animateColorAsState(if (some) p.solid else p.raise, label = "save")

@@ -327,6 +327,34 @@
 
 /* Accent families intentionally leave the neutral surfaces alone, so each
    palette remains legible in light, dark, and true-black contrast modes. */
+:root[data-theme="light"][data-accent="qbo"] {
+  --green: #c90046;
+  --accent-2: #d63a6c;
+  --accent-soft: #fbe3ea;
+  --accent-soft-2: #fcf0f3;
+  --accent-glow: #ff005926;
+  --solid: #d9004c;
+  --solid-fg: #ffffff;
+  --solid-hover: #b0003d;
+  --lime: #ffc2d5;
+  --lime-hover: #ffabc5;
+  --lime-strong: #f2759c;
+  --lime-mid: #f58fb0;
+  --heat-0: #f6ebee;
+  --heat-1: #fcd0dc;
+  --heat-2: #f895b2;
+  --heat-3: #f04d80;
+  --heat-4: #d9004c;
+  --ready: #3f8f5f;
+  --scramble-done: #b02a57;
+  --scramble-current-bg: #fbccd9;
+  --scramble-current-fg: #8c0032;
+  --chart-line: #d9004c;
+  --chart-goal: #ef5e8c;
+  --chart-fill: #fbd5e0;
+  --focus-ring: #e0185d;
+  --focus-ring-soft: #f29bb5;
+}
 :root[data-theme="light"][data-accent="ocean"] {
   --green: #205d73;
   --accent-2: #477f92;
@@ -354,32 +382,33 @@
   --focus-ring: #318ca3;
   --focus-ring-soft: #91c7d2;
 }
-:root[data-theme="light"][data-accent="violet"] {
-  --green: #5e477c;
-  --accent-2: #80679c;
-  --accent-soft: #eee8f5;
-  --accent-soft-2: #f4f0f7;
-  --accent-glow: #73529b2b;
-  --solid: #624a80;
-  --solid-hover: #493660;
-  --lime: #d9cdf0;
-  --lime-hover: #cabbe7;
-  --lime-strong: #aa91d0;
-  --lime-mid: #b8a2d7;
-  --heat-0: #f0ecf4;
-  --heat-1: #ddd3eb;
-  --heat-2: #c2addc;
-  --heat-3: #9a7cc0;
-  --heat-4: #6b5090;
-  --ready: #7762a5;
-  --scramble-done: #684f82;
-  --scramble-current-bg: #ddd0ed;
-  --scramble-current-fg: #4d3869;
-  --chart-line: #725594;
-  --chart-goal: #9677bd;
-  --chart-fill: #e0d5ed;
-  --focus-ring: #8263aa;
-  --focus-ring-soft: #baa5d1;
+:root[data-theme="light"][data-accent="green"] {
+  --green: #0b7345;
+  --accent-2: #2e8a60;
+  --accent-soft: #e0f0e7;
+  --accent-soft-2: #ecf5f0;
+  --accent-glow: #0b7a482b;
+  --solid: #0b7a48;
+  --solid-fg: #ffffff;
+  --solid-hover: #085c36;
+  --lime: #b5e4c9;
+  --lime-hover: #9ed9b8;
+  --lime-strong: #5fb98a;
+  --lime-mid: #79c69c;
+  --heat-0: #e7f1eb;
+  --heat-1: #c3e4d1;
+  --heat-2: #86c9a4;
+  --heat-3: #3fa474;
+  --heat-4: #0b7a48;
+  --ready: #178a55;
+  --scramble-done: #2a7551;
+  --scramble-current-bg: #bfe5d0;
+  --scramble-current-fg: #07512f;
+  --chart-line: #0f7f4c;
+  --chart-goal: #3aa673;
+  --chart-fill: #cbe8d7;
+  --focus-ring: #178a55;
+  --focus-ring-soft: #86c6a4;
 }
 :root[data-theme="light"][data-accent="ember"] {
   --green: #82482f;
@@ -407,6 +436,34 @@
   --chart-fill: #edd4bf;
   --focus-ring: #b4663f;
   --focus-ring-soft: #d9a98f;
+}
+:root:is([data-theme="dark"], [data-theme="contrast"])[data-accent="qbo"] {
+  --green: #ff2b73;
+  --accent-2: #ff7ba6;
+  --accent-soft: #34101d;
+  --accent-soft-2: #220f16;
+  --accent-glow: #ff005957;
+  --solid: #ff0059;
+  --solid-fg: #180309;
+  --solid-hover: #ff3d7f;
+  --lime: #ff8fb4;
+  --lime-hover: #ffabc7;
+  --lime-strong: #ee4c82;
+  --lime-mid: #c9366a;
+  --heat-0: #22141a;
+  --heat-1: #4d1428;
+  --heat-2: #8c1541;
+  --heat-3: #cf0f52;
+  --heat-4: #ff2b73;
+  --ready: #79c892;
+  --scramble-done: #f29ab8;
+  --scramble-current-bg: #7a1339;
+  --scramble-current-fg: #ffffff;
+  --chart-line: #ff2b73;
+  --chart-goal: #ff6b9b;
+  --chart-fill: #45132a;
+  --focus-ring: #ff2b73;
+  --focus-ring-soft: #93385a;
 }
 :root:is([data-theme="dark"], [data-theme="contrast"])[data-accent="ocean"] {
   --green: #79dcf3;
@@ -436,33 +493,33 @@
   --focus-ring: #79dcf3;
   --focus-ring-soft: #438795;
 }
-:root:is([data-theme="dark"], [data-theme="contrast"])[data-accent="violet"] {
-  --green: #c7adff;
-  --accent-2: #dbcaff;
-  --accent-soft: #281a3c;
-  --accent-soft-2: #1d1727;
-  --accent-glow: #bd9aff61;
-  --solid: #cbb2ff;
-  --solid-fg: #190a27;
-  --solid-hover: #e1d3ff;
-  --lime: #d0bcff;
-  --lime-hover: #e1d5ff;
-  --lime-strong: #a484e7;
-  --lime-mid: #906dd0;
-  --heat-0: #211929;
-  --heat-1: #3d2854;
-  --heat-2: #674594;
-  --heat-3: #9670d1;
-  --heat-4: #c7adff;
-  --ready: #b39af1;
-  --scramble-done: #cbb8ed;
-  --scramble-current-bg: #513774;
+:root:is([data-theme="dark"], [data-theme="contrast"])[data-accent="green"] {
+  --green: #2cc981;
+  --accent-2: #7fe0b0;
+  --accent-soft: #0c2b1d;
+  --accent-soft-2: #0b1f17;
+  --accent-glow: #2cc98152;
+  --solid: #1fbd74;
+  --solid-fg: #00150b;
+  --solid-hover: #45d692;
+  --lime: #6fe0a8;
+  --lime-hover: #97edc2;
+  --lime-strong: #35b87a;
+  --lime-mid: #2a9f68;
+  --heat-0: #0f211a;
+  --heat-1: #134431;
+  --heat-2: #1a7049;
+  --heat-3: #1c9d61;
+  --heat-4: #2cc981;
+  --ready: #2cc981;
+  --scramble-done: #83d8ae;
+  --scramble-current-bg: #17573a;
   --scramble-current-fg: #ffffff;
-  --chart-line: #c7adff;
-  --chart-goal: #ad8feb;
-  --chart-fill: #37234f;
-  --focus-ring: #c7adff;
-  --focus-ring-soft: #735b99;
+  --chart-line: #2cc981;
+  --chart-goal: #55d79b;
+  --chart-fill: #113b28;
+  --focus-ring: #2cc981;
+  --focus-ring-soft: #2a7a55;
 }
 :root:is([data-theme="dark"], [data-theme="contrast"])[data-accent="ember"] {
   --green: #ffad7c;
@@ -695,23 +752,28 @@ small {
   z-index: 20;
   overscroll-behavior: contain;
 }
-/* The wordmark: the piece is the Q. Amber on dark, black on light. */
+/* The wordmark: the piece is the Q, and the letters are drawn for it. Pink on dark, ink on light. */
 .brand {
   display: flex;
   align-items: flex-start;
   align-self: flex-start;
-  color: #f6ab2b;
+  color: #ff0059;
   text-decoration: none;
-  font: 800 31px/.74 var(--font-ui);
-  letter-spacing: -.06em;
+  font-size: 31px;
+  line-height: 0;
 }
 :root[data-theme="light"] .brand {
-  color: #15100a;
+  color: #121212;
 }
+/* one unit of the logo is the same in both: 1.088em over 274, 1.457em over 367 */
 .brand .qbo-mark {
   width: 1.088em;
   height: 1.088em;
-  margin-right: .07em;
+}
+.brand .qbo-letters svg {
+  width: 1.457em;
+  height: .794em;
+  margin-left: .097em;
 }
 .workspace-label,
 .category-heading {
@@ -1352,14 +1414,35 @@ body.overview-view .metric-grid > .rank-card { aspect-ratio: auto; min-height: 0
   position: absolute;
   left: 0;
   top: 0;
-  width: 44px;
-  height: 44px;
-  margin: -22px;
-  border: 2.5px solid var(--sticker-line);
-  border-radius: 5px;
+  /* A little over the step between pieces, so the page never shows through the seams. */
+  width: 47px;
+  height: 47px;
+  margin: -23.5px;
+  background: #07080a;
   backface-visibility: hidden;
-  box-shadow: inset 0 0 0 1px var(--sticker-gloss);
   will-change: transform;
+}
+/* The standard cube: a dark piece with a flat sticker. CubeScene.shade() says how much light its side gets (--lit). */
+.sticker::before {
+  content: "";
+  position: absolute;
+  inset: 3.8px;
+  border-radius: 9px;
+  background: linear-gradient(rgb(0 0 0 / calc((1 - var(--lit, 1)) * .2)) 0 0), var(--tile);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, #3a3e46 calc(38% + var(--lit, 1) * 62%), #07080a);
+}
+.cube-cut {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 138px;
+  height: 138px;
+  margin: -69px;
+  border-radius: 3px;
+  background: #0d0e11;
+}
+.cube-cut[hidden] {
+  display: none;
 }
 .cube-reset {
   position: absolute;
@@ -2285,6 +2368,28 @@ dialog.solve-detail-video {
 .solve-video-frame video:focus-visible {
   box-shadow: inset 0 0 0 3px var(--green);
 }
+.solve-video-export {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(8,10,9,.55);
+  color: #fff;
+  cursor: pointer;
+  opacity: .72;
+  transition: opacity .18s, background .18s;
+}
+.solve-video-export svg { width: 18px; height: 18px; }
+/* While it exports, a ring fills around the button. */
+.solve-video-export.is-working { opacity: 1; }
+.solve-video-export.is-working::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(var(--green) calc(var(--done, 0) * 1turn), rgba(255,255,255,.22) 0); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+.solve-video-export:hover,
+.solve-video-export:focus-visible { opacity: 1; background: rgba(8,10,9,.85); }
 .solve-video-hint,
 .solve-video-status {
   position: absolute;
@@ -2533,7 +2638,8 @@ dialog.solve-detail .dialog-body label.field {
 .dd-compact .dd-trigger svg { width: 13px; height: 13px; }
 /* The menu is positioned in the viewport by dropdown.js and lives inside the
    open dialog (or the body), so no scrolling or clipped parent can cut it off. */
-.dd-menu { position: fixed; inset: auto; margin: 0; z-index: 1000; display: flex; flex-direction: column; gap: 2px; padding: 5px; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 14px 44px var(--shadow-dialog); opacity: 0; transform: translateY(-6px) scale(.985); transform-origin: top; transition: opacity .14s ease, transform .18s cubic-bezier(.2, .74, .28, 1); }
+.dd-menu { position: fixed; inset: auto; margin: 0; z-index: 1000; display: flex; flex-direction: column; gap: 2px; padding: 5px; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); box-shadow: 0 14px 44px var(--shadow-dialog); opacity: 0; transform: translateY(-6px) scale(.985); transform-origin: top; transition: opacity .14s ease, transform .18s cubic-bezier(.2, .74, .28, 1), display .18s allow-discrete, overlay .18s allow-discrete; }
+.dd-menu:not(.show) { pointer-events: none; }
 .dd-menu[data-side="up"] { transform: translateY(6px) scale(.985); transform-origin: bottom; }
 .dd-menu.show { opacity: 1; transform: none; }
 .dd-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; color: var(--ink); font-size: var(--fs-ui); text-align: left; }
@@ -2812,7 +2918,7 @@ body.lighting-mode { background: var(--bg); }
   margin-top: 12px;
 }
 .accent-choice {
-  --sw: #6f9a52;
+  --sw: #ff0059;
   position: relative;
   display: grid;
   place-items: center;
@@ -2852,8 +2958,8 @@ body.lighting-mode { background: var(--bg); }
 .accent-choice[data-accent-choice="ocean"] {
   --sw: #2a94ae;
 }
-.accent-choice[data-accent-choice="violet"] {
-  --sw: #8667bd;
+.accent-choice[data-accent-choice="green"] {
+  --sw: #14a35f;
 }
 .accent-choice[data-accent-choice="ember"] {
   --sw: #c5683f;
@@ -3024,6 +3130,12 @@ body.lighting-mode { background: var(--bg); }
   font-size: var(--fs-body);
   line-height: 1.45;
 }
+/* Settings → Timer: what draws the start and the inspection (timer-styles.js) */
+.timer-styles { display: flex; gap: 6px; margin-bottom: 10px; }
+.timer-styles button { flex: 1; display: grid; justify-items: center; gap: 8px; padding: 16px 8px 12px; border: 0; border-radius: 14px; background: none; color: var(--muted); font: 600 var(--fs-body)/1 var(--font-ui); cursor: pointer; transition: color .15s, background .15s; }
+.timer-styles svg { width: 44px; height: 44px; }
+.timer-styles button:hover { color: var(--ink); }
+.timer-styles button[aria-pressed="true"] { background: var(--hover); color: var(--green); }
 .settings-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .link-tile {
   display: flex;
@@ -4627,7 +4739,7 @@ body.reward-hush .focus-scramble-wrap { opacity: .12; }
 #demo-rank .metric-value { font-size: 30px; }
 .demo-caption { color: var(--muted); font-size: var(--fs-body); }
 /* Previously inherited forest tokens now follow every selected palette. */
-:root[data-accent] { --ok: var(--green); --cube-ring: color-mix(in srgb, var(--green) 25%, transparent); --cube-shadow: color-mix(in srgb, var(--green) 15%, transparent); --inverse-bg: var(--solid); --inverse-fg: var(--solid-fg); --surface-3: color-mix(in srgb, var(--green) 5%, var(--paper)); --tint: color-mix(in srgb, var(--green) 4%, var(--paper)); --hover: color-mix(in srgb, var(--green) 6%, var(--paper)); --soft: color-mix(in srgb, var(--green) 5%, var(--paper)); }
+:root[data-accent] { --ok: var(--green); --cube-ring: color-mix(in srgb, var(--green) 25%, transparent); --cube-shadow: rgb(0 0 0 / .2); --inverse-bg: var(--solid); --inverse-fg: var(--solid-fg); --surface-3: color-mix(in srgb, var(--green) 5%, var(--paper)); --tint: color-mix(in srgb, var(--green) 4%, var(--paper)); --hover: color-mix(in srgb, var(--green) 6%, var(--paper)); --soft: color-mix(in srgb, var(--green) 5%, var(--paper)); }
 @media (max-width: 700px) {
   body.focus-mode .inspection-alert { left: calc(50% + var(--rail) / 2); width: calc(100vw - var(--rail) - 26px); padding: 12px; }
   .demo-heading { top: 12px; left: 12px; right: 12px; flex-wrap: wrap; gap: 8px; }

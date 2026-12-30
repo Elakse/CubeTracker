@@ -68,13 +68,13 @@ Rules that keep it one family: the piece rests square to you, foot at the bottom
 
 House rules: the number is the subject. One idea per effect. The more often a moment happens, the shorter it is. No flashes for their own sake, no shaking screen. Nothing square around the number: what comes from it spreads in rings, like a stone in water (`S.water`).
 
-The timer's own motions use the same rings: at the start they run outward; during inspection a circle runs out in 15 seconds, drops a ring every second from 12, and is whole and red after 15. `Motion` in `timer-effects.js` only decides which one plays, and owns the voice and the written warning.
+The timer's own motions have styles, chosen in Settings (`assets/timer-styles.js`): Seconds and Thread draw the inspection their way, the start and the stop. Both stops are one wave that leaves the finger and crosses the page once: in Seconds the marks it passes turn to look at it, in Thread it lifts the threads of a cloth. A stop receives `from`, where the page was pressed, or null with the keyboard, which counts as the foot of the page. While the clock runs a press anywhere stops it. Styles must work with the running time hidden. What a style leaves out is Water's, the default. Water uses the same rings: at the start they run outward; during inspection a circle runs out in 15 seconds, drops a ring every second from 12, and is whole and red after 15. `Motion` in `timer-effects.js` only decides which one plays, and owns the voice and the written warning.
 
 ## The startup animation
 
-`assets/intro.js`, about four seconds: stickers make a cube face, the face turns and becomes a ring, amber floods the screen, the ring is a square Q, "Bo" joins it, a short rest, and the Q turns into the logo without moving. Then the amber shrinks into the sidebar's wordmark, or slides away when the sidebar is closed.
+`assets/intro.js`, about four seconds, on pink from the first frame: the Q on its own, it moves over and "Bo" comes out from behind it, the Q closes into the piece, the finished logo stays for more than a second, and the face of the piece is a window through which we go into the app. The Android app has the same one (`android/.../intro/IntroFilm.kt`): change both.
 
-It is one pure function, `QBoIntro.draw(ctx, width, height, seconds, dock)`; the moments are named in `TIMES`. It plays once per session, any key or click skips it, and it stays away when Reward animations is off, when the system asks for reduced motion, and in automated tests (`navigator.webdriver`). `QBoIntro.play({ again: true })` replays it: the Animation studio's "Startup".
+It is one pure function, `QBoIntro.draw(ctx, width, height, seconds)`; the moments are named in `TIMES`. It plays once per session, any key or click skips it, and it stays away when Reward animations is off, when the system asks for reduced motion, and in automated tests (`navigator.webdriver`). `QBoIntro.play({ again: true })` replays it: the Animation studio's "Startup".
 
 ## The ranks dialog
 

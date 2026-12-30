@@ -156,7 +156,7 @@ function show() {
 async function ready() {
   for (let i = 0; i < 40; i++) {
     try { await call("GET", "/api/status"); return; } catch {}
-    if (i === 0) spawn(process.execPath, [path.join(web, "server.mjs")], { cwd: web, detached: true, stdio: "ignore", windowsHide: true }).unref();
+    if (i === 0) spawn(process.execPath, ["--experimental-sqlite", path.join(web, "server.mjs")], { cwd: web, detached: true, stdio: "ignore", windowsHide: true }).unref();
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error("CubeTracker did not start. Open it with Start CubeTracker.cmd and try again.");

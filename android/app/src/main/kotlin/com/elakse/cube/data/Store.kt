@@ -34,8 +34,8 @@ class Store(context: Context, private val prefs: Prefs) {
     private val _state = MutableStateFlow(Workspace())
     val state: StateFlow<Workspace> = _state
 
-    /** Called whenever something changed that the computer has not seen. */
-    var onChanged: () -> Unit = {}
+    /** Called whenever something changed that other devices have not seen. */
+    val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
     init { scope.launch { reload() } }
 
@@ -77,7 +77,7 @@ class Store(context: Context, private val prefs: Prefs) {
         for (puzzle in Puzzle.entries) Category.virtualId(puzzle).let { if (it !in here) database.putCategory(it, "Virtual ${puzzle.label}", LAST + puzzle.ordinal, dirty = false, synced = false, Kind.Phone, puzzle) }
     }
 
-    private fun write(block: Database.() -> Unit) { scope.launch(disk) { database.block(); onChanged() } }
+    private fun write(block: Database.() -> Unit) { scope.launch(disk) { database.block(); listeners.forEach { it() } } }
     private fun change(id: String, block: (History) -> History) = edit { w -> w.copy(histories = w.histories.map { if (it.id == id) block(it) else it }) }
     fun history(id: String) = _state.value.histories.firstOrNull { it.id == id }
 
@@ -95,14 +95,17 @@ class Store(context: Context, private val prefs: Prefs) {
         write { put(category, solve, history.seqs[at]) }
     }
     /** Removes a solve and returns how to bring it back. */
-    fun remove(category: String, solve: Solve): () -> Unit {
+    fun remove(category: String, solve: Solve): () -> Unit = remove(category, listOf(solve))
+    /** Removes several at once. */
+    fun remove(category: String, solves: List<Solve>): () -> Unit {
         val history = history(category) ?: return {}
-        val seq = history.indexOf(solve.id).takeIf { it >= 0 }?.let { history.seqs[it] } ?: return {}
-        change(category) { it.minus(solve) }
-        write { remove(solve.id, category) }
+        val gone = solves.mapNotNull { solve -> history.indexOf(solve.id).takeIf { it >= 0 }?.let { solve to history.seqs[it] } }
+        if (gone.isEmpty()) return {}
+        change(category) { it.minus(solves) }
+        write { transaction { for ((solve, _) in gone) remove(solve.id, category) } }
         return {
-            change(category) { it.restored(solve, seq) }
-            write { put(category, solve, seq) }
+            change(category) { gone.fold(it) { now, (solve, seq) -> now.restored(solve, seq) } }
+            write { transaction { for ((solve, seq) in gone) put(category, solve, seq) } }
         }
     }
 
@@ -170,7 +173,7 @@ class Store(context: Context, private val prefs: Prefs) {
         createCategory(name, puzzle, solves)
         return solves.size
     }
-    fun export(out: Appendable) { val w = _state.value; LibraryFile.write(Library(w.histories.map { Category(it.id, it.name, it.solves, it.kind, it.puzzle) }, w.sets, w.schemes), out) }
+    fun export(out: java.io.OutputStream) { val w = _state.value; LibraryFile.pack(Library(w.histories.map { Category(it.id, it.name, it.solves, it.kind, it.puzzle) }, w.sets, w.schemes), out) }
 
     companion object { const val SETS = "algSets"; const val SCHEMES = "blindSchemes"; private const val LAST = 1_000_000 }
 }

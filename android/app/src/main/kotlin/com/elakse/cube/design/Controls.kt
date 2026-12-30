@@ -25,7 +25,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -55,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -71,9 +71,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -90,38 +88,52 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.elakse.cube.feel.Cue
+import com.elakse.cube.feel.LocalFeel
 
-/** Anything that can be tapped: it gives way a little under the finger. */
-fun Modifier.press(label: String? = null, enabled: Boolean = true, onLong: (() -> Unit)? = null, onClick: () -> Unit) = composed {
+/**
+ * Anything that can be tapped: it gives way a little under the finger. [cue] is what a tap feels like, null when what it
+ * sets in motion is felt instead; [down] is for keys that are felt going down as well.
+ */
+fun Modifier.press(label: String? = null, enabled: Boolean = true, onLong: (() -> Unit)? = null, cue: Cue? = Cue.Tap, down: Cue? = null, onClick: () -> Unit) = composed {
     val source = remember { MutableInteractionSource() }
-    val down by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (down) 0.93f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
-    val haptic = LocalHapticFeedback.current
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.93f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
+    val feel = LocalFeel.current
+    if (down != null) LaunchedEffect(pressed) { if (pressed) feel.play(down) }
     graphicsLayer { scaleX = scale; scaleY = scale }
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
-        .combinedClickable(source, null, enabled, role = Role.Button, onLongClick = onLong?.let { { haptic.performHapticFeedback(HapticFeedbackType.LongPress); it() } }, onClick = onClick)
+        .combinedClickable(source, null, enabled, role = Role.Button, onLongClick = onLong?.let { { feel.play(Cue.Latch(true)); it() } }, hapticFeedbackEnabled = false, onClick = { if (cue != null) feel.play(cue); onClick() })
 }
 
 @Composable
 fun IconKey(glyph: Glyph, label: String, modifier: Modifier = Modifier, color: Color = palette.muted, size: Dp = 24.dp, box: Dp = Grid.key, fill: Boolean = glyph.filled, onClick: () -> Unit) =
-    Box(modifier.size(box).press(label, onClick = onClick), Alignment.Center) { Icon(glyph, size = size, color = color, fill = fill) }
+    Box(modifier.size(box).press(label, onClick = onClick), Alignment.Center) { val ink by animateColorAsState(color, label = "ink"); Swap(glyph, at = Alignment.Center) { Icon(it, size = size, color = ink, fill = fill) } }
 
 /** A choice between a few options; the filled thumb slides to the chosen one. */
 @Composable
 fun <T> Segments(options: List<T>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, describe: (T) -> String = { it.toString() }, content: @Composable (T, Color) -> Unit) {
     val at by animateFloatAsState(options.indexOf(selected).coerceAtLeast(0).toFloat(), spring(0.8f, Spring.StiffnessMediumLow), label = "thumb")
     val p = palette
-    val haptic = LocalHapticFeedback.current
+    Arrival(selected, { kotlin.math.abs(at - options.indexOf(selected)) < .1f }, Cue.Select)
     Row(
         modifier.height(Grid.bar).clip(RoundedCornerShape(22.dp)).background(p.raise).padding(4.dp).drawBehindThumb(at, options.size, p.solid),
     ) {
         for (option in options) {
             val on = option == selected
             val color by animateColorAsState(if (on) p.onSolid else p.muted, label = "segment")
-            Box(Modifier.weight(1f).fillMaxHeight().semantics { this.selected = on }.press(describe(option)) { if (!on) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(option) }, Alignment.Center) { content(option, color) }
+            Box(Modifier.weight(1f).fillMaxHeight().semantics { this.selected = on }.press(describe(option), cue = if (on) Cue.Tap else Cue.Release) { onSelect(option) }, Alignment.Center) { content(option, color) }
         }
     }
+}
+
+/** Plays [cue] when something set off by a change of [key] gets [there], not when it leaves. Nothing on the first showing. */
+@Composable
+fun Arrival(key: Any?, there: () -> Boolean, cue: Cue) {
+    val feel = LocalFeel.current; val arrived by rememberUpdatedState(there); val what by rememberUpdatedState(cue); var known by remember { mutableStateOf(key) }
+    LaunchedEffect(key) { if (known != key) { known = key; snapshotFlow { arrived() }.first { it }; feel.play(what) } }
 }
 private fun Modifier.drawBehindThumb(at: Float, count: Int, color: Color) = drawBehind {
     val w = size.width / count
@@ -136,7 +148,8 @@ fun TextSegments(options: List<String>, selected: Int, onSelect: (Int) -> Unit, 
 @Composable
 fun BarKey(glyph: Glyph, label: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val back by animateColorAsState(if (on) palette.solid else palette.raise, label = "barkey")
-    Box(modifier.size(Grid.bar).press(label, onClick = onClick).clip(RoundedCornerShape(22.dp)).background(back), Alignment.Center) { Icon(glyph, color = if (on) palette.onSolid else palette.muted) }
+    val ink by animateColorAsState(if (on) palette.onSolid else palette.muted, label = "ink")
+    Box(modifier.size(Grid.bar).press(label, onClick = onClick).clip(RoundedCornerShape(22.dp)).background(back), Alignment.Center) { Swap(glyph, at = Alignment.Center) { Icon(it, color = ink) } }
 }
 
 /** The main action of a screen. */
@@ -144,16 +157,16 @@ fun BarKey(glyph: Glyph, label: String, on: Boolean = false, modifier: Modifier 
 fun MainKey(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.(Color) -> Unit) {
     val back by animateColorAsState(if (enabled) palette.solid else palette.raise, label = "main")
     val ink = if (enabled) palette.onSolid else palette.faint
-    Row(modifier.height(Grid.bar).press(label, enabled, onClick = onClick).clip(RoundedCornerShape(22.dp)).background(back), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { content(ink) }
+    Row(modifier.height(Grid.bar).press(label, enabled, cue = Cue.Release, down = Cue.Press, onClick = onClick).clip(RoundedCornerShape(22.dp)).background(back), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { content(ink) }
 }
 
-/** Where each screen keeps its one row of controls: just above the navigation, over a soft fade. */
+/** Where each screen keeps its one row of controls: over a soft fade, just above the navigation when it has [tabs] below. */
 @Composable
-fun BoxScope.ThumbBar(content: @Composable RowScope.() -> Unit) = Column(
+fun BoxScope.ThumbBar(tabs: Boolean = true, content: @Composable RowScope.() -> Unit) = Column(
     Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to palette.bg.copy(alpha = 0f), 0.36f to palette.bg)).padding(top = 28.dp),
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), content = content)
-    Spacer(Modifier.navigationBarsPadding().height(6.dp + Grid.nav))
+    Spacer(Modifier.navigationBarsPadding().height(if (tabs) 6.dp + Grid.nav else 14.dp))
 }
 /** Space a list leaves at its end so nothing stays under the bar. */
 val barSpace = Grid.bar + Grid.nav + 60.dp
@@ -162,20 +175,30 @@ val barSpace = Grid.bar + Grid.nav + 60.dp
 fun Toggle(on: Boolean, modifier: Modifier = Modifier) {
     val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(0.6f, Spring.StiffnessMedium), label = "knob")
     val back by animateColorAsState(if (on) palette.solid else palette.faint, label = "track")
+    Arrival(on, { if (on) x > 17.dp else x < 3.dp }, Cue.Toggle(on))
     Box(modifier.size(50.dp, 30.dp).clip(CircleShape).background(back).padding(4.dp)) { Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.size(22.dp).clip(CircleShape).background(if (on) palette.onSolid else palette.paper)) }
 }
 
+/** A line to drag along, felt as a fine wheel. With [stops] it is felt at each of them instead. */
 @Composable
-fun Slider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
-    val p = palette
+fun Slider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier, stops: Int = 0, onDone: () -> Unit = {}) {
+    val p = palette; val feel = LocalFeel.current; val marks by rememberUpdatedState(if (stops > 0) stops else TEETH)
     val change by rememberUpdatedState(onChange); val done by rememberUpdatedState(onDone)
     Canvas(
         modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = label; stateDescription = "${(value * 100).roundToInt()}%" }.pointerInput(Unit) {
             awaitEachGesture {
                 val knob = 11.dp.toPx()
                 fun at(x: Float) = ((x - knob) / (size.width - 2 * knob)).coerceIn(0f, 1f)
-                val down = awaitFirstDown(); down.consume(); change(at(down.position.x))
-                horizontalDrag(down.id) { it.consume(); change(at(it.position.x)) }
+                var last = -1f
+                fun go(x: Float) {
+                    val to = at(x)
+                    if (last < 0f) feel.play(Cue.Tap)
+                    else if (to != last && (to == 0f || to == 1f)) feel.play(Cue.Limit)
+                    else if ((to * marks).toInt() != (last * marks).toInt()) feel.play(if (marks == TEETH) Cue.Tooth else Cue.Stop)
+                    last = to; change(to)
+                }
+                val down = awaitFirstDown(); down.consume(); go(down.position.x)
+                horizontalDrag(down.id) { it.consume(); go(it.position.x) }
                 done()
             }
         },
@@ -187,14 +210,17 @@ fun Slider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Mod
     }
 }
 
+/** Teeth in the whole length of a slider: speed is felt as how fast they pass. */
+private const val TEETH = 50
+
 /** OK, +2 and DNF: the same control wherever a time can be judged. */
 @Composable
 fun RowScope.PenaltyKeys(penalty: com.elakse.cube.core.Penalty, onSet: (com.elakse.cube.core.Penalty) -> Unit) {
     for (p in com.elakse.cube.core.Penalty.entries) {
         val on = p == penalty
         val back by animateColorAsState(if (on) palette.soft else Color.Transparent, label = "penalty")
-        Box(Modifier.weight(1f).height(Grid.bar).semantics { selected = on }.press { onSet(p) }.clip(RoundedCornerShape(18.dp)).background(back), Alignment.Center) {
-            Label(p.code.ifEmpty { "OK" }, 18.sp, weight = 600, color = if (on) palette.accent else palette.muted)
+        Box(Modifier.weight(1f).height(Grid.bar).semantics { selected = on }.press(cue = Cue.Select) { onSet(p) }.clip(RoundedCornerShape(18.dp)).background(back), Alignment.Center) {
+            val ink by animateColorAsState(if (on) palette.accent else palette.muted, label = "ink"); Label(p.code.ifEmpty { "OK" }, 18.sp, weight = 600, color = ink)
         }
     }
 }
@@ -209,7 +235,13 @@ fun Sheet(open: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.(
     val shift = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(open) }
-    LaunchedEffect(open) { if (open) { shown = true; shift.animateTo(0f, spring(0.86f, 380f)) } else if (shown) { shift.animateTo(1f, tween(200)); shown = false } }
+    val feel = LocalFeel.current
+    /** Whether letting go here would close it. */
+    var leaving by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (open) { shown = true; leaving = false; feel.play(Cue.Open); var landed = false; shift.animateTo(0f, spring(0.86f, 380f)) { if (!landed && value < .02f) { landed = true; feel.play(Cue.Settle(.35f)) } } }
+        else if (shown) { feel.play(Cue.Close); shift.animateTo(1f, tween(200)); shown = false }
+    }
     val cover = LocalCover.current
     if (open) androidx.compose.runtime.DisposableEffect(cover) { cover.count++; onDispose { cover.count-- } }
     if (!shown) return
@@ -224,7 +256,7 @@ fun Sheet(open: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.(
         ) {
             Box(
                 Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
-                    detectVerticalDragGestures(onDragEnd = { if (shift.value > 0.2f) onClose() else scope.launch { shift.animateTo(0f, spring(0.86f, 380f)) } }) { change, dy -> change.consume(); scope.launch { shift.snapTo((shift.value + dy / height).coerceIn(0f, 1f)) } }
+                    detectVerticalDragGestures(onDragEnd = { if (shift.value > 0.2f) onClose() else scope.launch { shift.animateTo(0f, spring(0.86f, 380f)) } }) { change, dy -> change.consume(); val to = (shift.value + dy / height).coerceIn(0f, 1f); if ((to > .2f) != leaving) { leaving = to > .2f; feel.play(Cue.Edge(leaving)) }; scope.launch { shift.snapTo(to) } }
                 }, Alignment.Center,
             ) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(palette.faint)) }
             content()
@@ -235,12 +267,12 @@ fun Sheet(open: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.(
 /** A way back for a few seconds after something is removed; the ring is the time left. */
 @Composable
 fun BoxScope.Undo(state: UndoState, bottom: Dp) {
-    val left = remember { Animatable(1f) }
+    val left = remember { Animatable(1f) }; val feel = LocalFeel.current
     val action = state.action
-    LaunchedEffect(action) { if (action != null) { left.snapTo(1f); left.animateTo(0f, tween(6000, easing = LinearEasing)); state.action = null } }
+    LaunchedEffect(action) { if (action != null) { feel.play(Cue.Away); left.snapTo(1f); left.animateTo(0f, tween(6000, easing = LinearEasing)); state.action = null } }
     AnimatedVisibility(action != null, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = bottom), fadeIn() + scaleIn(spring(0.6f), 0.6f), fadeOut() + scaleOut()) {
         val p = palette
-        Box(Modifier.size(60.dp).press("Undo") { state.action?.invoke(); state.action = null }.clip(CircleShape).background(p.solid), Alignment.Center) {
+        Box(Modifier.size(60.dp).press("Undo", cue = Cue.Back) { state.action?.invoke(); state.action = null }.clip(CircleShape).background(p.solid), Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(5.dp)) { drawArc(p.onSolid.copy(alpha = 0.55f), -90f, 360f * left.value, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)) }
             Icon(Glyph.Reset, color = p.onSolid)
         }

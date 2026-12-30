@@ -38,6 +38,9 @@ object Times {
         return (seconds.dropLast(2).ifEmpty { "0" }).toInt() * 60 + seconds.takeLast(2).toInt() + n.takeLast(2).toInt() / 100.0
     }
 
+    /** A clock that is still running: always two decimals, cut and never rounded up, so it cannot show more than the time it will stop at. */
+    fun running(ms: Long): String = format(ms / 10 / 100.0)
+
     fun format(seconds: Double?, digits: Int = 2): String {
         if (seconds == null || seconds.isNaN()) return "–"
         if (seconds.isInfinite()) return "DNF"

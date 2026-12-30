@@ -1,7 +1,7 @@
-/* Insights model: round axes, histogram bins, records, weekday counts, trend line. Run: node --test tests/insights.test.cjs */
+/* The maths of Insights. Run: node --test tests/insights.test.cjs */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const I = require('../assets/insights.js');
+const I = require('../assets/insights-model.js');
 const C = require('../assets/core.js');
 
 test('niceTicks covers the range on round steps', () => {
@@ -11,36 +11,6 @@ test('niceTicks covers the range on round steps', () => {
   assert.deepEqual(I.niceTicks(0, 100, 4).ticks, [0, 25, 50, 75, 100]);
   const flat = I.niceTicks(5, 5);
   assert.ok(flat.max > flat.min);
-});
-
-test('histogram uses round bin edges and counts every value once', () => {
-  const vals = [7.1, 7.9, 8.0, 8.5, 9.99, 10, 10.01, 14.2];
-  const h = I.histogram(vals);
-  assert.equal(h.bins.reduce((n, b) => n + b.count, 0), vals.length);
-  assert.ok(h.bins.length <= 14 && h.bins.length >= 2);
-  assert.equal(h.bins[0].from, h.lo);
-  assert.ok(Math.abs(h.lo / h.step - Math.round(h.lo / h.step)) < 1e-9, 'first edge is a multiple of the step');
-  assert.ok(vals.every((v) => v >= h.lo - 1e-9 && v < h.bins.at(-1).to + 1e-9));
-  assert.deepEqual(I.histogram([]).bins, []);
-  assert.equal(I.histogram([9, 9, 9]).bins.reduce((n, b) => n + b.count, 0), 3);
-});
-
-test('records lists each new best and bestAt finds the one standing at a solve', () => {
-  const s = (ms, penalty = '') => ({ id: 'x' + ms, rawMs: ms, penalty });
-  const list = [s(12000), s(13000), s(11000), s(9000, 'DNF'), s(11000), s(10500), s(10600)];
-  const r = I.records(list, C.value);
-  assert.deepEqual(r.map((x) => [x.i, x.v]), [[0, 12], [2, 11], [5, 10.5]]);
-  assert.equal(I.bestAt(r, 1).v, 12);
-  assert.equal(I.bestAt(r, 4).v, 11);
-  assert.equal(I.bestAt(r, 6).v, 10.5);
-  assert.equal(I.bestAt([], 3), null);
-  assert.equal(I.records([s(5000, 'DNF')], C.value).length, 0, 'a DNF is never a record');
-});
-
-test('weekdayCounts is Monday first and skips undated solves', () => {
-  const mon = new Date(2026, 9, 26), sun = new Date(2026, 10, 1);
-  const list = [{ d: mon }, { d: mon }, { d: sun }, { d: null }];
-  assert.deepEqual(I.weekdayCounts(list, (s) => s.d), [2, 0, 0, 0, 0, 0, 1]);
 });
 
 test('regression finds the line through defined points only', () => {
@@ -64,12 +34,44 @@ test('sample keeps the first and last defined index and caps the length', () => 
   assert.ok(idx.length <= 700);
 });
 
-test('autoWindow is a tenth of the range, between 20 and 500, and always leaves a line to draw', () => {
-  assert.equal(I.autoWindow(1000), 100);
-  assert.equal(I.autoWindow(100000), 500);
-  assert.equal(I.autoWindow(150), 20);
-  assert.equal(I.autoWindow(40), 20);
-  assert.equal(I.autoWindow(12), 11);
-  assert.equal(I.autoWindow(6), 5);
-  for (const n of [6, 7, 10, 25, 99, 500, 3000]) assert.ok(n - I.autoWindow(n) + 1 >= 2, `n=${n} leaves two points`);
+test('bins stand on round edges, count every value once and gather the slowest in the last', () => {
+  const vals = [...Array.from({ length: 300 }, (_, i) => 9 + (i % 60) / 10), 95, 120, Infinity];
+  const b = I.bins(vals);
+  assert.equal(b.counts.reduce((x, y) => x + y, 0), 302);
+  assert.ok(b.counts.length <= 24 && Math.abs(b.from / b.step - Math.round(b.from / b.step)) < 1e-9);
+  assert.ok(b.counts.at(-1) >= 2);
+  assert.equal(I.over(b, [1, 9.05, 500]).counts.reduce((x, y) => x + y, 0), 3);
+  assert.deepEqual(I.bins([]).counts, []);
 });
+
+test('a cap brings the slow ones down to it, DNF included', () => {
+  assert.equal(I.capped([10, 12, Infinity], 14), 12);
+});
+
+test('sessions are cut by an hour without solving; a solve without a date stays with the one before', () => {
+  const m = 60000;
+  assert.deepEqual(I.sessions([0, m, null, 30 * m, 95 * m, 96 * m]), [{ from: 0, to: 4 }, { from: 4, to: 6 }]);
+  assert.deepEqual(I.sessions([]), []);
+});
+
+test('form finds the stretch of a session where someone is faster than their own mean', () => {
+  const one = Array.from({ length: 60 }, (_, i) => (i < 20 ? 13 : i < 40 ? 11 : 12)), vals = [...one, ...one, ...one];
+  const f = I.form(vals, [{ from: 0, to: 60 }, { from: 60, to: 120 }, { from: 120, to: 180 }, { from: 0, to: 5 }]);
+  assert.equal(f.sessions, 3); assert.equal(f.stretches.length, 6);
+  assert.ok(f.best === 2 || f.best === 3); assert.ok(f.stretches[0] > 0 && f.stretches[f.best] < 0);
+  assert.equal(I.form(vals, [{ from: 0, to: 10 }]).best, -1);
+});
+
+test('weekday means need enough solves', () => {
+  const days = [...Array(25).fill(0), ...Array(5).fill(3)];
+  const m = I.weekdayMeans(days.map(() => 10), days);
+  assert.equal(m[0], 10); assert.equal(m[3], null);
+});
+
+test('turning counts speed, turns and the pauses in between', () => {
+  const t = I.turning([{ ms: 2000, at: [0, 200, 1000, 2000] }, { ms: 0, at: [0, 1] }]);
+  assert.equal(t.solves, 1); assert.equal(t.speed, 2); assert.equal(t.turns, 4); assert.equal(t.pauses, 2); assert.equal(t.paused, .9);
+  assert.equal(I.turning([]), null);
+});
+
+test('lowest gives the value and the solve that completed it', () => assert.deepEqual(I.lowest([null, 3, 2, Infinity, 2]), { v: 2, i: 2 }));

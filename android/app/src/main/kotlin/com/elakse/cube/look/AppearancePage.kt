@@ -1,5 +1,6 @@
 package com.elakse.cube.look
 
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -163,7 +164,7 @@ private fun Modifier.steady(): Modifier {
 @Composable
 private fun PaletteSwatch(vivid: Boolean, on: Boolean, onClick: () -> Unit) {
     val c = Stickers.of(vivid)
-    Box(Modifier.size(50.dp).press(if (vivid) "Vivid" else "Soft", onClick = onClick).border(2.5.dp, if (on) palette.ink else Color.Transparent, RoundedCornerShape(34)).padding(5.dp).clip(RoundedCornerShape(34))) {
+    Box(Modifier.size(50.dp).press(if (vivid) "Vivid" else "Soft", onClick = onClick).border(2.5.dp, animateColorAsState(if (on) palette.ink else Color.Transparent, label = "ring").value, RoundedCornerShape(34)).padding(5.dp).clip(RoundedCornerShape(34))) {
         Column { for (pair in listOf(Face.R to Face.F, Face.B to Face.D)) Row(Modifier.weight(1f)) { Box(Modifier.weight(1f).fillMaxHeight().background(c.getValue(pair.first))); Box(Modifier.weight(1f).fillMaxHeight().background(c.getValue(pair.second))) } }
     }
 }
@@ -176,7 +177,7 @@ private fun LightControls(look: CubeLook, change: ((CubeLook) -> CubeLook) -> Un
     Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 18.dp)) {
         val scroll = rememberScrollState()
         Row(Modifier.fillMaxWidth().horizontalScroll(scroll), Arrangement.spacedBy(24.dp)) {
-            for ((id, name) in lighting.environments) Label(name, 18.sp, Modifier.press { change { it.copy(environment = id) } }.padding(vertical = 10.dp), weight = 600, color = if (id == look.environment) p.accent else p.muted)
+            for ((id, name) in lighting.environments) Label(name, 18.sp, Modifier.press { change { it.copy(environment = id) } }.padding(vertical = 10.dp), weight = 600, color = animateColorAsState(if (id == look.environment) p.accent else p.muted, label = "place").value)
         }
         for (c in Lighting.Control.entries) Row(Modifier.fillMaxWidth().height(37.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Label(c.label, 16.sp, Modifier.width(92.dp)); Slider((now[c.key] - c.min) / (c.max - c.min), { v -> change { it.copy(tuning = it.tuning + (c.key to c.min + v * (c.max - c.min))) } }, c.label, Modifier.weight(1f))

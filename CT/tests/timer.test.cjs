@@ -45,6 +45,7 @@ function harness({ video = false } = {}) {
     },
   };
   const ctx = {
+    CTTimerStyles: require("../assets/timer-styles.js"),
     CT: C,
     CTVirtual: require("../assets/virtual.js"),
     crypto: globalThis.crypto,

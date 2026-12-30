@@ -1,5 +1,14 @@
 package com.elakse.cube.solves
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
+import com.elakse.cube.design.Swap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,10 +53,11 @@ fun CalendarPicker(history: History, from: LocalDate?, to: LocalDate?, onPick: (
     Column(Modifier.padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             IconKey(Glyph.Back, "Earlier") { month = month.minusMonths(1) }
-            Label(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)), 20.sp, weight = 700, align = TextAlign.Center)
+            Swap(month, at = Alignment.Center) { Label(it.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)), 20.sp, weight = 700, align = TextAlign.Center) }
             IconKey(Glyph.Next, "Later") { month = month.plusMonths(1) }
         }
         Row(Modifier.fillMaxWidth()) { for (d in "MTWTFSS") Box(Modifier.weight(1f).height(30.dp), Alignment.Center) { Label(d.toString(), 13.sp, color = p.muted) } }
+        AnimatedContent(month, transitionSpec = { val way = if (targetState > initialState) 1 else -1; (slideInHorizontally(spring(.9f, 420f)) { it / 3 * way } + fadeIn(tween(180))) togetherWith (slideOutHorizontally(spring(1f, 420f)) { -it / 3 * way } + fadeOut(tween(120))) }, label = "month") { month -> Column {
         val lead = month.atDay(1).dayOfWeek.value - 1
         for (week in 0..5) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
             for (i in 0..6) {
@@ -65,5 +75,6 @@ fun CalendarPicker(history: History, from: LocalDate?, to: LocalDate?, onPick: (
                 }
             }
         }
+        } }
     }
 }

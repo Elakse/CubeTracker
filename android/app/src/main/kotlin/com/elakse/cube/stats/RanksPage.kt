@@ -1,5 +1,6 @@
 package com.elakse.cube.stats
 
+import com.elakse.cube.design.arrive
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,7 @@ fun RanksPage() {
                 // A piece fetches its frames once the list rests, so scrolling never waits for them.
                 var awake by remember { mutableStateOf(false) }
                 LaunchedEffect(list.isScrollInProgress) { if (!list.isScrollInProgress) { delay(150); awake = true } }
-                Box(Modifier.fillMaxWidth().height(if (mine) 168.dp else 124.dp).clip(RoundedCornerShape(30.dp))) {
+                Box(Modifier.arrive(i - list.firstVisibleItemIndex).fillMaxWidth().height(if (mine) 168.dp else 124.dp).clip(RoundedCornerShape(30.dp))) {
                     RankArt(level, Modifier.fillMaxSize(), mine && status.rusty, detail = if (mine) RankPictures.Detail.Full else RankPictures.Detail.List, shift = 12.dp, follow = awake && LocalMotion.current)
                     Column(Modifier.align(Alignment.CenterStart).padding(start = 24.dp)) {
                         Label("Sub ${Titles.label(Titles.LADDER[level - 1])}", if (mine) 36.sp else 28.sp, weight = 800, color = look.accent, tight = true)

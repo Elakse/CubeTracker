@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -41,6 +42,8 @@ class Lens(pitch: Float, yaw: Float, private val size: Size, private val reach: 
         return P3(a, y * cp - c * sp, y * sp + c * cp)
     }
     fun depth(v: V3) = view(v.x.toFloat(), v.y.toFloat(), v.z.toFloat()).z
+    /** How much light a side facing that way gets, 0 to 1: the lamp hangs above, a little to the left, and stays there as the cube is turned. */
+    fun lit(x: Float, y: Float, z: Float): Float { val n = view(x, y, z); return (n.x * -.38f + n.y * .80f + n.z * .46f).coerceIn(0f, 1f) }
     fun project(x: Float, y: Float, z: Float): Offset { val p = view(x, y, z); val k = reach / (reach - p.z) * scale; return Offset(size.width / 2 + p.x * k, size.height / 2 - p.y * k) }
 }
 
@@ -64,23 +67,31 @@ fun pick(at: Offset, size: Size, pitch: Float, yaw: Float): Spot? = Lens(pitch, 
 fun Lens.pick(at: Offset): Spot? {
     val lens = this
     return Spot.all.firstOrNull { s ->
-        val q = corners(s, 0.5f) { x, y, z -> lens.project(x, y, z) }
+        val q = corners(s, 0.5f, place = lens::project)
         facing(q) && (0..3).all { i -> val a = q[i]; val b = q[(i + 1) % 4]; (b.x - a.x) * (at.y - a.y) - (b.y - a.y) * (at.x - a.x) >= 0 }
     }
 }
+/** The corners of a square on a sticker's place, [half] as wide as a piece. */
 private fun corners(s: Spot, half: Float, place: (Float, Float, Float) -> Offset): Array<Offset> {
-    val n = s.face.normal; val r = s.face.right; val d = s.face.down; val p = s.cubie
+    val n = s.face.normal; val r = s.face.right; val d = s.face.down; val p = s.cubie; val h = .5f
     fun one(i: Int): Triple<Float, Float, Float> {
         val a = if (i == 0 || i == 3) -half else half; val b = if (i < 2) -half else half
-        return Triple(p.x + n.x * .5f + r.x * a + d.x * b, p.y + n.y * .5f + r.y * a + d.y * b, p.z + n.z * .5f + r.z * a + d.z * b)
+        return Triple(p.x + n.x * h + r.x * a + d.x * b, p.y + n.y * h + r.y * a + d.y * b, p.z + n.z * h + r.z * a + d.z * b)
     }
     return Array(4) { val (x, y, z) = one(it); place(x, y, z) }
 }
 
-/** The simple cube, drawn directly: crisp at any size and able to carry letters. [middlesOnly] greys the rest, to point at a side by its centre. */
+/** What the simple cube is made of: how wide a piece and its sticker are, and how round. */
+private object Simple { const val PIECE = .488f; const val STICKER = .425f; const val PIECE_ROUND = .13f; const val STICKER_ROUND = .22f; val groove = Color(0xFF07080A); val plastic = Color(0xFF2B2E34) }
+private fun Color.times(k: Float) = Color(red * k, green * k, blue * k, alpha)
+
+/**
+ * The simple cube, drawn directly: crisp at any size and able to carry letters. Dark pieces with a groove between them, each with a
+ * flat sticker, all under one lamp. [middlesOnly] greys the rest, to point at a side by its centre.
+ */
 @Composable
 fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: Float = -28f, yaw: Float = -36f, letters: Map<String, String>? = null, marked: String? = null, middlesOnly: Boolean = false) {
-    val blank = palette.faint; val body = palette.body; val mark = palette.solid; val onMark = palette.onSolid
+    val blank = palette.faint; val mark = palette.solid; val onMark = palette.onSolid
     val colours = Stickers.of(vivid)
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val path = remember { Path() }
@@ -91,28 +102,33 @@ fun FlatCube(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, pitch: F
         for (layer in layers) {
             val spin = turn != null && turn.moves(turn.axis * layer!!)
             val co = cos(pose.angle); val si = sin(pose.angle)
-            fun place(x: Float, y: Float, z: Float): Offset {
-                if (!spin) return lens.project(x, y, z)
+            fun carried(x: Float, y: Float, z: Float): P3 {
+                if (!spin) return P3(x, y, z)
                 val a = turn!!.axis; val d = a.x * x + a.y * y + a.z * z
-                return lens.project(
-                    x * co + (a.y * z - a.z * y) * si + a.x * d * (1 - co), y * co + (a.z * x - a.x * z) * si + a.y * d * (1 - co), z * co + (a.x * y - a.y * x) * si + a.z * d * (1 - co),
-                )
+                return P3(x * co + (a.y * z - a.z * y) * si + a.x * d * (1 - co), y * co + (a.z * x - a.x * z) * si + a.y * d * (1 - co), z * co + (a.x * y - a.y * x) * si + a.z * d * (1 - co))
             }
-            for (face in Face.entries) {   // the plastic: this layer as a box
+            fun place(x: Float, y: Float, z: Float) = carried(x, y, z).let { lens.project(it.x, it.y, it.z) }
+            val light = Face.entries.map { f -> carried(f.normal.x.toFloat(), f.normal.y.toFloat(), f.normal.z.toFloat()).let { lens.lit(it.x, it.y, it.z) } }
+            for (face in Face.entries) {   // what is seen in the grooves: this layer as a box
                 val q = Array(4) { i ->
                     val a = if (i == 0 || i == 3) -1.5f else 1.5f; val b = if (i < 2) -1.5f else 1.5f
                     var x = face.normal.x * 1.5f + face.right.x * a + face.down.x * b; var y = face.normal.y * 1.5f + face.right.y * a + face.down.y * b; var z = face.normal.z * 1.5f + face.right.z * a + face.down.z * b
                     if (layer != null) { val ax = turn!!.axis; val h = ax.x * x + ax.y * y + ax.z * z; val to = (if (h > 0) layer + .5f else layer - .5f) - h; x += ax.x * to; y += ax.y * to; z += ax.z * to }
                     place(x, y, z)
                 }
-                if (facing(q)) { path.rewind(); path.rounded(q, .03f); drawPath(path, body); drawPath(path, body, style = Stroke(size.minDimension * .016f)) }
+                if (facing(q)) { path.rewind(); path.rounded(q, .03f); drawPath(path, Simple.groove); drawPath(path, Simple.groove, style = Stroke(size.minDimension * .012f, join = StrokeJoin.Round)) }
             }
             for (s in Spot.all) {
                 if (layer != null && (s.cubie dot turn!!.axis) != layer) continue
-                val q = corners(s, .44f, ::place)
-                if (!facing(q)) continue
-                path.rewind(); path.rounded(q, .17f)
-                drawPath(path, if (s.name == marked) mark else if (middlesOnly && s.cell != 4) blank else colours.getValue(pose.faces[s.index]))
+                val piece = corners(s, Simple.PIECE, place = ::place)
+                if (!facing(piece)) continue
+                val lit = light[s.face.ordinal]
+                fun shape(q: Array<Offset>, round: Float) { path.rewind(); path.rounded(q, round) }
+                shape(piece, Simple.PIECE_ROUND); drawPath(path, Simple.plastic.times(.34f + .66f * lit))
+                // The sticker: flat, one even colour that only the side's own light changes.
+                val paint = (if (s.name == marked) mark else if (middlesOnly && s.cell != 4) blank else colours.getValue(pose.faces[s.index])).times(.80f + .20f * lit)
+                val q = corners(s, Simple.STICKER, place = ::place)
+                shape(q, Simple.STICKER_ROUND); drawPath(path, paint)
                 letters?.get(s.name)?.takeIf { it.isNotBlank() }?.let { letter(measurer, it, q, if (s.name == marked) onMark else if (pose.faces[s.index] in DARK) Color.White else Color(0xFF14201A)) }
             }
         }
@@ -151,6 +167,22 @@ fun CubeNet(pose: Pose, vivid: Boolean, modifier: Modifier = Modifier, letters: 
             val at = Offset(left + x * cell + gap, top + y * cell + gap); val side = Size(cell - 2 * gap, cell - 2 * gap)
             drawRoundRect(if (s.name == marked) mark else colours.getValue(pose.faces[s.index]), at, side, CornerRadius(cell * .2f))
             letters?.get(s.name)?.takeIf { it.isNotBlank() }?.let { letter(measurer, it, arrayOf(at, at + Offset(side.width, 0f), at + Offset(side.width, side.height), at + Offset(0f, side.height)), if (s.name == marked) onMark else if (pose.faces[s.index] in DARK) Color.White else Color(0xFF14201A)) }
+        }
+    }
+}
+
+/** Letters and a [chosen] sticker over a cube drawn by anything else; [lens] is the camera it is seen with. */
+@Composable
+fun CubeMarks(faces: List<Face>, lens: (Size) -> Lens, letters: Map<String, String>, chosen: String?, modifier: Modifier = Modifier) {
+    val mark = palette.solid; val onMark = palette.onSolid; val measurer = rememberTextMeasurer(cacheSize = 16); val path = remember { Path() }
+    Canvas(modifier) {
+        val seen = lens(size)
+        for (s in Spot.all) {
+            val on = s.name == chosen; val text = letters[s.name]
+            if (!on && text == null) continue
+            val q = corners(s, .43f, place = seen::project); if (!facing(q)) continue
+            if (on) { path.rewind(); path.rounded(q, .2f); drawPath(path, mark); drawPath(path, onMark, style = Stroke(size.minDimension * .008f)) }
+            if (text != null) letter(measurer, text, q, if (on) onMark else if (faces[s.index] in DARK) Color.White else Color(0xFF14201A))
         }
     }
 }

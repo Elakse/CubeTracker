@@ -10,10 +10,15 @@ object Trainer {
         else -> List(reps) { ids.random() }
     }
 
-    /** PLL and OLL as shipped. */
-    fun builtin(): List<AlgSet> {
-        val json = Json.parse(Trainer::class.java.getResource("/cube/algsets.json")!!.readText())
-        return json.list.map { set ->
+    private val definitions by lazy {
+        Json.parse(Trainer::class.java.getResource("/cube/algsets.json")!!.readText())
+            .list.associateBy { it["builtin"].text }
+    }
+    val builtinKeys: Set<String> get() = definitions.keys
+
+    /** Fresh copies of the selected built-in sets, with independent case IDs and stats. */
+    fun builtin(keys: Set<String> = builtinKeys): List<AlgSet> {
+        return definitions.filterKeys { it in keys }.values.map { set ->
             val groups = set["groups"].list.map { AlgGroup(newId(), it["name"].text) }
             AlgSet(newId(), set["name"].text, groups, set["groups"].list.flatMapIndexed { g, group ->
                 group["cases"].list.map { c ->

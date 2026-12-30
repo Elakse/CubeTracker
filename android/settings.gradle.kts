@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "CubeTracker"
-include(":core", ":app")
+include(":core", ":haptics", ":app")

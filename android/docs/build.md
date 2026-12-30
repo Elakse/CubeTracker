@@ -17,14 +17,19 @@ The signing key is `%USERPROFILE%\.android\debug.keystore`. An update must carry
 | `build` / `release` | `dist/CubeTracker-debug.apk` / `dist/CubeTracker.apk` |
 | `install` / `installrelease` | Installs in the emulator, starting it if needed |
 | `phone` / `phoneinstall` | Finds the paired phone over wireless debugging / installs `dist/CubeTracker.apk` on it, keeping its data |
+| `phonedebug` | Installs the debug app on the phone, keeping its data; the first of each day leaves a copy of the library inside the app |
+| `phoneui` | Runs `.loop/ui.txt` on the phone. Only with its owner's permission; it stops if another app is in front |
+| `phonepair` | Waits for the phone to scan a pairing QR; `.loop/pair.txt` has its name and password |
 | `seed` | Copies the web library into the emulator; the next `open` imports it |
 | `ui` | Runs `.loop/ui.txt` and prints the app's log |
 | `bridge` / `stopbridge` | A phone link over a copy of the library |
 | `stopemu` | Closes the emulator |
 
 `ui.txt` takes `open <route> [dark|light [tilt]]` (tilt from -1 to 1 holds the pieces turned), `launch` (as from the home screen),
-`gravity x:y:z` (the emulator's own tilt; `0:0:9.8` is lying flat), `tap x y`, `hold x y ms`, `swipe x1 y1 x2 y2 ms`, `key`, `text`, `wait ms`,
-`screen <WxH dpi>` or `screen reset`, and `shot <name>` (to `.loop/shots`). Routes are in `ui/Preview.kt`: `timer`,
-`stats`, `ranks`, `solves`, `solve`, `train`, `case`, `round`, `blind`, `letters`, `settings`, `appearance`, `video`,
+`gravity x:y:z` (the emulator's own tilt; `0:0:9.8` is lying flat), `tap x y`, `hold x y ms`, `swipe x1 y1 x2 y2 ms`, `drag` (the same after holding), `film <name> <seconds>` and `develop` once it is over, `key`, `text`, `wait ms`,
+`screen <WxH dpi>` or `screen reset`, and `shot <name>` (to `.loop/shots`). `insight-<topic>` opens a screen of Insights. `timer`, `virtual` and the made-up libraries change the open library: on the real phone, tap instead. Routes are in `ui/Preview.kt`: `timer`,
+`stats`, `ranks`, `solves`, `solve`, `train`, `case`, `round`, `blind`, `letters`, `settings`, `appearance`, `haptics`, `video`,
 `categories`, `virtual`, `debug`, `solver` (the scan), `check` (a cube already scanned), `intro`, `intro-<milliseconds>` (stands still there),
 `reward-<effect>`, `reward-unlock-<level>`, and `stats-<level>`, `stats-<level>-rusty`, `ranks-<level>` (made-up libraries; level 0 is 137 solves). They exist only in debug builds. A Pixel 9 Pro is `screen 1280x2856 495`.
+
+If the emulator closes at once, another one has the virtual phone, often hung and unseen by adb: close `qemu-system` in the Task Manager.

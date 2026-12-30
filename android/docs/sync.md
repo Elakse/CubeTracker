@@ -1,5 +1,10 @@
 # The phone and the computer
 
+**This is temporary.** The cloud (`../../cloud/README.md`, `data/Cloud.kt`) does the same without both being at home, and
+while someone is signed in this one stays silent. Once the cloud is in use, take out: `data/Sync.kt`, `settings/SyncSheet.kt`
+and its use in `SettingsPage`, `core/Merge.kt`, the columns `dirty` and `synced` and the table `removed`, `computer`, `computerKey`,
+`lastSync` and `revision` in `Prefs`, `tools/bridge.mjs`, `Sync CubeTracker.cmd`, `res/xml/network.xml` (plain HTTP) and this file.
+
 `Sync CubeTracker.cmd` runs `tools/bridge.mjs`. The library's own server answers only to its own computer; the
 bridge listens on the home network (TCP and UDP 4174), checks who asks, and passes changes to that server, so
 everything the server validates stays validated. It starts the server if it is not running.

@@ -1,11 +1,17 @@
 package com.elakse.cube.reward
 
+import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Matrix
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
 import android.graphics.Shader
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +33,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -51,6 +59,7 @@ class RankStage(size: Size, private val top: Float, private val shift: Float) {
     private val high = size.height - top; private val wide = high * ASPECT; private val left = size.width - wide + shift
     val area = Rect(left, top, left + wide, top + high)
     fun piece(scale: Float = 1f) = Rect(Offset(left + wide * AT_X, top + high * AT_Y), high * TALL * scale / 2)
+    fun piece(pose: RankPose) = piece(pose.scale).let { val w = it.width * (1 + pose.squash); val h = it.height * (1 - pose.squash); Rect(Offset(it.center.x - w / 2, it.center.y - h / 2 + it.height * pose.fall), Size(w, h)) }
     /** The banner; whatever it does not reach, above it or beside it, continues in its reflection. */
     fun cloth(picture: ImageBitmap) = ShaderBrush(BitmapShader(picture.asAndroidBitmap(), Shader.TileMode.MIRROR, Shader.TileMode.MIRROR).apply {
         filterMode = BitmapShader.FILTER_MODE_LINEAR
@@ -64,8 +73,8 @@ class RankStage(size: Size, private val top: Float, private val shift: Float) {
     }
 }
 
-/** What a piece is doing: the frames it is between, how large, how visible, and how much of its shadow has arrived. */
-class RankPose(val seen: Between, val scale: Float = 1f, val alpha: Float = 1f, val near: Float = 1f)
+/** What a piece is doing: the frames it is between, how large, how visible, how much of its shadow has arrived, how far it is above its place (in pieces) and how squashed. */
+class RankPose(val seen: Between, val scale: Float = 1f, val alpha: Float = 1f, val near: Float = 1f, val fall: Float = 0f, val squash: Float = 0f)
 
 /**
  * The picture of a rank: its banner, its piece, and quiet behind the words. Level 0 is the mould, with a pellet of clay for
@@ -97,30 +106,69 @@ fun swinging(rusty: Boolean, live: Boolean): () -> Float {
     return { at }
 }
 
-/** Draws a rank in any [pose], with whichever [sheets] are at hand; without the one it needs, the piece stays at rest. */
+/** What [RankScene] is made of, from back to front. */
+private enum class Layer { Ground, Piece, Quiet }
+
+/**
+ * Draws a rank in any [pose], with whichever [sheets] are at hand; without the one it needs, the piece stays at rest. While it
+ * is [arriving], its [RankWorld] works on the piece and lights the card, [clock] seconds in.
+ */
 @Composable
-fun RankScene(level: Int, modifier: Modifier, rusty: Boolean = false, pellets: Int = 0, detail: Detail = Detail.Full, top: Dp = 0.dp, shift: Dp = 0.dp, sheets: (Sheet) -> ImageBitmap? = { null }, arriving: Boolean = false, pose: () -> RankPose) {
+fun RankScene(level: Int, modifier: Modifier, rusty: Boolean = false, pellets: Int = 0, detail: Detail = Detail.Full, top: Dp = 0.dp, shift: Dp = 0.dp, sheets: (Sheet) -> ImageBitmap? = { null }, arriving: Boolean = false, clock: () -> Float = { 0f }, pose: () -> RankPose) {
     val look = RankLook.of(level, rusty); val old = if (rusty) "-rusty" else ""
     val banner = rankStill("${look.name}-banner$old", detail); val bare = rankStill(if (arriving) "${look.name}-empty" else null, detail)
     val still = rankStill(if (level == 0) null else look.name + old, detail); val clay = if (level == 0) clay(pellets) else null
     val whole = banner != null && (still != null || level == 0)
     val shown by animateFloatAsState(if (whole) 1f else 0f, tween(200), label = "rank")
-    Spacer(modifier.drawWithCache {
+
+    fun Modifier.layers(which: Set<Layer>) = drawWithCache {
         val stage = RankStage(size, top.toPx(), shift.toPx())
         val ground = banner?.let(stage::cloth); val empty = bare?.let(stage::cloth)
         val scrim = Brush.horizontalGradient(0f to look.low, .26f to look.low.copy(alpha = .82f), .46f to look.low.copy(alpha = .36f), .64f to look.low.copy(alpha = 0f))
         onDrawBehind {
-            drawRect(look.low)
+            if (Layer.Ground in which) drawRect(look.low)
             if (!whole) return@onDrawBehind
             val now = if (level == 0) null else pose()
-            if (empty != null && now != null && now.near < 1f) { drawRect(empty, alpha = shown); drawRect(ground!!, alpha = now.near) } else drawRect(ground!!, alpha = shown)
-            if (now != null && still != null) piece(still, sheets, stage.piece(now.scale), now, shown)
-            clay?.let { drawImage(it, dstOffset = stage.area.topLeft.round(), dstSize = IntSize(stage.area.width.roundToInt(), stage.area.height.roundToInt()), alpha = shown) }
-            drawRect(scrim)
-            // Where the reflection begins, the pattern turns back: quiet there too.
-            if (stage.area.top > 0) drawRect(Brush.verticalGradient(.55f to look.low, 1f to look.low.copy(alpha = 0f), endY = stage.area.top * 1.12f), size = Size(size.width, stage.area.top * 1.12f))
+            if (Layer.Ground in which) { if (empty != null && now != null && now.near < 1f) { drawRect(empty, alpha = shown); drawRect(ground!!, alpha = now.near) } else drawRect(ground!!, alpha = shown) }
+            if (Layer.Piece in which) {
+                if (now != null && still != null) piece(still, sheets, stage.piece(now), now, shown)
+                clay?.let { drawImage(it, dstOffset = stage.area.topLeft.round(), dstSize = IntSize(stage.area.width.roundToInt(), stage.area.height.roundToInt()), alpha = shown) }
+            }
+            if (Layer.Quiet in which) {
+                drawRect(scrim)
+                // Where the reflection begins, the pattern turns back: quiet there too.
+                if (stage.area.top > 0) drawRect(Brush.verticalGradient(.55f to look.low, 1f to look.low.copy(alpha = 0f), endY = stage.area.top * 1.12f), size = Size(size.width, stage.area.top * 1.12f))
+            }
         }
-    })
+    }
+
+    val world = if (arriving && level > 0) RankWorld.of(look.name) else null
+    if (world == null) { Spacer(modifier.layers(Layer.entries.toSet())); return }
+    val paint = remember(world) { world.piece?.let(::RuntimeShader) }; val glow = remember(world) { world.glow?.let(::RuntimeShader) }
+    val shape = remember(still) { still?.let(::softened) }
+    Box(modifier) {
+        Spacer(Modifier.fillMaxSize().layers(setOf(Layer.Ground)))
+        Spacer(Modifier.fillMaxSize().graphicsLayer {
+            renderEffect = paint?.let { val at = RankStage(size, top.toPx(), shift.toPx()).piece(pose()); it.setFloatUniform("uPiece", at.center.x, at.center.y, at.width); it.setFloatUniform("uT", clock()); RenderEffect.createRuntimeShaderEffect(it, "content").asComposeRenderEffect() }
+        }.layers(setOf(Layer.Piece)))
+        Canvas(Modifier.fillMaxSize()) {
+            val at = RankStage(size, top.toPx(), shift.toPx()).piece(); val t = clock()
+            if (glow != null && shape != null && whole) {
+                glow.setFloatUniform("uPiece", at.center.x, at.center.y, at.width); glow.setFloatUniform("uT", t); glow.setFloatUniform("uUnit", 1.dp.toPx())
+                glow.setFloatUniform("uShapeSize", shape.width.toFloat(), shape.height.toFloat()); glow.setInputShader("uShape", BitmapShader(shape, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
+                drawRect(ShaderBrush(glow), blendMode = BlendMode.Plus)
+            }
+            world.sparks?.run { draw(t, at.center, at.width) }
+        }
+        Spacer(Modifier.fillMaxSize().layers(setOf(Layer.Quiet)))
+    }
+}
+
+/** The outline of a piece gone soft, for the light around it: so few pixels that they melt into each other. */
+private fun softened(picture: ImageBitmap): Bitmap {
+    val plain = picture.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+    var small = plain; while (small.width > 12) small = Bitmap.createScaledBitmap(small, maxOf(12, small.width / 2), maxOf(12, small.height / 2), true)
+    return small
 }
 
 /** Counting the pellets takes a moment, so the ones already there stay until the new picture is ready. */

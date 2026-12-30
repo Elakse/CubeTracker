@@ -85,6 +85,22 @@ object Stats {
         return bins.mapIndexed { i, c -> Bin((first + i) * step, c) }
     }
 
+    /** Other times over the same [bins], to lay one spread over the other. */
+    fun over(bins: List<Bin>, values: DoubleArray): List<Bin> {
+        if (bins.isEmpty()) return emptyList()
+        val step = if (bins.size > 1) bins[1].from - bins[0].from else Double.POSITIVE_INFINITY
+        val counts = IntArray(bins.size)
+        for (x in values) if (x.isFinite()) counts[floor((x - bins[0].from) / step + 1e-9).coerceIn(0.0, bins.lastIndex.toDouble()).toInt()]++
+        return bins.mapIndexed { i, b -> Bin(b.from, counts[i]) }
+    }
+
+    /** Round values to rule a chart with, at most [most] strictly between two limits. */
+    fun ticks(low: Double, high: Double, most: Int = 4): List<Double> {
+        if (!(high > low)) return emptyList()
+        val step = EDGES.firstOrNull { (high - low) / it <= most } ?: ((high - low) / most)
+        return generateSequence(floor(low / step).toLong() + 1) { it + 1 }.map { it * step }.takeWhile { it < high }.toList()
+    }
+
     /** Index of every solve that was a new best single, oldest first. */
     fun records(values: DoubleArray): List<Int> {
         var best = Double.POSITIVE_INFINITY

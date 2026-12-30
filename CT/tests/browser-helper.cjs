@@ -47,7 +47,7 @@ async function open({ categories, width = 1440, height = 900, theme = 'dark', ha
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(({ theme, cubePlay, prefs }) => { window.Worker = undefined; if (!localStorage.getItem('cubetracker.preferences.v2')) localStorage.setItem('cubetracker.preferences.v2', JSON.stringify({ version: 2, theme, accent: 'forest', ...(prefs || {}), ...(cubePlay ? { cubePlay } : {}) })); }, { theme, cubePlay, prefs });
+  await page.addInitScript(({ theme, cubePlay, prefs }) => { window.Worker = undefined; if (!localStorage.getItem('cubetracker.preferences.v2')) localStorage.setItem('cubetracker.preferences.v2', JSON.stringify({ version: 2, theme, accent: 'qbo', ...(prefs || {}), ...(cubePlay ? { cubePlay } : {}) })); }, { theme, cubePlay, prefs });
   await page.goto(`http://127.0.0.1:${server.address().port}/?t=${Date.now()}#${hash}`);
   await page.waitForTimeout(2500);
   if (clock) await page.clock.install();

@@ -2,6 +2,7 @@ package com.elakse.cube.cube
 
 import android.content.res.AssetManager
 import android.opengl.GLES30.*
+import com.elakse.cube.core.Cube
 import com.elakse.cube.core.Face
 import com.elakse.cube.core.Spot
 import com.elakse.cube.core.V3
@@ -27,12 +28,13 @@ internal class CubePainter(private val assets: AssetManager) {
     private val shadowTexture = IntArray(1)
     private val shadowTarget = IntArray(1)
 
-    /** Real pieces never sit perfectly square: a fixed small offset and tilt for each. */
+    /** Real pieces never sit perfectly square: a fixed small offset and tilt for each, which it takes with it as it is turned. */
     private val rest: Map<V3, FloatArray> = assets.open("cube/jitter.txt").bufferedReader().readLines().associate { line ->
         val p = line.split(' '); val (x, y, z) = p[0].split(',').map(String::toInt)
         V3(x, y, z) to M.rest(FloatArray(7) { p[it + 1].toFloat() })
     }
-    private val pieces = buildList { for (x in -1..1) for (y in -1..1) for (z in -1..1) if (x != 0 || y != 0 || z != 0) add(V3(x, y, z)) }
+    private val pieces = Cube.HOMES
+    private val order = pieces.withIndex().associate { it.value to it.index }
 
     private class Item(val part: Shape.Part, val model: FloatArray, val kind: Int, val face: Face?)
 
@@ -63,16 +65,18 @@ internal class CubePainter(private val assets: AssetManager) {
         val root = M.mul(M.mul(M.spin(1f, 0f, 0f, Math.toRadians(-scene.pitch - 25.0).toFloat()), M.spin(0f, 1f, 0f, Math.toRadians(scene.yaw.toDouble()).toFloat())), M.scale(scene.zoom))
         val turn = scene.pose.turn
         val spin = turn?.let { M.spin(it.axis.x.toFloat(), it.axis.y.toFloat(), it.axis.z.toFloat(), scene.pose.angle) }
-        fun place(cubie: V3, m: FloatArray): FloatArray {
-            val held = if (sculpted) M.mul(rest.getValue(cubie), m) else m
-            val at = M.mul(M.move(cubie.x.toFloat(), cubie.y.toFloat(), cubie.z.toFloat()), held)
-            return M.mul(root, if (spin != null && turn.moves(cubie)) M.mul(spin, at) else at)
+        // Everything is laid out where the piece lives when solved and then carried, whole, to where it is now.
+        fun place(home: V3, m: FloatArray): FloatArray {
+            val stance = scene.pose.pieces?.get(order.getValue(home))
+            val own = M.mul(M.move(home.x.toFloat(), home.y.toFloat(), home.z.toFloat()), if (sculpted) M.mul(rest.getValue(home), m) else m)
+            val at = if (stance != null) M.mul(M.stance(stance), own) else own
+            return M.mul(root, if (spin != null && turn.moves(stance?.of(home) ?: home)) M.mul(spin, at) else at)
         }
         val cap = if (sculpted) .487f else if (vinyl) .486f else .478f
         val items = ArrayList<Item>(120)
         for (spot in Spot.all) {
             val at = place(spot.cubie, M.basis(spot.face.right, -spot.face.down, spot.face.normal, cap))
-            items += Item(shape.parts[spot.index], at, CAP, scene.pose.faces[spot.index])
+            items += Item(shape.parts[spot.index], at, CAP, if (scene.pose.pieces != null) spot.face else scene.pose.faces[spot.index])
             if (model == Model.Og) items += Item(shape.parts[54 + spot.cell], at, HOLDER, null)
         }
         pieces.forEachIndexed { i, p -> items += Item(shape.parts[63 + i], place(p, M.identity()), BODY, null) }

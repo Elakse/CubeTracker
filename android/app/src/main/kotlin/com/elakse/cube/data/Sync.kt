@@ -32,6 +32,8 @@ import kotlinx.coroutines.withContext
 /**
  * Keeps this phone and the computer's library the same, both ways, over the home network.
  * It talks to `tools/bridge.mjs`; the exchange is described in docs/sync.md.
+ *
+ * Temporary: once the cloud is in use ([Cloud]) this goes away, with the bridge and its sheet. docs/sync.md lists what to take out.
  */
 class Sync(private val context: Context, private val store: Store, private val prefs: Prefs) {
     enum class Status { Off, Working, Done, Away, Refused }
@@ -43,7 +45,7 @@ class Sync(private val context: Context, private val store: Store, private val p
     private val _status = MutableStateFlow(if (prefs.value.computer == null) Status.Off else Status.Away)
     val status: StateFlow<Status> = _status
 
-    init { store.onChanged = { later() } }
+    init { store.listeners += { later() } }
 
     /** After a change: waits for a quiet moment so a run of solves travels together. */
     fun later() { if (prefs.value.computer == null) return; soon?.cancel(); soon = scope.launch { delay(5000); run() } }
@@ -95,7 +97,10 @@ class Sync(private val context: Context, private val store: Store, private val p
 
     private fun wifi(): Boolean = (context.getSystemService(ConnectivityManager::class.java)).let { it.getNetworkCapabilities(it.activeNetwork)?.run { hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) } == true }
 
+    /** Silent while the cloud does the work, so nothing travels twice. */
+    var paused: () -> Boolean = { false }
     private suspend fun run() = one.withLock {
+        if (paused()) return@withLock
         val host = prefs.value.computer ?: return@withLock; val key = prefs.value.computerKey
         if (!wifi()) { _status.value = Status.Away; return@withLock }
         _status.value = Status.Working

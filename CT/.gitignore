@@ -5,3 +5,10 @@ tools/__pycache__/
 .cubetracker.json.*.tmp
 .cubetracker.journal
 data-location.json
+cloud.json
+cloud-session.json
+
+# Solves never go to the repository
+.cubetracker.json
+/*.csv
+/library*.db*

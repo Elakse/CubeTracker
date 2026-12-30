@@ -28,6 +28,7 @@ import com.elakse.cube.design.Icon
 import com.elakse.cube.design.Label
 import com.elakse.cube.design.palette
 import com.elakse.cube.design.press
+import com.elakse.cube.feel.Cue
 import com.elakse.cube.timer.columns
 
 /** The moves of a player as cells: tap one to stop there. */
@@ -38,7 +39,7 @@ fun MoveGrid(player: Player, modifier: Modifier = Modifier, row: Dp = 36.dp) = C
         for (move in line) {
             val i = at++; val on = i == player.current
             val back by animateColorAsState(if (on) p.solid else Color.Transparent, label = "move")
-            Box(Modifier.weight(1f, fill = true).height(row).press(move) { player.seek(i + 1) }.clip(RoundedCornerShape(12.dp)).background(back), Alignment.Center) {
+            Box(Modifier.weight(1f, fill = true).height(row).press(move, cue = Cue.Select) { player.seek(i + 1) }.clip(RoundedCornerShape(12.dp)).background(back), Alignment.Center) {
                 Label(move, 18.sp, mono = true, color = if (on) p.onSolid else if (i < player.current) p.ink else p.muted)
             }
         }
@@ -57,6 +58,6 @@ fun MoveReel(player: Player, modifier: Modifier = Modifier, row: Dp = 36.dp) {
 /** The round play button shared by every player. */
 @Composable
 fun PlayKey(player: Player, modifier: Modifier = Modifier, size: Dp = 68.dp) =
-    Box(modifier.size(size).press(if (player.playing) "Pause" else "Play") { player.toggle() }.clip(RoundedCornerShape(size * .36f)).background(palette.solid), Alignment.Center) {
+    Box(modifier.size(size).press(if (player.playing) "Pause" else "Play", cue = Cue.Release, down = Cue.Press) { player.toggle() }.clip(RoundedCornerShape(size * .36f)).background(palette.solid), Alignment.Center) {
         Icon(if (player.playing) Glyph.Pause else Glyph.Play, size = 28.dp, color = palette.onSolid, weight = 2.4f)
     }

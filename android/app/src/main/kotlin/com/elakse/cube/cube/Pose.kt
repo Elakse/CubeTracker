@@ -4,14 +4,20 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.elakse.cube.core.Cube
 import com.elakse.cube.core.Face
+import com.elakse.cube.core.Stance
 import com.elakse.cube.core.Turn
 
-/** One picture of a cube: what each position shows and, mid-turn, which layer is moving and how far. */
+/**
+ * One picture of a cube: what each position shows and, mid-turn, which layer is moving and how far. [pieces] says how each
+ * piece is held, by [Cube.HOMES]; without it (colours that may not be a real cube) every place is drawn as if its piece had never moved.
+ */
 @Immutable
-class Pose(val faces: List<Face>, val turn: Turn? = null, val progress: Float = 0f) {
+class Pose(val faces: List<Face>, val turn: Turn? = null, val progress: Float = 0f, val pieces: List<Stance>? = null) {
     /** Radians, counter-clockwise around the turn's axis. */
     val angle get() = turn?.let { (-Math.PI / 2 * it.quarters * progress).toFloat() } ?: 0f
-    companion object { fun of(cube: Cube) = Pose(cube.colours()) }
+    /** The same cube with a layer on its way. */
+    fun turning(turn: Turn?, progress: Float) = Pose(faces, turn, progress, pieces)
+    companion object { fun of(cube: Cube) = Pose(cube.colours(), pieces = cube.stances()) }
 }
 
 /** Sticker colours. */

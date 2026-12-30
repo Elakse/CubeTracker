@@ -27,6 +27,10 @@ class VirtualTest {
         }
     }
 
+    @Test fun `a held cube is scrambled turn by turn into the one that is solved`() {
+        for (hold in listOf("", "x2", "x", "x'", "z", "z'")) assertEquals(VirtualAttempt("F2 U2 F2 D' R2 U' L", hold).cube.signature(), Alg.held("F2 U2 F2 D' R2 U' L", hold).fold(Cube().apply(hold)) { c, m -> c.turn(Turn.of(m)) }.signature())
+    }
+
     @Test fun `phone and computer virtual libraries stay apart in a file`() {
         val solve = Solve(900, Penalty.None, "R", 1_700_000_000_000, id = "s", replay = "|0|R':0")
         val library = Library(listOf(Category("a", "3x3", emptyList()), Category("p", "Virtual", listOf(solve), Kind.Phone), Category("c", "3x3 Virtual", listOf(solve), Kind.Computer)), emptyList(), emptyList())

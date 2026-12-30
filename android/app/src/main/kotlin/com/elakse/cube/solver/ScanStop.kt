@@ -1,7 +1,7 @@
 package com.elakse.cube.solver
 
+import com.elakse.cube.design.Swap
 import android.Manifest
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +61,8 @@ import com.elakse.cube.design.MainKey
 import com.elakse.cube.design.TopRow
 import com.elakse.cube.design.palette
 import com.elakse.cube.design.press
+import com.elakse.cube.feel.Cue
+import com.elakse.cube.feel.LocalFeel
 import com.elakse.cube.video.LocalCamera
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,7 +73,7 @@ private fun String.capital() = replaceFirstChar { it.uppercase() }
 /** Six photographs that take themselves. A small cube turns along to show which side comes next and how to hold it. */
 @Composable
 fun ScanStop(cube: RealCube, onLeave: () -> Unit) {
-    val context = LocalContext.current; val camera = LocalCamera.current; val view = LocalView.current; val p = palette; val scope = rememberCoroutineScope()
+    val context = LocalContext.current; val camera = LocalCamera.current; val feel = LocalFeel.current; val p = palette; val scope = rememberCoroutineScope()
     var allowed by remember { mutableStateOf(camera.allowed) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
@@ -88,7 +89,7 @@ fun ScanStop(cube: RealCube, onLeave: () -> Unit) {
 
     fun take(colours: IntArray) {
         if (thinking) return
-        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        feel.play(Cue.Success)
         scanner?.settle(true)
         cube.photos[side.face] = colours; hint = ""; held = 0f
         val next = Reading.SIDES.indexOfFirst { it.face !in cube.photos }
@@ -122,9 +123,11 @@ fun ScanStop(cube: RealCube, onLeave: () -> Unit) {
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
             Guide(side, Modifier.size(132.dp))
             Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
-                Label("${Reading.NAMES.getValue(side.face).capital()} middle to the phone", 25.sp, weight = 700, lines = 2, height = 29.sp)
-                Label("${Reading.NAMES.getValue(side.up).capital()} middle facing up", 17.sp, color = p.muted, lines = 2, height = 22.sp)
-                Label(hint, 15.sp, weight = 600, color = p.trend)
+                Swap(side) { s -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Label("${Reading.NAMES.getValue(s.face).capital()} middle to the phone", 25.sp, weight = 700, lines = 2, height = 29.sp)
+                    Label("${Reading.NAMES.getValue(s.up).capital()} middle facing up", 17.sp, color = p.muted, lines = 2, height = 22.sp)
+                } }
+                Swap(hint) { Label(it, 15.sp, weight = 600, color = p.trend) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

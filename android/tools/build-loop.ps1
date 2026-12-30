@@ -64,7 +64,10 @@ function Run([string]$exe, [string]$arguments, [int]$seconds, [switch]$Quiet) {
         return ''
     }
     $script:lastExit = $process.ExitCode
-    $text = ($out.Result + $err.Result).Trim()
+    # adb can leave its server behind holding the output open: do not wait for it for ever.
+    [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($out, $err), 5000) | Out-Null
+    $text = (@($out, $err) | Where-Object { $_.IsCompleted } | ForEach-Object { $_.Result }) -join ''
+    $text = $text.Trim()
     if (-not $Quiet -and $text) { Say $text }
     return $text
 }
@@ -88,17 +91,25 @@ function Need-Emulator {
     $avd = (Run $emulator '-list-avds' 60 -Quiet) -split "`r?`n" | Where-Object { $_ -match '^[\w.-]+$' } | Select-Object -First 1
     if (-not $avd) { throw 'There is no virtual phone (AVD) on this computer.' }
     Say "Starting emulator $avd"
-    Start-Process $emulator "-avd $avd -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect" -WindowStyle Hidden
-    for ($i = 0; $i -lt 100; $i++) {
+    $running = Start-Process $emulator -PassThru -ArgumentList "-avd $avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect" -WindowStyle Hidden -RedirectStandardOutput "$loop\emulator.log" -RedirectStandardError "$loop\emulator.err"
+    for ($i = 0; $i -lt 200; $i++) {
         Start-Sleep 3
+        # Another one, often hung and unseen by adb, keeps the virtual phone to itself: say so instead of waiting ten minutes.
+        if ($running.HasExited) { throw "The emulator closed at once. $((Get-Content "$loop\emulator.log" -Tail 1)) Close the one that is open (Task Manager: qemu-system) and try again." }
+        if ($i % 10 -eq 9) { Adb 'reconnect offline' 20 -Quiet | Out-Null }
         $serial = Emulator-Serial
         if ($serial -and (Adb "-s $serial shell getprop sys.boot_completed" 20 -Quiet) -eq '1') { Start-Sleep 5; return $serial }
     }
     throw 'The emulator did not finish starting.'
 }
 
-# ---- The real phone, over wireless debugging. Only installing: nothing here taps, reads or removes anything on it. ----
+# ---- The real phone, over wireless debugging. Only with its owner's permission for each session of work: `phoneui` opens, taps and photographs this app and nothing else. ----
 function Need-Phone {
+    # Already connected: the network may have stopped announcing it.
+    foreach ($match in [regex]::Matches((Adb 'devices' 30 -Quiet), '(?m)^(\d+\.\d+\.\d+\.\d+:\d+|adb-\S+_adb-tls-connect\._tcp)\s+device\b')) {
+        $serial = $match.Groups[1].Value
+        if ((Adb "-s $serial get-state" 20 -Quiet) -eq 'device') { Say "Phone: $(Adb "-s $serial shell getprop ro.product.model" 20 -Quiet)"; return $serial }
+    }
     $services = ''
     for ($i = 0; $i -lt 8; $i++) {
         $services = Adb 'mdns services' 30 -Quiet
@@ -115,14 +126,18 @@ function Need-Phone {
 
 # Drives the emulator from .loop\ui.txt, one action per line:
 #   open <route> [dark|light [tilt -1…1]] · launch (as from the home screen) · gravity x:y:z (0:0:9.8 is lying flat)
-#    tap x y · hold x y ms · swipe x1 y1 x2 y2 ms · key <name> · text <abc> · screen <WxH dpi | reset> · wait ms · shot <name>
-function Drive-Ui {
-    $serial = Need-Emulator
+#    tap x y · hold x y ms · swipe x1 y1 x2 y2 ms · drag, the same after holding · key <name> · text <abc> · screen <WxH dpi | reset> · wait ms · shot <name>
+#    film <name> <seconds>, then what is to be seen, and develop once it is over
+function Drive-Ui([string]$serial, [switch]$Real) {
+    # On the real phone nothing is touched or photographed unless this app is the one in front.
+    function Ours { -not $Real -or (Adb "-s $serial shell dumpsys activity activities" 30 -Quiet) -match "topResumedActivity=.*$([regex]::Escape($package))/" }
     $shots = Join-Path $loop 'shots'
     New-Item -ItemType Directory -Force $shots | Out-Null
     Adb "-s $serial logcat -c" 20 -Quiet | Out-Null
     foreach ($line in Get-Content (Join-Path $loop 'ui.txt')) {
         $p = $line.Trim() -split '\s+'
+        if ($Real -and $p[0] -in 'gravity', 'screen') { continue }
+        if ($p[0] -in 'tap', 'hold', 'swipe', 'drag', 'key', 'text', 'shot', 'film' -and -not (Ours)) { Say "Stopped at '$line': the app is not in front."; break }
         switch -regex ($p[0]) {
             '^open$' { if ($p[1] -match '^[\w-]+$') { $theme = if ($p[2] -match '^\w+$') { "--es theme $($p[2])" } else { '' }; $tilt = if ($p[3] -match '^-?[\d.]+$') { "--es tilt $($p[3])" } else { '' }; Adb "-s $serial shell am start -W -S -n $package/.MainActivity --es route $($p[1]) $theme $tilt" 60 -Quiet | Out-Null } }
             '^launch$' { Adb "-s $serial shell am force-stop $package" 20 -Quiet | Out-Null; Adb "-s $serial shell monkey -p $package -c android.intent.category.LAUNCHER 1" 30 -Quiet | Out-Null }
@@ -131,8 +146,11 @@ function Drive-Ui {
             '^tap$' { Adb "-s $serial shell input tap $([int]$p[1]) $([int]$p[2])" 30 -Quiet | Out-Null }
             '^hold$' { Adb "-s $serial shell input swipe $([int]$p[1]) $([int]$p[2]) $([int]$p[1]) $([int]$p[2]) $([int]$p[3])" 30 -Quiet | Out-Null }
             '^swipe$' { Adb "-s $serial shell input swipe $([int]$p[1]) $([int]$p[2]) $([int]$p[3]) $([int]$p[4]) $([int]$p[5])" 30 -Quiet | Out-Null }
+            '^drag$' { Adb "-s $serial shell input draganddrop $([int]$p[1]) $([int]$p[2]) $([int]$p[3]) $([int]$p[4]) $([int]$p[5])" 30 -Quiet | Out-Null }
             '^key$' { if ($p[1] -match '^\w+$') { Adb "-s $serial shell input keyevent $($p[1])" 30 -Quiet | Out-Null } }
             '^text$' { if ($p[1] -match '^[\w.:-]+$') { Adb "-s $serial shell input text $($p[1])" 30 -Quiet | Out-Null } }
+            '^film$' { if ($p[1] -match '^[\w-]+$') { Start-Process "$sdk\platform-tools\adb.exe" "-s $serial shell screenrecord --time-limit $([int]$p[2]) /data/local/tmp/film.mp4" -WindowStyle Hidden; Start-Sleep -Milliseconds 1200; $film = $p[1] } }
+            '^develop$' { Adb "-s $serial pull /data/local/tmp/film.mp4 `"$shots\$film.mp4`"" 60 -Quiet | Out-Null; Adb "-s $serial shell rm /data/local/tmp/film.mp4" 20 -Quiet | Out-Null }
             '^wait$' { Start-Sleep -Milliseconds ([int]$p[1]) }
             '^shot$' { if ($p[1] -match '^[\w-]+$') { Adb "-s $serial shell screencap -p /data/local/tmp/shot.png" 40 -Quiet | Out-Null; Adb "-s $serial pull /data/local/tmp/shot.png `"$shots\$($p[1]).png`"" 40 -Quiet | Out-Null } }
         }
@@ -148,7 +166,28 @@ $Steps = [ordered]@{
     release = { Gradle ':app:assembleRelease'; Copy-Item "$env:CUBE_BUILD_DIR\app\outputs\apk\release\app-release.apk" "$dist\CubeTracker.apk" -Force }
     install = { $serial = Need-Emulator; Adb "-s $serial install -r -g `"$dist\CubeTracker-debug.apk`"" 240 | Out-Null }
     installrelease = { $serial = Need-Emulator; Adb "-s $serial install -r -g `"$dist\CubeTracker.apk`"" 240 | Out-Null }
+    phonepair = {   # pairs by QR: .loop/pair.txt has the name and the password that the QR carries (WIFI:T:ADB;S:<name>;P:<password>;;)
+        $name, $password = @(Get-Content (Join-Path $loop 'pair.txt') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($name -notmatch '^[\w-]+$' -or $password -notmatch '^\w+$') { throw 'pair.txt is not valid.' }
+        $until = (Get-Date).AddMinutes(8)
+        while ((Get-Date) -lt $until) {
+            $found = [regex]::Match((Adb 'mdns services' 30 -Quiet), [regex]::Escape($name) + '\S*\s+_adb-tls-pairing\._tcp\.?\s+(\d+\.\d+\.\d+\.\d+:\d+)')
+            if ($found.Success -and (Adb "pair $($found.Groups[1].Value) $password" 40 -Quiet) -match 'Successfully paired') { Say 'Paired.'; Start-Sleep 3; return }
+            Start-Sleep 1
+        }
+        throw 'Nobody scanned the QR in time.'
+    }
     phone   = { Need-Phone | Out-Null }
+    phonedebug = {   # the debug app over the installed one, keeping its data, and a copy of its library from before it is first opened
+        $serial = Need-Phone
+        if ((Adb "-s $serial install -r `"$dist\CubeTracker-debug.apk`"" 300) -notmatch 'Success') { throw 'The phone did not accept the app.' }
+        $copy = "databases-$(Get-Date -Format 'yyyyMMdd-HHmm')"
+        Adb "-s $serial shell am force-stop $package" 20 -Quiet | Out-Null
+        # One copy for each day of work is enough.
+        if ((Adb "-s $serial shell run-as $package ls" 30 -Quiet) -match "databases-$(Get-Date -Format 'yyyyMMdd')") { return }
+        Adb "-s $serial shell run-as $package cp -r databases $copy" 120 | Out-Null
+        Say (Adb "-s $serial shell run-as $package ls -la $copy" 30 -Quiet)
+    }
     phoneinstall = {   # the release app; the phone asks for the camera itself
         $serial = Need-Phone
         $said = Adb "-s $serial install -r `"$dist\CubeTracker.apk`"" 300
@@ -163,7 +202,8 @@ $Steps = [ordered]@{
         Adb "-s $serial shell run-as $package cp /data/local/tmp/seed.json files/seed.json" 60 | Out-Null
         Adb "-s $serial shell rm /data/local/tmp/seed.json" 20 | Out-Null
     }
-    ui      = { Drive-Ui }
+    ui      = { Drive-Ui (Need-Emulator) }
+    phoneui = { Drive-Ui (Need-Phone) -Real }
     bridge  = {   # the phone link on a copy of the library, to test syncing without touching the real one
         $test = "$work\sync-test"
         New-Item -ItemType Directory -Force $test | Out-Null
@@ -175,7 +215,9 @@ $Steps = [ordered]@{
         Say (Get-Content "$loop\bridge.log" -Raw)
     }
     stopbridge = { foreach ($p in 4193, 4194) { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | ForEach-Object { if ((Get-Process -Id $_.OwningProcess).ProcessName -eq 'node') { Stop-Process -Id $_.OwningProcess } } } }
-    stopemu = { $serial = Emulator-Serial; if ($serial) { Adb "-s $serial emu kill" | Out-Null } }
+    stopemu = {   # also one that hangs and shows as offline
+        $match = [regex]::Match((Adb 'devices' 30 -Quiet), 'emulator-\d+'); if ($match.Success) { Adb "-s $($match.Value) emu kill" 30 | Out-Null; Start-Sleep 5 }
+    }
 }
 function Do-Steps([string[]]$names) {
     [IO.File]::WriteAllText($log, "START $(Get-Date -Format s) $($names -join ' ')`n", $utf8)

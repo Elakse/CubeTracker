@@ -13,7 +13,7 @@ test("server serves the app, preserves saves, rejects stale writes and reloads s
     port = 14173;
   await mkdir(path.join(dir, "assets"));
   await mkdir(path.join(dir, "assets", "audio"));
-  for (const file of ["server.mjs", "data-store.mjs"])
+  for (const file of ["server.mjs", "data-store.mjs", "legacy-store.mjs", "sqlite.mjs", "cloud-client.mjs"])
     await copyFile(new URL(`../${file}`, import.meta.url), path.join(dir, file));
   const html = await readFile(new URL("../CTU.html", import.meta.url), "utf8");
   const appAssets = [...new Set([...html.matchAll(/(?:src|href)="(assets\/[^"?#]+)"/g)].map(match => match[1]))];
@@ -37,7 +37,7 @@ test("server serves the app, preserves saves, rejects stale writes and reloads s
     await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
     await copyFile(new URL(`../${file}`, import.meta.url), path.join(dir, file));
   }
-  const logoAsset = "assets/gan-logo.png";
+  const logoAsset = "assets/emblem-speed.png";
   await copyFile(new URL(`../${logoAsset}`, import.meta.url), path.join(dir, logoAsset));
   const cueAsset = "assets/audio/inspection-eight-01.mp3";
   await copyFile(new URL(`../${cueAsset}`, import.meta.url), path.join(dir, cueAsset));

@@ -137,3 +137,7 @@ Every dialog that holds a cube (solve, AO5/AO12, trainer case, Appearance) lets 
 - Solve dialog: `.detail-visuals` is a flex column, `.detail-cube` grows to fill it and the stage takes the remaining height, so the cube column is as tall as `.detail-side` with or without a recording.
 - Average dialogs: `.average-selected` is a flex column. The grid grows with the pane, the cube fills it and the note textarea absorbs spare height, so nothing is left empty under the cube. The solve list (`.average-solves`) scrolls with its scrollbar hidden; the cut-off row is the cue that it scrolls. The heading only says "Solve #N"; there are no "counted" or "click cube" captions.
 - `node tests/dialog-layout.cjs` checks all of this in a real browser (Chrome and Playwright; slow without a GPU).
+
+## Accents
+
+`qbo` (the logo's pink, the default), `ocean`, `green` and `ember`: one block per theme in `style.css`, the list in `appearance()` and the check beside `pref.accent`. `forest` and `violet` no longer exist; whoever had them gets `qbo` and `green`.

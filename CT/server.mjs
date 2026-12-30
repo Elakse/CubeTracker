@@ -5,7 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { atomic, conflict, createStore, dataFolder } from "./data-store.mjs";
+import { atomic, conflict, createStore, locate } from "./data-store.mjs";
+import { cloudAddress, createCloud } from "./cloud-client.mjs";
+import { Readable } from "node:stream";
 const require = createRequire(import.meta.url),
   CT = require("./assets/core.js"),
   V = require("./assets/virtual.js"),
@@ -14,10 +16,12 @@ const require = createRequire(import.meta.url),
 const root = path.dirname(fileURLToPath(import.meta.url)),
   port = Number(process.env.CT_PORT || 4173),
   // Solves, CSVs, backups and videos. The app's own files stay in `root`.
-  data = await dataFolder(root),
+  place = await locate(root),
+  data = place.data,
   environmentSource = path.join(root, "assets", "environments.js"),
   videoRoot = path.join(data, "videos"),
   MAX_VIDEO_BYTES = 512 * 1024 * 1024,
+  MAX_LIBRARY_BYTES = 256 * 1024 * 1024,
   // `capabilities` is also the version handshake the launcher uses: start.ps1
   // asks a running server for these and replaces the process when one it
   // requires is missing, which is how a Node process holding old code in memory
@@ -31,12 +35,13 @@ const root = path.dirname(fileURLToPath(import.meta.url)),
   // 8 adds the optional reconstruction `orientation` the saver must validate;
   // 9 adds the Blind screen's files and its saved lettering schemes;
   // 10 adds the emblem manifest and the lighting-file worker;
-  // 11 adds the rank pictures in /assets/ranks and the GPU stage of the rewards).
+  // 11 adds the rank pictures in /assets/ranks and the GPU stage of the rewards;
+  // 12 splits the maths of Insights into its own file).
   // `patch` is PATCH /api/library, which saves a change without the whole library.
-  capabilities = { video: 1, environments: 11, surfaces: 2, environmentTuning: 2, patch: 1 },
-  // OneDrive re-uploads the library after every save, so the page suggests moving it.
-  location = { path: data, synced: /[\\/]OneDrive/i.test(data) },
-  store = createStore(data, { exportCSV: CT.exportCSV });
+  capabilities = { video: 1, environments: 12, surfaces: 2, environmentTuning: 2, patch: 1, database: 1, backup: 1 },
+  // `database` is where the solves are; CSVs, backups and videos stay in `path`.
+  location = { path: data, database: place.database },
+  store = createStore(place, { exportCSV: CT.exportCSV });
 let queue = Promise.resolve();
 const TUNING_LIMITS = {
   exposure: [.3, 1.6],
@@ -358,6 +363,7 @@ function checkOps(library, ops) {
     return { op: "put", category: category.id, solve: change.solve, ...(Number.isInteger(change.index) ? { index: change.index } : {}) };
   });
 }
+const csvName = (id, name) => `${name.normalize("NFKD").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 45) || "category"}-${id.slice(0, 8)}.csv`;
 /* The next library after a full save, or an error if anything in it is not valid. */
 function nextLibrary(previous, body) {
   if (body.revision !== previous.revision) throw conflict();
@@ -388,16 +394,11 @@ function nextLibrary(previous, body) {
     if (oldCategory && V.typeOf(oldCategory) !== type) throw new Error("A category type cannot be changed.");
     for (const s of c.solves) validateSolve(s, type, oldSolves.get(s.id));
     const old = oldCategories.find((x) => x.id === c.id);
-    const slug =
-      c.name
-        .normalize("NFKD")
-        .replace(/[^a-zA-Z0-9-]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 45) || "category";
-    const file = old?.file || `${slug}-${c.id.slice(0, 8)}.csv`;
+    if (new Set(c.solves.map((s) => s.id)).size !== c.solves.length) throw new Error("Two solves share an id.");
+    const file = old?.file || csvName(c.id, c.name);
     if (path.basename(file) !== file || !file.endsWith(".csv"))
       throw new Error("Invalid filename.");
-    categories.push({ id: c.id, name: c.name.trim(), file, type, ...(c.puzzle ? {puzzle:c.puzzle} : {}), solves: c.solves });
+    categories.push({ id: c.id, name: c.name.trim(), file, type, ...(c.puzzle ? {puzzle:c.puzzle} : {}), ...(c.device ? {device:"phone"} : {}), solves: c.solves });
   }
   const archivedCategories = categories.splice(body.categories.length);
   if (archivedCategories.some(c => !V.isVirtual(c))) throw new Error("Only virtual histories use the category archive.");
@@ -411,6 +412,10 @@ function nextLibrary(previous, body) {
     archivedCategories,
   };
 }
+/* The cloud, when there is one (cloud-client.mjs). The page may ask for these by name and for nothing else. */
+const cloudUrl = await cloudAddress(root), CLOUD_ACTIONS = ["account", "sync", "code", "verify", "leave", "device", "email", "emailVerify", "deleteCode", "deleteAccount"];
+const cloud = cloudUrl && createCloud({ url: cloudUrl, store, folder: path.dirname(place.database), findVideo,
+  check: { solve: (solve, kind) => validateSolve(solve, kind), doc: (key, value) => (key === "algSets" ? readAlgSets : readBlindSchemes)(value, null), fileName: csvName } });
 const server = http.createServer(async (req, res) => {
   try {
     if (
@@ -436,7 +441,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (["GET", "HEAD"].includes(req.method)) {
-        const video = await findVideo(requestedVideoId);
+        const video = await findVideo(requestedVideoId), away = !video && cloud && await cloud.video(requestedVideoId, req.headers.range);
+        if (away) {
+          res.writeHead(away.status, Object.fromEntries([...away.headers].filter(([name]) => /^(content-(type|length|range)|accept-ranges|cache-control)$/.test(name))));
+          if (req.method === "HEAD") { await away.body?.cancel(); res.end(); } else Readable.fromWeb(away.body).on("error", () => res.destroy()).pipe(res);
+          return;
+        }
         if (!video) send(res, 404, { error: "Video not found." });
         else serveVideo(req, res, video);
         return;
@@ -462,8 +472,8 @@ const server = http.createServer(async (req, res) => {
           chunks = [];
         for await (const chunk of req) {
           bytes += chunk.length;
-          if (bytes > 60 * 1024 * 1024) {
-            send(res, 413, { error: "Library exceeds 60 MB." });
+          if (bytes > MAX_LIBRARY_BYTES) {
+            send(res, 413, { error: "The library is too large to save at once." });
             return;
           }
           chunks.push(chunk);
@@ -493,9 +503,24 @@ const server = http.createServer(async (req, res) => {
       send(res, 405, { error: "Method not allowed." });
       return;
     }
+    if (url.pathname.startsWith("/api/cloud")) {
+      const action = url.pathname.slice("/api/cloud/".length);
+      if (url.pathname === "/api/cloud" && req.method === "GET") { send(res, 200, cloud ? await cloud.status() : { available: false }); return; }
+      if (!cloud || req.method !== "POST" || !CLOUD_ACTIONS.includes(action)) { send(res, 404, { error: "Not found." }); return; }
+      if (!trustedOrigin(req) || !req.headers["content-type"]?.startsWith("application/json")) { send(res, 403, { error: "Untrusted origin." }); return; }
+      try { send(res, 200, await cloud[action](await readJsonBody(req))); }
+      catch (error) { if (!error.code) throw error; send(res, error.status || 400, { error: error.message, code: error.code, ...(error.more?.left != null ? { left: error.more.left } : {}), ...(error.more?.wait ? { wait: error.more.wait } : {}) }); }
+      return;
+    }
     // The launcher's handshake: which version is running, without sending the library.
     if (url.pathname === "/api/status" && req.method === "GET") {
       send(res, 200, { version: 1, capabilities });
+      return;
+    }
+    // Leaves a copy in the backups folder. The page asks for it before it restores another library.
+    if (url.pathname === "/api/backup" && req.method === "POST") {
+      if (!trustedOrigin(req)) { send(res, 403, { error: "Untrusted origin." }); return; }
+      send(res, 200, { name: await store.keep("before-restore") });
       return;
     }
     // Folds recent changes into the CSVs. The launcher asks for it before stopping the server.
@@ -555,6 +580,7 @@ const server = http.createServer(async (req, res) => {
         "/assets/core.js",
         "/assets/virtual.js",
         "/assets/timer-effects.js",
+        "/assets/timer-styles.js",
         "/assets/rank-cards.js",
         "/assets/reward-fx.js",
         "/assets/reward-stage.js",
@@ -565,10 +591,17 @@ const server = http.createServer(async (req, res) => {
         "/assets/cube-play.js",
         "/assets/cube-play.css",
         "/assets/library.js",
+        "/assets/backup.js",
+        "/assets/video-export.js",
+        "/assets/library-ops.js",
+        "/assets/account.js",
+        "/assets/account.css",
         "/assets/library.css",
+        "/assets/insights-model.js",
         "/assets/insights.js",
         "/assets/insights.css",
         "/assets/scrollbars.css",
+        "/assets/motion.css",
         "/assets/trainer.js",
         "/assets/blind-core.js",
         "/assets/blind.js",

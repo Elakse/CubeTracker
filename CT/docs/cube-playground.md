@@ -48,3 +48,7 @@ Run `node tests/cube-play-interface.cjs` for the isolated browser workflow. It c
 ## Start position
 
 Scramble and Reset always set the cube down the way the **bottom cross colour** from Appearance (`pref.cubeCross`, `CUBE_CROSSES[...].rotation`) is held: the scramble is applied first, then the whole-cube turn. The app passes it as `ctx.orientation()`; without a session, `reset()` applies it to the playground cube directly. Changing the cross colour takes effect at the next Scramble or Reset.
+
+## The standard cube outside the playground
+
+Everywhere else (`cube-exploded` and `cube-surfaces-separated` absent) a `.sticker` is a dark piece whose `::before` is a flat sticker coloured by `--tile`. `CubeScene.shade()` gives each side one even tone from `CUBE_LAMP`, which stays put while the cube is turned, through `--lit`; only values that changed are written. During a turn `drawCuts()` closes the inside with dark plates. Never set `background` on a sticker: it hides nothing but the groove. The Android app draws the same cube in `FlatCube.kt`.
