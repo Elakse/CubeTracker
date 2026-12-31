@@ -159,7 +159,7 @@ class Sync(private val context: Context, private val store: Store, private val p
             var pos = there.size
             for (c in here.values) if (there.none { it.id == c.id }) {
                 // Deleted on the computer, or the empty one made on first run: gone. Otherwise it is new here.
-                if (c.synced || (there.isNotEmpty() && rows(c.id).isEmpty())) removeCategory(c.id) else putCategory(c.id, c.name, pos++, dirty = true, synced = false, c.kind, c.puzzle)
+                if (c.synced || (c.first && there.isNotEmpty() && rows(c.id).isEmpty())) removeCategory(c.id) else putCategory(c.id, c.name, pos++, dirty = true, synced = false, c.kind, c.puzzle)
             }
             if (!docDirty(Store.SETS) && library.algSets.isNotEmpty()) putDoc(Store.SETS, Json.string(library.algSets.map(LibraryFile::map)), false)
             if (!docDirty(Store.SCHEMES) && library.schemes.isNotEmpty()) putDoc(Store.SCHEMES, Json.string(library.schemes.map(LibraryFile::map)), false)

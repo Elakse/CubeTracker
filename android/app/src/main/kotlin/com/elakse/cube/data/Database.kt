@@ -13,6 +13,9 @@ import com.elakse.cube.core.Records
 import com.elakse.cube.core.Solve
 import com.elakse.cube.core.Video
 
+/** The name of the empty library a new installation starts with. */
+const val FIRST = "3x3"
+
 /**
  * The library on disk. `seq` keeps the order inside a category. `dirty` marks what the
  * computer has not seen yet and `synced` what it already has, which is all a sync over WiFi needs.
@@ -45,7 +48,10 @@ class Database(context: Context) : SQLiteOpenHelper(context, "library.db", null,
     }
 
     class Row(val solve: Solve, val seq: Long, val dirty: Boolean, val synced: Boolean)
-    class CategoryRow(val id: String, val name: String, val dirty: Boolean, val synced: Boolean, val kind: Kind, val puzzle: Puzzle)
+    class CategoryRow(val id: String, val name: String, val dirty: Boolean, val synced: Boolean, val kind: Kind, val puzzle: Puzzle) {
+        /** Whether it can be the one a new installation starts with, which gives way to a real library while it is empty. Any other empty one was made on purpose. */
+        val first get() = kind == Kind.Physical && !synced && puzzle == Puzzle.Three && name == FIRST
+    }
 
     fun categories(): List<CategoryRow> = readableDatabase.rawQuery("SELECT id, name, dirty, synced, kind, puzzle FROM categories ORDER BY pos", null)
         .use { c -> buildList { while (c.moveToNext()) add(CategoryRow(c.getString(0), c.getString(1), c.getInt(2) == 1, c.getInt(3) == 1, Kind.of(c.getString(4)), Puzzle.of(c.getString(5)))) } }

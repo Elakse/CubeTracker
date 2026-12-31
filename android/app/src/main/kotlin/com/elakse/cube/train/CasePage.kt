@@ -111,7 +111,7 @@ fun CasePage(setId: String, id: String) {
             Trainer.Rejected.Notation -> wrong = "Check the notation"; Trainer.Rejected.OtherCase -> wrong = "That solves another case"; Trainer.Rejected.Repeated -> wrong = "Already here"
             null -> { val a = CaseAlg(newId(), text.trim().replace(Regex("[()]"), "").replace(Regex("\\s+"), " ")); app.store.updateCase(setId, id) { it.copy(algs = it.algs + a) }; picked = a.id; adding = false }
         } }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Field(text, { text = it; wrong = "" }, "R U R' U'", Modifier.weight(1f), focus = true, mono = true, onDone = ::save); BarKey(Glyph.Check, "Save", on = text.isNotBlank(), onClick = ::save) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Field(text, { text = it; wrong = "" }, "R U R' U'", Modifier.weight(1f), focus = true, mono = true, onDone = { save() }); BarKey(Glyph.Check, "Save", on = text.isNotBlank(), onClick = { save() }) }
         Box(Modifier.height(30.dp).padding(horizontal = 36.dp), Alignment.CenterStart) { Swap(wrong) { Label(it, 15.sp, weight = 600, color = p.danger) } }
     }
 }

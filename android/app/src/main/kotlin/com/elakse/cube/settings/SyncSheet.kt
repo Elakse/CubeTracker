@@ -62,8 +62,8 @@ fun SyncSheet(open: Boolean, onClose: () -> Unit) {
                     Label(if (found != null) "Computer found" else "Open Sync CubeTracker.cmd", 20.sp, weight = 700)
                     if (found == null) Field(address, { address = it.take(40); wrong = false }, "192.168.0.10", Modifier.fillMaxWidth(), mono = true)
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        Field(code, { v -> code = v.filter { it.isDigit() }.take(6); wrong = false }, "Code on the computer", Modifier.weight(1f), focus = found != null, mono = true, onDone = ::link)
-                        BarKey(Glyph.Check, "Link", on = code.length == 6 && target.isNotEmpty(), onClick = ::link)
+                        Field(code, { v -> code = v.filter { it.isDigit() }.take(6); wrong = false }, "Code on the computer", Modifier.weight(1f), focus = found != null, mono = true, onDone = { link() })
+                        BarKey(Glyph.Check, "Link", on = code.length == 6 && target.isNotEmpty(), onClick = { link() })
                     }
                     if (wrong) Label("No link. Check the code and the network.", 15.sp, weight = 600, color = p.danger)
                 }

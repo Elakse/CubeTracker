@@ -36,6 +36,8 @@ import com.elakse.cube.design.Segments
 import com.elakse.cube.design.Sheet
 import com.elakse.cube.design.palette
 import com.elakse.cube.design.press
+import com.elakse.cube.feel.Cue
+import com.elakse.cube.feel.LocalFeel
 import com.elakse.cube.ui.LocalApp
 import com.elakse.cube.ui.LocalState
 import com.elakse.cube.ui.workspace
@@ -46,12 +48,12 @@ val Kind.glyph get() = when (this) { Kind.Physical -> Glyph.Timer; Kind.Phone ->
 /** Choose what to solve: the virtual cube, always there, or a library. Hold a library to edit it. */
 @Composable
 fun CategorySheet() {
-    val app = LocalApp.current; val state = LocalState.current; val space = workspace()
+    val app = LocalApp.current; val state = LocalState.current; val space = workspace(); val feel = LocalFeel.current
     /** Null while choosing, empty for a new one, otherwise the id being edited. */
     var editing by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.categories) { if (state.categories) editing = null }
     fun close() { state.categories = false }
-    Sheet(state.categories, ::close) {
+    Sheet(state.categories, { close() }) {
         AnimatedContent(editing, label = "categories") { id ->
             if (id == null) Column {
                 val (own, rest) = space.histories.partition { it.kind == Kind.Phone }
@@ -69,13 +71,17 @@ fun CategorySheet() {
                 var name by remember { mutableStateOf(old?.name.orEmpty()) }
                 // Until a cube is chosen, it is the one the name speaks of.
                 var chosen by remember { mutableStateOf(old?.puzzle) }; val puzzle = chosen ?: Puzzle.named(name)
-                val valid = name.isNotBlank() && space.histories.none { it.id != id && it.name.equals(name.trim(), true) }
-                fun save() { if (!valid) return; if (old == null) app.store.createCategory(name, puzzle) else app.store.renameCategory(old.id, name); if (old == null) close() else editing = null }
+                fun taken(name: String) = space.histories.any { it.id != id && it.name.equals(name.trim(), true) }
+                // Without a name it takes its cube's: "4x4", then "4x4 2".
+                val given = if (old != null) old.name else generateSequence(1) { it + 1 }.map { if (it == 1) puzzle.label else "${puzzle.label} $it" }.first { !taken(it) }
+                val title = name.ifBlank { given }; val valid = !taken(title)
+                fun save() { if (!valid) { feel.play(Cue.Mistake); return }; if (old == null) app.store.createCategory(title, puzzle) else app.store.renameCategory(old.id, title); if (old == null) close() else editing = null }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Field(name, { name = it.take(40) }, "Name", Modifier.weight(1f), focus = true, onDone = ::save)
+                    Field(name, { name = it.take(40) }, given, Modifier.weight(1f), focus = true, onDone = { save() })
                     if (old != null && (old.kind == Kind.Computer || space.histories.count { it.kind == Kind.Physical } > 1)) BarKey(Glyph.Trash, "Delete library") { state.undo.action = app.store.removeCategory(old.id); close() }
-                    BarKey(Glyph.Check, "Save", on = valid, onClick = ::save)
+                    BarKey(Glyph.Check, "Save", on = valid, onClick = { save() })
                 }
+                if (!valid) Label("There is one with this name", 15.sp, Modifier.padding(start = 16.dp), color = palette.trend)
                 // The cube is chosen once: its solves would make no sense on another.
                 if (old == null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                     Icon(Glyph.Cube, Modifier.padding(start = 16.dp), 22.dp, palette.muted)

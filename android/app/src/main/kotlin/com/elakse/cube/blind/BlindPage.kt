@@ -130,7 +130,7 @@ fun BlindPage() {
                 MemoRow(false, edges, !onCorners, c?.edgesOff ?: 0, c != null && c.parityNeeded != c.parityWritten, answer?.first) { onCorners = false }
                 MemoRow(true, corners, onCorners, c?.cornersOff ?: 0, false, answer?.second) { onCorners = true }
             }
-            Keys(scheme, check != null && !check!!.solved, ::type, { if (onCorners) corners = corners.dropLast(1) else edges = edges.dropLast(1); check = null; solution = false }, { if (onCorners) corners = "" else edges = ""; check = null }, { solution = !solution }, ::judge)
+            Keys(scheme, check != null && !check!!.solved, { type(it) }, { if (onCorners) corners = corners.dropLast(1) else edges = edges.dropLast(1); check = null; solution = false }, { if (onCorners) corners = "" else edges = ""; check = null }, { solution = !solution }, { judge() })
         }
         // Solved: the page turns the colour of a ready timer. Tap for the next one.
         if (win.value > 0f) Box(Modifier.fillMaxSize().press("Next scramble") { next() }, Alignment.Center) {

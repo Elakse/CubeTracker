@@ -66,7 +66,7 @@ class Store(context: Context, private val prefs: Prefs) {
     }
 
     private fun firstRun() {
-        database.putCategory(newId(), "3x3", 0, dirty = true, synced = false, Kind.Physical, Puzzle.Three)
+        database.putCategory(newId(), FIRST, 0, dirty = true, synced = false, Kind.Physical, Puzzle.Three)
         database.putDoc(SETS, Json.string(Trainer.builtin().map(LibraryFile::map)), false)
         database.putDoc(SCHEMES, Json.string(listOf(LibraryFile.map(Blind.speffz()))), false)
     }
@@ -161,7 +161,7 @@ class Store(context: Context, private val prefs: Prefs) {
                 for (solve in category.solves) if (ids.add(solve.id)) { database.put(id, solve, ++seq); added++ }
             }
             // The empty category made on first run has no reason to stay beside a real library.
-            if (file.categories.any { it.solves.isNotEmpty() }) for (c in here) if (c.kind == Kind.Physical && !c.synced && file.categories.none { it.id == c.id } && database.rows(c.id).isEmpty()) database.removeCategory(c.id)
+            if (file.categories.any { it.solves.isNotEmpty() }) for (c in here) if (c.first && file.categories.none { it.id == c.id } && database.rows(c.id).isEmpty()) database.removeCategory(c.id)
             if (file.algSets.isNotEmpty()) database.putDoc(SETS, Json.string(file.algSets.map(LibraryFile::map)), false)
             if (file.schemes.isNotEmpty()) database.putDoc(SCHEMES, Json.string(file.schemes.map(LibraryFile::map)), false)
         }

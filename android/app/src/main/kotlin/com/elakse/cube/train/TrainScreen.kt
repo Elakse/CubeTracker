@@ -142,7 +142,7 @@ fun TrainScreen() {
             Swap(picking, Modifier.weight(1f)) { on ->
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                     if (on && set != null) {
-                        BarKey(Glyph.Close, "Clear", onClick = ::clear)
+                        BarKey(Glyph.Close, "Clear", onClick = { clear() })
                         BarKey(Glyph.Layers, "Choose all", on = chosen.size == set.cases.size) { filling?.cancel(); chosen = if (chosen.size == set.cases.size) emptyList() else set.cases.map { it.id } }
                         MainKey("Train ${chosen.size}", { starting = true }, Modifier.weight(1f)) { ink -> Icon(Glyph.Play, color = ink); Label("${chosen.size}", 20.sp, weight = 700, color = ink) }
                     } else {

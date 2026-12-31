@@ -100,10 +100,10 @@ private fun ColumnScope.EmailStep(step: Step.Email, onSent: (String, Int) -> Uni
     fun send() { if (busy || '@' !in email) return; busy = true; wrong = null; scope.launch { try { onSent(email.trim(), step.send(email.trim())) } catch (e: Exception) { wrong = e.message }; busy = false } }
     Label(step.title, 44.sp, Modifier.padding(top = 20.dp), weight = 700)
     Label(step.lead, 17.sp, Modifier.padding(top = 10.dp, bottom = 28.dp), color = palette.muted, lines = 3)
-    Field(email, { email = it.take(254); wrong = null }, "you@example.com", Modifier.fillMaxWidth(), focus = true, size = 20.sp, onDone = ::send)
+    Field(email, { email = it.take(254); wrong = null }, "you@example.com", Modifier.fillMaxWidth(), focus = true, size = 20.sp, onDone = { send() })
     Problem(wrong)
     Spacer(Modifier.weight(1f))
-    MainKey("Continue", ::send, Modifier.fillMaxWidth().padding(bottom = 20.dp), enabled = '@' in email && !busy) { Label("Continue", 17.sp, weight = 700, color = it) }
+    MainKey("Continue", { send() }, Modifier.fillMaxWidth().padding(bottom = 20.dp), enabled = '@' in email && !busy) { Label("Continue", 17.sp, weight = 700, color = it) }
 }
 
 /** One real field behind six painted places, so pasting and the keyboard's own suggestions just work. */
@@ -121,7 +121,7 @@ private fun CodeStep(step: Step.Code) {
     Label("Code", 44.sp, Modifier.padding(top = 20.dp), weight = 700)
     Label("Sent to ${step.email}. ${step.lead}".trim(), 17.sp, Modifier.padding(top = 10.dp, bottom = 28.dp), color = p.muted, lines = 4)
     Box(Modifier.fillMaxWidth().height(76.dp)) {
-        BasicTextField(code, ::type, Modifier.fillMaxSize().focusRequester(focus).semantics { contentDescription = "Six digit code" }.graphicsLayer { alpha = 0f }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+        BasicTextField(code, { type(it) }, Modifier.fillMaxSize().focusRequester(focus).semantics { contentDescription = "Six digit code" }.graphicsLayer { alpha = 0f }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
             repeat(6) { i ->
                 if (i == 3) Spacer(Modifier.padding(horizontal = 1.dp))

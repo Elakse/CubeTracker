@@ -6,6 +6,9 @@
 **Add a full screen.** A `Page` in `ui/AppState.kt`, its line in `PageHost` (`ui/Shell.kt`), and a route in
 `ui/Preview.kt` so it can be photographed. Open it with `LocalState.current.open(...)`.
 
+**Give a control something to do** with a lambda, `{ save() }`, never `::save` when `save` is a function inside a composable: such references count as
+equal even when what they capture has changed, so the control goes on using the first one. That left the ✓ of a new library dead.
+
 **Add an icon.** An entry in `Glyph` (`design/Icons.kt`): an SVG path on a 24-unit grid, drawn as a 1.9 stroke.
 
 **Change or add a rank.** Thresholds are the `ladder` of each `Puzzle` (`core/Model.kt`), equal to the web's, and materials `MATERIAL`, in the same order, in `core/Titles.kt`; the colours of

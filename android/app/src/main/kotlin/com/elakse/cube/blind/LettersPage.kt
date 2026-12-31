@@ -75,7 +75,7 @@ fun LettersPage(id: String) {
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             IconKey(Glyph.Close, "Cancel", color = p.ink, onClick = state::back)
-            Field(name, { name = it.take(60) }, "Name", Modifier.weight(1f)); BarKey(Glyph.Check, "Save", on = ok, onClick = ::save)
+            Field(name, { name = it.take(60) }, "Name", Modifier.weight(1f)); BarKey(Glyph.Check, "Save", on = ok, onClick = { save() })
         }
         // A repeated letter shows with a mark until it is unique again.
         val shown = Blind.lettered.associateWith { id2 -> letters[id2]?.takeIf { it.isNotBlank() }?.let { if (id2 in problems) "$it!" else it } ?: "·" }
